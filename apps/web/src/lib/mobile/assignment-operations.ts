@@ -1,6 +1,7 @@
 import {z} from 'zod';
 import {requireManager} from './admin-operations';
 import {MobileError,scopedEvent,type Actor,type MobileDatabase} from './operations';
+import {clearablePrescoutAssignments,planObjectiveAssignments,prescoutSubmissionKey,type ExistingObjectiveAssignment,type PlannableMatch} from '../admin/assignment-plan';
 
 const inputSchema=z.discriminatedUnion('action',[
  z.object({action:z.literal('generate'),eventId:z.string().uuid(),rosterId:z.string().uuid()}).strict(),
@@ -9,16 +10,16 @@ const inputSchema=z.discriminatedUnion('action',[
 ]);
 const check=(error:unknown)=>{if(error)throw new MobileError(503,'assignment_database_error','Could not complete the assignment operation. Refresh and retry.');};
 async function allRows(make:(from:number,to:number)=>any){const rows:any[]=[];for(let from=0;;from+=1000){const q=await make(from,from+999);check(q.error);rows.push(...(q.data??[]));if((q.data??[]).length<1000)return rows;if(rows.length>100000)throw new MobileError(422,'schedule_too_large','This schedule is too large for one assignment operation.');}}
-export function objectivePlan(matches:{id:string;red_teams:string[];blue_teams:string[]}[],scouts:string[],occupied:Set<string>){
- if(!scouts.length)throw new MobileError(422,'empty_roster','Add at least one scout-capable member to this roster.');const plan:{match_id:string;team_id:string;scout_user_id:string;assignment_type:'objective'}[]=[];
- for(const m of matches)for(const team_id of [...new Set([...m.red_teams,...m.blue_teams])])if(!occupied.has(`${m.id}:${team_id}`))plan.push({match_id:m.id,team_id,scout_user_id:scouts[plan.length%scouts.length],assignment_type:'objective'});return plan;
+// Never gives one scout two robots in a match; played/complete/cancelled matches are skipped.
+export function objectivePlan(matches:PlannableMatch[],scouts:string[],existing:ExistingObjectiveAssignment[]){
+ if(!scouts.length)throw new MobileError(422,'empty_roster','Add at least one scout-capable member to this roster.');return planObjectiveAssignments(matches,scouts,existing);
 }
 export function clearableAssignments(rows:any[],submittedIds:Set<string>){return rows.filter(a=>a.status!=='complete'&&!submittedIds.has(a.id));}
 export function restorableAssignments(rows:any[],occupied:Set<string>){return rows.filter(a=>!occupied.has(`${a.match_id}:${a.team_id}`));}
 async function assignmentsFor(database:MobileDatabase,matchIds:string[]){return matchIds.length?allRows((from,to)=>database.from('scouting_assignments').select('id,match_id,team_id,scout_user_id,assignment_type,status,created_at,completed_at').in('match_id',matchIds).eq('assignment_type','objective').order('id').range(from,to)):[];}
 export async function assignmentOperation(database:MobileDatabase,actor:Actor,input:unknown){
  requireManager(actor);const v=inputSchema.parse(input);await scopedEvent(database,actor,v.eventId);
- const matches=await allRows((from,to)=>database.from('matches').select('id,red_teams,blue_teams,scheduled_at').eq('event_id',v.eventId).order('scheduled_at').order('id').range(from,to));const matchIds=matches.map(m=>m.id);
+ const matches=await allRows((from,to)=>database.from('matches').select('id,red_teams,blue_teams,scheduled_at,status').eq('event_id',v.eventId).order('scheduled_at').order('id').range(from,to));const matchIds=matches.map(m=>m.id);
  if(v.action==='generate'){
   const roster=await database.from('scout_assignment_rosters').select('id,name').eq('id',v.rosterId).eq('organization_id',actor.organizationId).maybeSingle();check(roster.error);if(!roster.data)throw new MobileError(404,'roster_unavailable','This roster is unavailable.');
   const [members,eligible,existing]=await Promise.all([
@@ -26,17 +27,18 @@ export async function assignmentOperation(database:MobileDatabase,actor:Actor,in
    allRows((from,to)=>database.from('organization_members').select('user_id').eq('organization_id',actor.organizationId).in('role',['scout','global_scout','admin','developer']).order('user_id').range(from,to)),
    assignmentsFor(database,matchIds),
   ]);const ids=new Set(members.map(m=>m.user_id)),scouts=eligible.filter(m=>ids.has(m.user_id)).map(m=>m.user_id);
-  if(!matches.length)throw new MobileError(422,'no_schedule','Create or import a match schedule first.');const plan=objectivePlan(matches,scouts,new Set(existing.map(a=>`${a.match_id}:${a.team_id}`)));if(!plan.length)return {message:'Every scheduled team already has an objective assignment.',created:0};
+  if(!matches.length)throw new MobileError(422,'no_schedule','Create or import a match schedule first.');const {assignments:plan,unfilled}=objectivePlan(matches,scouts,existing);if(!plan.length)return {message:unfilled?`${roster.data.name} has no scout free for the ${unfilled} open robot slots. Add scouts to the roster.`:'Every upcoming match already has its objective assignments.',created:0,unfilled};
   let created=0;for(let i=0;i<plan.length;i+=500){const q=await database.from('scouting_assignments').upsert(plan.slice(i,i+500),{onConflict:'match_id,scout_user_id,team_id,assignment_type',ignoreDuplicates:true}).select('id');check(q.error);created+=(q.data??[]).length;}
-  return {message:`Created ${created} objective assignments using ${roster.data.name}.`,created};
+  return {message:`Created ${created} objective assignments using ${roster.data.name}.${unfilled?` ${unfilled} robot slots were left open because the roster has fewer scouts than robots per match.`:''}`,created,unfilled};
  }
  if(v.action==='clear'){
-  const [objective,prescout,submitted,legacy]=await Promise.all([
+  const [objective,allPrescout,submitted,legacy,submittedPrescout]=await Promise.all([
    assignmentsFor(database,matchIds),
    allRows((from,to)=>database.from('prescout_assignments').select('id,organization_id,event_id,team_id,scout_user_id,created_at').eq('event_id',v.eventId).order('id').range(from,to)),
    allRows((from,to)=>database.from('scouting_entries').select('assignment_id').eq('event_id',v.eventId).eq('entry_type','match').eq('status','submitted').not('assignment_id','is',null).order('id').range(from,to)),
    matchIds.length?allRows((from,to)=>database.from('match_submissions').select('assignment_id').in('match_id',matchIds).not('assignment_id','is',null).order('id').range(from,to)):[],
-  ]);const clearable=clearableAssignments(objective,new Set([...submitted,...legacy].map(e=>e.assignment_id)));
+   allRows((from,to)=>database.from('scouting_entries').select('team_id,scout_user_id').eq('event_id',v.eventId).eq('entry_type','pre_scout').eq('status','submitted').order('id').range(from,to)),
+  ]);const prescout=clearablePrescoutAssignments(allPrescout,new Set(submittedPrescout.map(prescoutSubmissionKey)));const clearable=clearableAssignments(objective,new Set([...submitted,...legacy].map(e=>e.assignment_id)));
   if(!clearable.length&&!prescout.length)throw new MobileError(409,'nothing_to_clear','There are no pending assignments to clear. Submitted assignments are protected.');
   const snapshot=await database.from('assignment_clear_snapshots').insert({organization_id:actor.organizationId,event_id:v.eventId,actor_user_id:actor.userId,objective_assignments:clearable,prescout_assignments:prescout}).select('id').single();check(snapshot.error);if(!snapshot.data)throw new MobileError(503,'snapshot_failed','Could not save an undo point. No assignments were removed.');
   // Persist an undo point before either delete. Partial results return the point,

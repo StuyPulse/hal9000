@@ -75,10 +75,25 @@ export default async function ManualMatchFormPage({ searchParams }: { searchPara
       return { id: teamId, number: (eventTeam as any)?.teams?.team_number ?? 0, displayNumber: eventTeamNumber((eventTeam as any)?.teams?.team_number ?? 0, remaps), alliance: "manual" as const };
     });
 
+  // Reopen the viewer's saved draft for this slot (same key the form uses):
+  // the scheduled match when one was identified, otherwise the stage and label.
+  // An unlabeled report has no slot and always starts fresh.
+  const slotLabel = label?.trim() ?? "";
+  const draftQuery = !editingEntry && viewer && (scheduledMatch || slotLabel)
+    ? (supabase as any).from("scouting_entries").select("id,status,payload").eq("event_id", event.id).eq("team_id", selectedEventTeam.team_id).eq("scout_user_id", viewer.userId).eq("entry_type", "match").order("updated_at", { ascending: false })
+    : null;
+  const { data: ownEntries } = draftQuery ? await (scheduledMatch ? draftQuery.eq("match_id", scheduledMatch.id) : draftQuery.is("match_id", null)) : { data: [] };
+  const ownSlotEntries = ((ownEntries ?? []) as { id: string; status: string; payload: Record<string, unknown> | null }[]).filter((entry) => {
+    if (scheduledMatch) return true;
+    const manual = entry.payload?.manual_match as Record<string, unknown> | undefined;
+    return typeof manual?.stage === "string" && manual.stage.trim().toLowerCase() === normalizedStage && typeof manual.label === "string" && manual.label.trim().toLowerCase() === slotLabel.toLowerCase();
+  });
+  const draftEntry = ownSlotEntries.find((entry) => entry.status === "draft") ?? null;
+  const submittedEntryIds = ownSlotEntries.filter((entry) => entry.status !== "draft").map((entry) => entry.id);
   const returnTo = requestedReturnTo?.startsWith("/") && !requestedReturnTo.startsWith("//") ? requestedReturnTo : undefined;
   if (!viewer?.organizationId) notFound();
   return <AppShell active="Manual scouting">
     <PageHeader eyebrow={`${manualMatchLabel({ stage, label })} · ${alliance} alliance`} title={`${team ? eventTeamNumber(team.team_number, remaps) : "—"} · ${team?.name}`} />
-    <RebuiltMatchForm eventId={event.id} organizationId={viewer.organizationId} scoutUserId={viewer.userId} matchId={scheduledMatch?.id} teamId={selectedEventTeam.team_id} alliance={alliance} otherTeams={otherTeams} manualMatch={{ stage, label, alliance }} manualTeams={(eventTeams ?? []).map((row: any) => ({ id: row.team_id, number: row.teams?.team_number ?? 0, displayNumber: eventTeamNumber(row.teams?.team_number ?? 0, remaps), name: row.teams?.name ?? "Unknown team" })).filter((team) => team.number > 0)} editingEntryId={editingEntry?.id} initialPayload={editingEntry?.payload ?? {}} returnTo={returnTo}/>
+    <RebuiltMatchForm eventId={event.id} organizationId={viewer.organizationId} scoutUserId={viewer.userId} matchId={scheduledMatch?.id} teamId={selectedEventTeam.team_id} alliance={alliance} otherTeams={otherTeams} manualMatch={{ stage, label, alliance }} manualTeams={(eventTeams ?? []).map((row: any) => ({ id: row.team_id, number: row.teams?.team_number ?? 0, displayNumber: eventTeamNumber(row.teams?.team_number ?? 0, remaps), name: row.teams?.name ?? "Unknown team" })).filter((team) => team.number > 0)} editingEntryId={editingEntry?.id} draftEntryId={draftEntry?.id} submittedEntryIds={submittedEntryIds} initialPayload={editingEntry?.payload ?? draftEntry?.payload ?? {}} returnTo={returnTo}/>
   </AppShell>;
 }

@@ -26,7 +26,7 @@ export async function updateMatchScoutingEntry(input: z.input<typeof inputSchema
   const database: any = createAdminClient();
   const { data: entry } = await database
     .from("scouting_entries")
-    .select("id,organization_id,event_id,team_id,match_id,scout_user_id,entry_type,status,payload")
+    .select("id,organization_id,event_id,team_id,match_id,scout_user_id,entry_type,status,payload,submitted_at")
     .eq("id", parsed.data.entryId)
     .maybeSingle();
 
@@ -54,7 +54,9 @@ export async function updateMatchScoutingEntry(input: z.input<typeof inputSchema
 
   const { error } = await database
     .from("scouting_entries")
-    .update({ payload: parsed.data.payload, team_id: teamId, match_id: matchId, status: "submitted" })
+    // Saving from the edit view finalizes a draft; the table requires a
+    // submitted_at on every submitted row.
+    .update({ payload: parsed.data.payload, team_id: teamId, match_id: matchId, status: "submitted", submitted_at: entry.submitted_at ?? new Date().toISOString() })
     .eq("id", entry.id);
   if (error) return { error: "Could not save your changes. Check your connection and try again." };
 

@@ -106,13 +106,15 @@ export default async function SubmissionsPage({ searchParams }: { searchParams: 
       <div className="submission-filter-row"><div className="field"><label htmlFor="submission-team-filter">Team</label><SubmissionTeamFilter teams={teams} value={teamId} markedTeamIds={markedTeamIds} markedTeamLabel={type === "pit" ? "Pit report submitted" : type === "pre_scout" ? "Pre-scout report submitted" : undefined}/></div><div className="field"><label htmlFor="submission-scout-filter">Scout</label><SubmissionScoutFilter scouts={scouts} value={scoutId}/></div></div>
       {data?.length ? data.map((entry: any) => {
         const canEdit = viewer && (entry.entry_type === "pit" || entry.scout_user_id === viewer.userId || viewerCanManage(viewer));
+        // Anyone may edit a pit report, but only its author or a manager may delete it (same rule as the detail page and the server).
+        const canDelete = viewer && (entry.scout_user_id === viewer.userId || viewerCanManage(viewer));
         const returnPath = href();
         const editHref = canEdit ? reportEditHref(entry, returnPath) : null;
         return <div className="list-row submission-row" key={entry.id}>
           <Link className="submission-row-main" href={`/submissions/${entry.id}?returnTo=${encodeURIComponent(returnPath)}`}>
             <div><strong>{scoutingEntryLabel(entry)} · {eventTeamNumber(entry.teams?.team_number, remaps)} {entry.teams?.name}</strong><div className="muted">{scoutingEntryTypeLabel(entry.entry_type)} · {entry.author?.display_name ?? "Scout"} · {(entry.submitted_at ?? entry.created_at) ? <LocalDateTime value={entry.submitted_at ?? entry.created_at}/> : "Pending"}</div></div><span aria-hidden="true">→</span>
           </Link>
-          <div className="submission-row-action">{editHref && <Link className="link" href={editHref}>Edit</Link>}<span className={`tag ${entry.status === "submitted" ? "complete" : "pending"}`}>{entry.status}</span>{canEdit && <DeleteSubmissionForm entryId={entry.id} compact/>}</div>
+          <div className="submission-row-action">{editHref && <Link className="link" href={editHref}>Edit</Link>}<span className={`tag ${entry.status === "submitted" ? "complete" : "pending"}`}>{entry.status}</span>{canDelete && <DeleteSubmissionForm entryId={entry.id} compact/>}</div>
         </div>;
       }) : <p className="muted">No {scoutingEntryTypeLabel(type).toLowerCase()} reports match these filters.</p>}
     </section>

@@ -5,7 +5,8 @@ import QRCode from "qrcode";
 import { Camera, CameraOff, Download, Pause, Play, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_BLOCK_SIZE, EASY_SCAN_BLOCK_SIZE, FountainCollector, FountainEncoder, isFountainFrame } from "@wildcard/shared/src/fountain-qr";
-import { decodeReportBatch, encodeReportBatch, parseQrReport } from "@wildcard/shared/src/qr-batch";
+import { normalizeNativePayload } from "@wildcard/shared/src/native-contracts";
+import { decodeReportBatch, encodeReportBatch, parseQrReport, type QrReport } from "@wildcard/shared/src/qr-batch";
 import { createClient } from "@/lib/supabase/client";
 import { listQueuedScoutingEntries, listQrReceipts, markQrReceiptUploaded, onOfflineQueueChanged, saveQrReceipts, type QrReceipt, type QueuedScoutingEntry } from "@/lib/offline-scouting-queue";
 
@@ -15,6 +16,7 @@ const SPEEDS = [{ label: "Slow", fps: 2 }, { label: "Normal", fps: 4 }, { label:
 const canReceive = (role: string | null) => ["master", "admin", "developer", "strategist"].includes(role ?? "");
 const canUpload = (role: string | null) => ["master", "admin", "developer"].includes(role ?? "");
 const toNumber = (value: unknown) => typeof value === "number" ? value : 0;
+const reportKind = (type: QueuedScoutingEntry["entry_type"]) => type === "match" ? "match report" : type === "pit" ? "pit report" : "pre-scout report";
 
 function ShareQr({ teams }: { teams: Map<string, Team> }) {
   const [entries, setEntries] = useState<QueuedScoutingEntry[]>([]);
@@ -25,6 +27,7 @@ function ShareQr({ teams }: { teams: Map<string, Team> }) {
   const [paused, setPaused] = useState(false);
   const [easy, setEasy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [skipped, setSkipped] = useState<string[]>([]);
   const canvas = useRef<HTMLCanvasElement>(null);
   const refresh = useCallback(async () => setEntries((await listQueuedScoutingEntries()).filter((entry) => entry.status === "submitted")), []);
   useEffect(() => { const first = window.setTimeout(() => void refresh(), 0); const off = onOfflineQueueChanged(() => void refresh()); return () => { window.clearTimeout(first); off(); }; }, [refresh]);
@@ -42,20 +45,28 @@ function ShareQr({ teams }: { teams: Map<string, Team> }) {
   function start(blockSize = easy ? EASY_SCAN_BLOCK_SIZE : DEFAULT_BLOCK_SIZE) {
     setError(null);
     try {
-      const reports = chosen.map(({ queued_at: _queuedAt, ...entry }) => ({ entry, revision: 1 }));
-      reports.forEach(parseQrReport);
+      // Validate each report on its own: one bad report is left out with a
+      // reason instead of blocking the whole transfer.
+      const reports: QrReport<unknown>[] = [], problems: string[] = [];
+      for (const { queued_at: _queuedAt, ...entry } of chosen) {
+        const report = { entry: { ...entry, payload: normalizeNativePayload(entry.entry_type, entry.payload) }, revision: 1 };
+        try { parseQrReport(report); reports.push(report); }
+        catch (reason) { const team = teams.get(entry.team_id); problems.push(`${team?.displayNumber ?? team?.number ?? "Team"} ${reportKind(entry.entry_type)}: ${reason instanceof Error && reason.message && !reason.message.startsWith("[") ? reason.message : "it failed validation."}`); }
+      }
+      setSkipped(problems);
+      if (!reports.length) { setError(`None of the selected reports can be shared. ${problems.join(" ")}`); return; }
       setEncoder(new FountainEncoder(encodeReportBatch(reports), blockSize));
       setCount(reports.length);
       setPaused(false);
     } catch (reason) { setError(reason instanceof Error ? reason.message : "These reports could not be prepared."); }
   }
-  if (encoder) return <section className="card"><div className="card-head"><div><h2>{count} report{count === 1 ? "" : "s"}, code {encoder.code}</h2><p className="muted">Keep showing this until the receiver shows code {encoder.code} and {count} saved. Missed frames are fine.</p></div></div>
+  if (encoder) return <section className="card"><div className="card-head"><div><h2>{count} report{count === 1 ? "" : "s"}, code {encoder.code}</h2><p className="muted">Keep showing this until the receiver shows code {encoder.code} and {count} saved. Missed frames are fine.</p>{skipped.length > 0 && <p className="error" role="alert">{skipped.length} report{skipped.length === 1 ? " was" : "s were"} left out. {skipped.join(" ")}</p>}</div></div>
     <div className="qr-stage"><canvas ref={canvas} aria-label={`Animated QR code for ${count} reports, transfer code ${encoder.code}`} role="img"/></div>
     <div className="offline-queue-actions qr-actions">{SPEEDS.map((option, index) => <button key={option.label} type="button" className={`button${speed === index ? "" : " secondary"}`} aria-pressed={speed === index} onClick={() => setSpeed(index)}>{option.label}</button>)}<button type="button" className="button secondary" onClick={() => setPaused(!paused)}>{paused ? <><Play size={15}/>Resume</> : <><Pause size={15}/>Pause</>}</button><button type="button" className="button secondary" onClick={() => { const next = !easy; setEasy(next); start(next ? EASY_SCAN_BLOCK_SIZE : DEFAULT_BLOCK_SIZE); }}>{easy ? "Use smaller code" : "Use easier code"}</button><button type="button" className="button secondary" onClick={() => setEncoder(null)}>Close</button></div>
     <p className="muted">Browsers cannot sign reports, so the receiver can use these but cannot upload them. This browser still uploads them when it reconnects, and uploading twice is safe.</p>
   </section>;
   return <section className="card"><div className="card-head"><div><h2>Share by QR</h2><p className="muted">{entries.length ? "Choose reports saved in this browser. No connection is needed." : "Nothing is waiting. Submitted reports that have not uploaded appear here."}</p></div>{entries.length > 1 && <div className="offline-queue-actions"><button type="button" className="button secondary" disabled={!excluded.size} onClick={() => setExcluded(new Set())}>Select all</button><button type="button" className="button secondary" disabled={excluded.size === entries.length} onClick={() => setExcluded(new Set(entries.map((entry) => entry.id)))}>Select none</button></div>}</div>
-    <div className="qr-report-list">{entries.map((entry) => <label key={entry.id} className="option-toggle"><input type="checkbox" checked={!excluded.has(entry.id)} onChange={(event) => setExcluded((current) => { const next = new Set(current); if (event.target.checked) next.delete(entry.id); else next.add(entry.id); return next; })}/><span>{teams.get(entry.team_id)?.displayNumber ?? teams.get(entry.team_id)?.number ?? "Team"} {entry.entry_type === "match" ? "match report" : entry.entry_type === "pit" ? "pit report" : "pre-scout report"}</span></label>)}</div>
+    <div className="qr-report-list">{entries.map((entry) => <label key={entry.id} className="option-toggle"><input type="checkbox" checked={!excluded.has(entry.id)} onChange={(event) => setExcluded((current) => { const next = new Set(current); if (event.target.checked) next.delete(entry.id); else next.add(entry.id); return next; })}/><span>{teams.get(entry.team_id)?.displayNumber ?? teams.get(entry.team_id)?.number ?? "Team"} {reportKind(entry.entry_type)}</span></label>)}</div>
     {error && <p className="error" role="alert">{error}</p>}
     <button type="button" className="button qr-start" disabled={!chosen.length} onClick={() => start()}>Show QR for {chosen.length} report{chosen.length === 1 ? "" : "s"}</button>
   </section>;

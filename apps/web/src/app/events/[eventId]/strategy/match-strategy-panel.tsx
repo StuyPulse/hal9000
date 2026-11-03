@@ -5,7 +5,8 @@ import { teamNumberLabel, resolveTeamLineup } from "@/lib/tba-team-identity";
 import Link from "next/link";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from "react";
 import type { ScoutStats } from "@/lib/scouting-stats";
-import { compareMatchesChronologically, matchLabel as formatMatchLabel } from "@/lib/match-label";
+import { matchLabel as formatMatchLabel } from "@/lib/match-label";
+import { defaultStrategyMatch, orderStrategyMatches } from "@/lib/strategy-match-order";
 import { createClient } from "@/lib/supabase/client";
 
 type Team = { id: string; number: number; displayNumber?: string; name: string; stats: ScoutStats };
@@ -130,9 +131,10 @@ function StrategyDrawing({ strokes, onChange, color, flipped }: { strokes: Strok
 
 export function MatchStrategyPanel({ matches, teams, eventId, eventKey, organizationId, userId, initialStrokes }: { matches: Match[]; teams: Team[]; eventId: string; eventKey: string; organizationId: string; userId: string | null; initialStrokes: Stroke[] }) {
   const teamById = useMemo(() => new Map(teams.map((team) => [team.id, team])), [teams]);
-  const [matchId, setMatchId] = useState(matches[0]?.id ?? "");
+  // Open on the next unplayed match, the first entry of orderedMatches below.
+  const [matchId, setMatchId] = useState(() => defaultStrategyMatch(matches)?.id ?? "");
   const [overrides, setOverrides] = useState<Record<string, string>>({});
-  const [manualNumbers, setManualNumbers] = useState<Record<string, string>>(() => lineupNumbersFor(matches[0], teamById));
+  const [manualNumbers, setManualNumbers] = useState<Record<string, string>>(() => lineupNumbersFor(defaultStrategyMatch(matches), teamById));
   const [manualError, setManualError] = useState("");
   const [flipped, setFlipped] = useState(false);
   const [strokes, setStrokes] = useState<Stroke[]>(initialStrokes);
@@ -169,12 +171,7 @@ export function MatchStrategyPanel({ matches, teams, eventId, eventKey, organiza
     return now >= observedAt + playedMatchDelayMs;
   };
 
-  const orderedMatches = useMemo(() => [...matches].sort((left, right) => {
-    const leftPlayed = hasPlayedDelayElapsed(left);
-    const rightPlayed = hasPlayedDelayElapsed(right);
-    if (leftPlayed !== rightPlayed) return leftPlayed ? 1 : -1;
-    return compareMatchesChronologically({ match_number: left.number, match_type: left.type, tba_match_key: left.key }, { match_number: right.number, match_type: right.type, tba_match_key: right.key }) || matchLabel(left).localeCompare(matchLabel(right));
-  }), [matches, now, playedObservedAt, previouslyPlayed]);
+  const orderedMatches = useMemo(() => orderStrategyMatches(matches, hasPlayedDelayElapsed), [matches, now, playedObservedAt, previouslyPlayed]);
 
   function chooseMatch(nextMatchId: string) {
     const next = matches.find((match) => match.id === nextMatchId);

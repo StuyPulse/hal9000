@@ -21,7 +21,7 @@ export async function invite(database: MobileDatabase, actor: Actor, input: unkn
   }
   const origin = process.env.NEXT_PUBLIC_SITE_URL;
   if (!origin || !/^https:\/\//.test(origin)) throw new MobileError(503, "site_url_required", "A secure website callback URL must be configured before invitations can be sent.");
-  const result = await (database.auth as any).admin.inviteUserByEmail(parsed.email, { redirectTo: `${origin.replace(/\/$/, "")}/auth/callback` });
+  const result = await (database.auth as any).admin.inviteUserByEmail(parsed.email, { redirectTo: `${origin.replace(/\/$/, "")}/auth/confirm` });
   if (result.error || !result.data?.user) throw new MobileError(503, "invitation_failed", "The invitation could not be sent.");
   const member = await database.from("organization_members").upsert({ organization_id: actor.organizationId, user_id: result.data.user.id, role: parsed.role });
   // The email has already been sent; report that partial result honestly.

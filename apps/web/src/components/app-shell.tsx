@@ -12,7 +12,8 @@ export async function AppShell({ children, active = "Dashboard" }: { children: R
   const activeEvent = viewer?.activeEvent;
   const canManage = viewerCanManage(viewer);
   const emailAccess = viewer ? await canManageEmailAccess() : false;
-  const eventHref = activeEvent ? `/events/${activeEvent.event_key}` : "/events";
+  // Without an active event, event pages have nowhere to go, so their links lead to choosing one.
+  const eventHref = activeEvent ? `/events/${activeEvent.event_key}` : null;
   return <div className="shell"><LiveEventSync active={Boolean(activeEvent)}/><Sidebar active={active} canManage={canManage} canManageEmailAccess={emailAccess} eventHref={eventHref}/><main className="main">{children}</main></div>;
 }
 

@@ -27,6 +27,9 @@ export function OfflineQueuePanel() {
       const result = await syncQueuedScoutingEntries();
       setSyncMessage(result.failureMessage ?? (result.synced ? `Uploaded ${result.synced} report${result.synced === 1 ? "" : "s"}.` : null));
       setSyncIsError(Boolean(result.failureMessage));
+    } catch (reason) {
+      setSyncMessage(`Sync stopped${reason instanceof Error && reason.message ? `: ${reason.message}` : ""}. Reports remain saved on this device.`);
+      setSyncIsError(true);
     } finally {
       await refresh();
       setSyncing(false);

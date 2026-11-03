@@ -3,12 +3,13 @@
 import { teamNumberLabel } from "@/lib/tba-team-identity";
 
 import { FlipHorizontal2, Plus, Trash2 } from "lucide-react";
-import { useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import { AppSelect } from "@/components/app-select";
 import { SearchableTeamSelect, type TeamOption } from "@/components/searchable-team-select";
-import { queueScoutingEntry, removeQueuedScoutingEntry, tryUpsertScoutingEntry } from "@/lib/offline-scouting-queue";
+import { getQueuedScoutingEntry, queueScoutingEntry, removeQueuedScoutingEntry, tryUpsertScoutingEntry } from "@/lib/offline-scouting-queue";
 import { updateMatchScoutingEntry } from "./actions";
+import { chooseMatchEntryId, matchEntryStorageKey } from "./entry-key";
 
 type Props = {
   eventId: string;
@@ -22,9 +23,14 @@ type Props = {
   manualMatch?: { stage: string; label?: string; alliance?: "red" | "blue" };
   manualTeams?: TeamOption[];
   editingEntryId?: string;
+  /** The viewer's saved draft for this match and team, loaded by the page with its payload in `initialPayload`. */
+  draftEntryId?: string;
+  /** The viewer's reports for this slot that are already past draft; their IDs are never reused for a new report. */
+  submittedEntryIds?: string[];
   initialPayload?: Record<string, unknown>;
   returnTo?: string;
 };
+type BodyProps = Omit<Props, "draftEntryId" | "submittedEntryIds"> & { entryId: string; storageKey: string | null; initiallySubmitted: boolean };
 type Score = { shoot: number; ferry: number };
 type BreakageIssue = { id: string; timestamp: string; tag: string; otherIssue: string };
 
@@ -81,7 +87,34 @@ function normalizeMatchTimestamp(value: string) {
   return `${minutes || "0"}:${String(Math.min(59, Number(seconds || 0))).padStart(2, "0")}`;
 }
 
-export function RebuiltMatchForm({ eventId, organizationId, scoutUserId, matchId, teamId, assignmentId, alliance = "red", otherTeams, manualMatch, manualTeams, editingEntryId, initialPayload = {}, returnTo }: Props) {
+function readStoredId(key: string | null) {
+  try { return key ? window.localStorage.getItem(key) : null; } catch { return null; }
+}
+function writeStoredId(key: string | null, id: string | null) {
+  try { if (key) { if (id) window.localStorage.setItem(key, id); else window.localStorage.removeItem(key); } } catch { /* Private browsing can block storage; the server draft still reopens. */ }
+}
+
+export function RebuiltMatchForm({ draftEntryId, submittedEntryIds, ...props }: Props) {
+  const { editingEntryId, scoutUserId, matchId, teamId, manualMatch } = props;
+  const storageKey = editingEntryId ? null : matchEntryStorageKey({ scoutUserId, teamId, matchId, manualStage: manualMatch?.stage, manualLabel: manualMatch?.label });
+  const [entryId] = useState(() => {
+    if (typeof window === "undefined") return "";
+    const { id } = chooseMatchEntryId({ editingEntryId, draftEntryId, storedId: readStoredId(storageKey), submittedEntryIds, createId: () => crypto.randomUUID() });
+    writeStoredId(storageKey, id);
+    return id;
+  });
+  // A version saved on this device but not uploaded yet is newer than anything the server sent.
+  const [queued, setQueued] = useState<{ payload: Record<string, unknown>; submitted: boolean } | null>(null);
+  useEffect(() => {
+    if (!entryId || editingEntryId) return;
+    let cancelled = false;
+    getQueuedScoutingEntry(entryId).then((entry) => { if (!cancelled && entry?.entry_type === "match") setQueued({ payload: entry.payload, submitted: entry.status === "submitted" }); }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [entryId, editingEntryId]);
+  return <MatchFormBody key={queued ? "queued" : "initial"} {...props} entryId={entryId} storageKey={storageKey} initiallySubmitted={Boolean(queued?.submitted)} initialPayload={queued?.payload ?? props.initialPayload ?? {}}/>;
+}
+
+function MatchFormBody({ eventId, organizationId, scoutUserId, matchId, teamId, assignmentId, alliance = "red", otherTeams, manualMatch, manualTeams, editingEntryId, initialPayload = {}, returnTo, entryId, storageKey, initiallySubmitted }: BodyProps) {
   const router = useRouter();
   const [noShow, setNoShow] = useState(() => Boolean(initialPayload.no_show));
   const [spot, setSpot] = useState<string | undefined>(() => typeof initialPayload.starting_spot === "string" ? initialPayload.starting_spot : undefined);
@@ -96,21 +129,11 @@ export function RebuiltMatchForm({ eventId, organizationId, scoutUserId, matchId
   const [comments, setComments] = useState(() => typeof initialPayload.comments === "string" ? initialPayload.comments : "");
   const [manualStage, setManualStage] = useState<string>(() => manualStageValue(manualMatch?.stage));
   const [manualMatchNumber, setManualMatchNumber] = useState<string>(() => manualMatch?.label ?? "");
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(() => initiallySubmitted ? "This report is submitted and saved on this device. It uploads automatically when you reconnect." : "");
   const [messageIsError, setMessageIsError] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
+  const [submitted, setSubmitted] = useState(initiallySubmitted);
   const [mirrored, setMirrored] = useState(false);
-  const [entryId] = useState(() => {
-    if (typeof window === "undefined") return "";
-    if (editingEntryId) return editingEntryId;
-    const reportKey = assignmentId ?? (matchId ? `${matchId}:${teamId}` : `manual:${manualMatch?.stage ?? "other"}:${manualMatch?.label ?? ""}:${teamId}`);
-    const key = `wildcard-pulse:scouting-entry:${reportKey}`;
-    const existing = window.localStorage.getItem(key);
-    const id = existing ?? crypto.randomUUID();
-    window.localStorage.setItem(key, id);
-    return id;
-  });
 
   const disabled = noShow || saving || submitted;
   const total = (score: Score) => score.shoot + score.ferry;
@@ -120,60 +143,76 @@ export function RebuiltMatchForm({ eventId, organizationId, scoutUserId, matchId
   const positionFor = (item: (typeof spots)[number]) => mapMirrored ? item.mirrorLayout : item.allianceLayout;
 
   async function save(finalize: boolean) {
-    if (saving || !entryId) return;
-    setSaving(true);
+    if (saving || submitted || !entryId) return;
     setMessage("");
     setMessageIsError(false);
     if (!organizationId || !scoutUserId) {
       setMessage("Sign in again before saving.");
       setMessageIsError(true);
-      setSaving(false);
       return;
     }
     if (manualMatch && manualStage !== "other" && !manualMatchNumber.trim()) {
       setMessage("Enter a match # for this manual report.");
       setMessageIsError(true);
-      setSaving(false);
       return;
     }
+    setSaving(true);
     const savedBreakageIssues = broke ? breakageIssues.map(({ timestamp, tag, otherIssue }) => ({ timestamp: normalizeMatchTimestamp(timestamp), issue: tag === "Other" ? otherIssue.trim() || "Other" : tag || null })).filter((issue) => issue.timestamp || issue.issue) : [];
     const existingManualMatch = asRecord(initialPayload.manual_match);
+    const playedDefense = !noShow && defense;
     const payload = {
       no_show: noShow, starting_spot: noShow ? null : spot, starting_spot_confirmed: Boolean(!noShow && spot),
       auto: { shoot: auto.shoot, ferry: auto.ferry }, teleop: { shoot: teleop.shoot, ferry: teleop.ferry },
       no_show_reason: noShow ? "No show" : null, auto_fuel: noShow ? 0 : total(auto), teleop_fuel: noShow ? 0 : total(teleop),
-      fouls: noShow ? 0 : fouls, defense: noShow ? false : defense, defense_level: defense ? level : null,
-      defended_teams: defense ? defended : [], robot_broke: noShow ? false : broke, breakage_issues: noShow ? [] : savedBreakageIssues,
+      fouls: noShow ? 0 : fouls, defense: playedDefense, defense_level: playedDefense ? level : null,
+      defended_teams: playedDefense ? defended : [], robot_broke: noShow ? false : broke, breakage_issues: noShow ? [] : savedBreakageIssues,
       break_timestamp: noShow ? null : savedBreakageIssues[0]?.timestamp ?? null, break_tag: noShow ? null : savedBreakageIssues[0]?.issue ?? null, comments,
       // Keep the original manual label when an automatically linked report is
       // edited from the scheduled-match view.
       report_source: manualMatch || Object.keys(existingManualMatch).length ? "manual" : "scheduled",
       manual_match: manualMatch ? { stage: manualStageLabel(manualStage), label: manualMatchNumber.trim() || null, alliance: manualMatch.alliance ?? alliance } : Object.keys(existingManualMatch).length ? existingManualMatch : null,
     };
+    // The page resolved matchId from the URL's stage and number. If the scout
+    // changed either, send no match so the database re-links the report.
+    const manualIdentityChanged = Boolean(manualMatch && (manualStage !== manualStageValue(manualMatch.stage) || manualMatchNumber.trim() !== (manualMatch.label ?? "").trim()));
+    const linkedMatchId = manualIdentityChanged ? null : matchId ?? null;
     const submittedAt = finalize ? new Date().toISOString() : null;
     const entry = {
-      id: entryId, organization_id: organizationId, event_id: eventId, team_id: teamId, match_id: matchId ?? null,
+      id: entryId, organization_id: organizationId, event_id: eventId, team_id: teamId, match_id: linkedMatchId,
       assignment_id: assignmentId ?? null, scout_user_id: scoutUserId, entry_type: "match" as const, form_version: 4, payload,
       status: finalize ? "submitted" as const : "draft" as const, submitted_at: submittedAt,
     };
-    const result = editingEntryId
-      ? { error: (await updateMatchScoutingEntry({ entryId: editingEntryId, payload, ...(manualMatch ? { teamId, matchId: matchId ?? null } : {}) })).error ?? null, shouldQueue: false }
-      : await tryUpsertScoutingEntry(entry);
-    const { error, shouldQueue } = result;
-    if (shouldQueue) {
-      await queueScoutingEntry(entry);
-      setMessage(finalize ? "Report saved on this device. It will submit automatically when you reconnect." : "Draft saved on this device. It will sync automatically when you reconnect.");
+    let navigate = false;
+    try {
+      const { error, shouldQueue } = editingEntryId
+        ? { error: (await updateMatchScoutingEntry({ entryId: editingEntryId, payload, ...(manualMatch ? { teamId, matchId: linkedMatchId } : {}) })).error ?? null, shouldQueue: false }
+        : await tryUpsertScoutingEntry(entry);
+      if (shouldQueue) {
+        await queueScoutingEntry(entry);
+        if (finalize) { setSubmitted(true); writeStoredId(storageKey, null); }
+        setMessage(finalize ? "Report saved on this device. It will submit automatically when you reconnect." : "Draft saved on this device. It will sync automatically when you reconnect.");
+        return;
+      }
+      if (error) {
+        setMessage(error);
+        setMessageIsError(true);
+        return;
+      }
+      // The report is on the server. A failed cleanup of an older local copy
+      // only means the queue re-sends the same ID later, which is safe.
+      // The database completes the matching assignment on submitted match reports.
+      // That also covers reports opened from the scheduled-match picker.
+      try { await removeQueuedScoutingEntry(entryId); } catch { /* non-fatal */ }
+      if (finalize) { setSubmitted(true); writeStoredId(storageKey, null); }
+      setMessage(editingEntryId ? "Changes saved." : finalize ? "Scout report submitted and visible in team history." : "Draft saved.");
+      navigate = Boolean(editingEntryId || finalize);
+    } catch (reason) {
+      setMessage(`Could not save this report${reason instanceof Error && reason.message ? `: ${reason.message}` : ""}. Your entries are still on this screen; try again.`);
+      setMessageIsError(true);
+    } finally {
       setSaving(false);
-      return;
     }
-    // The database completes the matching assignment on submitted match reports.
-    // That also covers reports opened from the scheduled-match picker.
-    if (!error) await removeQueuedScoutingEntry(entryId);
-    if (!error && finalize) setSubmitted(true);
-    setMessage(error ?? (editingEntryId ? "Changes saved." : finalize ? "Scout report submitted and visible in team history." : "Draft saved."));
-    setMessageIsError(Boolean(error));
-    setSaving(false);
-    if (!error && (editingEntryId || finalize)) {
+    if (navigate) {
       // Assignment cards are Server Components. A full navigation here makes
       // their completed state visible immediately instead of restoring a stale
       // client-side route from history.
@@ -189,9 +228,9 @@ export function RebuiltMatchForm({ eventId, organizationId, scoutUserId, matchId
 
   return <section className="scouting-card match-form">
       {manualMatch && <div className="form-section manual-match-details"><div className="section-title">Manual match details</div><div className="form-grid"><div className="field"><label>Match type</label><AppSelect ariaLabel="Manual match type" value={manualStage} onValueChange={setManualStage} disabled={saving || submitted} options={manualStageOptions}/></div><div className="field"><label htmlFor="manual-match-number">Match # {manualStage === "other" ? "(optional)" : ""}</label><input id="manual-match-number" disabled={saving || submitted} value={manualMatchNumber} onChange={(event) => setManualMatchNumber(event.target.value)} placeholder={manualStage === "other" ? "Optional label" : "e.g. 18"}/></div>{editingEntryId && manualTeams && <div className="field"><label htmlFor="manual-report-team">Team</label><SearchableTeamSelect id="manual-report-team" value={teamId} teams={manualTeams} emptyLabel="" disabled={saving || submitted} onValueChange={(nextTeamId) => { if (!nextTeamId || nextTeamId === teamId) return; const params = new URLSearchParams({ edit: editingEntryId, team: nextTeamId }); if (returnTo) params.set("returnTo", returnTo); router.replace(`/scout/match/manual?${params.toString()}`); }}/><p className="field-hint">Changing the team recalculates the scheduled match link before saving.</p></div>}</div></div>}
-      <div className="form-section"><div className="section-title">Auton starting position</div><div className="form-field-actions"><button type="button" className="button secondary mobile-full" disabled={saving || submitted} aria-pressed={noShow} onClick={() => setNoShow(!noShow)}>{noShow ? "Undo no show" : "Mark no show"}</button><button type="button" className="button secondary mobile-full" disabled={saving || submitted} aria-pressed={mirrored} onClick={() => setMirrored((current) => !current)}><FlipHorizontal2 size={16} aria-hidden="true"/>{mirrored ? "Use alliance view" : "Mirror field"}</button></div><fieldset disabled={disabled}><legend className="sr-only">Autonomous starting position</legend><div className={`field-map ${mapRotated ? "rotated" : ""} ${mapMirrored ? "mirrored" : ""}`}><div className="field-map-art" aria-hidden="true"/>{spots.map((item) => <button type="button" key={item.id} aria-label={`Start at ${item.label}`} aria-pressed={spot === item.id} style={{"--spot-x":positionFor(item).x,"--spot-y":positionFor(item).y} as CSSProperties} className={spot === item.id ? `spot ${alliance}` : "spot"} onClick={() => setSpot((current) => current === item.id ? undefined : item.id)}><span>{item.label}</span></button>)}</div></fieldset>{spot && <div className="spot-choice" aria-live="polite">Starting position: {spots.find((item)=>item.id===spot)?.label}</div>}</div>
+      <div className="form-section"><div className="section-title">Auton starting position</div><div className="form-field-actions"><button type="button" className="button secondary mobile-full" disabled={saving || submitted} aria-pressed={noShow} onClick={() => setNoShow(!noShow)}>{noShow ? "Undo no show" : "Mark no show"}</button><button type="button" className="button secondary mobile-full" disabled={saving || submitted} aria-pressed={mirrored} onClick={() => setMirrored((current) => !current)}><FlipHorizontal2 size={16} aria-hidden="true"/>{mirrored ? "Use alliance view" : "Mirror field"}</button></div><fieldset disabled={disabled}><legend className="sr-only">Autonomous starting position</legend><div className={`field-map ${mapRotated ? "rotated" : ""} ${mapMirrored ? "mirrored" : ""}`}><div className="field-map-art" aria-hidden="true"/>{spots.map((item) => <button type="button" key={item.id} aria-label={`Start at ${item.label}`} aria-pressed={spot === item.id} style={{"--spot-x":positionFor(item).x,"--spot-y":positionFor(item).y} as CSSProperties} className={spot === item.id ? `spot ${alliance}` : "spot"} onClick={() => setSpot((current) => current === item.id ? undefined : item.id)}><span>{item.label}</span></button>)}</div></fieldset><div className="spot-list" role="group" aria-label="Starting position by name">{spots.map((item, index) => <button type="button" key={item.id} disabled={disabled} aria-pressed={spot === item.id} className={spot === item.id ? `spot-option ${alliance}` : "spot-option"} onClick={() => setSpot((current) => current === item.id ? undefined : item.id)}><b>{index + 1}</b>{item.label}</button>)}</div></div>
     <fieldset disabled={disabled}><legend className="sr-only">Match scouting details</legend>
-      <div className="form-section"><div className="section-title">Scoring</div><div className="scoring-table"><div className="scoring-head"><span>Period</span><span>Scored</span><span>Ferried</span></div><ScoreRow label="Autonomous" value={auto} update={(key, value) => setAuto((score) => ({ ...score, [key]: Math.max(0, value) }))} autoRow /><ScoreRow label="Teleop" value={teleop} update={(key, value) => setTeleop((score) => ({ ...score, [key]: Math.max(0, value) }))} /></div></div>
+      <div className="form-section"><div className="section-title">Scoring</div><div className={`scoring-table ${alliance ?? ""}`}><div className="scoring-head"><span>Period</span><span>Scored</span><span>Ferried</span></div><ScoreRow label="Autonomous" value={auto} update={(key, value) => setAuto((score) => ({ ...score, [key]: Math.max(0, value) }))} autoRow /><ScoreRow label="Teleop" value={teleop} update={(key, value) => setTeleop((score) => ({ ...score, [key]: Math.max(0, value) }))} /></div></div>
       <div className="form-section"><div className="section-title">Fouls</div><Counter label="Fouls" value={fouls} by={1} setValue={setFouls} showLabel={false} /></div>
       <div className="form-section"><div className="section-title">Defense</div><label className="option-toggle"><input type="checkbox" checked={defense} onChange={(event) => setDefense(event.target.checked)} /> Played defense</label>{defense && <><div className="field"><label htmlFor="defense-level">Defense level: {level} / 10</label><input id="defense-level" type="range" min="1" max="10" value={level} onChange={(event) => setLevel(Number(event.target.value))} /></div><p className="muted">{manualMatch ? "Select up to three event teams this robot defended." : "Select the opposing robots this team defended."}</p><div className="team-picker" aria-label={manualMatch ? "Event teams defended against" : "Opposing teams defended against"}>{otherTeams.map((team) => <button type="button" aria-pressed={defended.includes(team.id)} key={team.id} className={defended.includes(team.id) ? `team-pick ${team.alliance}` : "team-pick"} onClick={() => setDefended((current) => current.includes(team.id) ? current.filter((id) => id !== team.id) : current.length < 3 ? [...current, team.id] : current)}>{teamNumberLabel(team)}</button>)}</div></>}</div>
       <div className="form-section"><div className="section-title">Breakage · PulseCrew</div><label className="option-toggle"><input type="checkbox" checked={broke} onChange={(event) => { const next = event.target.checked; setBroke(next); if (next && !breakageIssues.length) setBreakageIssues([emptyBreakageIssue()]); }} /> Robot broke / disabled</label>{broke && <div className="breakage-issues">{breakageIssues.map((issue, index) => <div className="breakage-issue" key={issue.id}><div className="breakage-issue-head"><strong>Issue {index + 1}</strong>{breakageIssues.length > 1 && <button type="button" className="icon-button" aria-label={`Remove issue ${index + 1}`} onClick={() => setBreakageIssues((current) => current.filter((item) => item.id !== issue.id))}><Trash2 size={16}/></button>}</div><div className="form-grid"><div className="field"><label>Timestamp (optional)</label><MatchTimestampInput value={issue.timestamp} onChange={(timestamp) => setBreakageIssues((current) => current.map((item) => item.id === issue.id ? { ...item, timestamp } : item))}/></div><div className="field"><label htmlFor={`break-issue-${issue.id}`}>Issue</label><AppSelect id={`break-issue-${issue.id}`} ariaLabel="Breakage issue" value={issue.tag} onValueChange={(value) => setBreakageIssues((current) => current.map((item) => item.id === issue.id ? { ...item, tag: value } : item))} options={[{value:"",label:"Choose an issue…"}, ...tags.map((item) => ({value:item,label:item}))]}/></div>{issue.tag === "Other" && <div className="field"><label htmlFor={`break-other-${issue.id}`}>Describe the issue</label><input id={`break-other-${issue.id}`} value={issue.otherIssue} onChange={(event) => setBreakageIssues((current) => current.map((item) => item.id === issue.id ? { ...item, otherIssue: event.target.value } : item))} placeholder="e.g. chain came off" /></div>}</div></div>)}<button type="button" className="button secondary breakage-add" onClick={() => setBreakageIssues((current) => [...current, emptyBreakageIssue()])}><Plus size={16} aria-hidden="true"/>Add another issue</button></div>}</div>

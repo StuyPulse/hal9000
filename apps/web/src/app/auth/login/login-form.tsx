@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { requestPasswordReset, signIn, signUp, type AuthState } from "./actions";
 import { createClient } from "@/lib/supabase/client";
 import { BrandLogo } from "@/components/brand-logo";
+import { loginErrorMessage } from "@/lib/auth/login-errors";
 
 const initial: AuthState = {};
 
@@ -13,10 +14,13 @@ export function LoginForm() {
   const [signupState, signupAction, pendingSignup] = useActionState(signUp, initial);
   const [resetState, resetAction, pendingReset] = useActionState(requestPasswordReset, initial);
   const [googleError, setGoogleError] = useState<string>();
-  const [callbackError] = useState<string | undefined>(() => typeof window === "undefined" ? undefined : new URLSearchParams(window.location.search).get("error") ?? undefined);
+  // Only fixed messages for known ?error= codes are shown; URL text is never displayed.
+  const [callbackError] = useState<string | undefined>(() => typeof window === "undefined" ? undefined : loginErrorMessage(new URLSearchParams(window.location.search).get("error")));
+  // Show the result of whichever email action ran last, not whichever happens to hold an error.
+  const [lastAction, setLastAction] = useState<"sign-in" | "sign-up" | "reset">();
   const isSignUp = mode === "sign-up";
   const pending = pendingLogin || pendingSignup || pendingReset;
-  const state = isSignUp ? signupState : loginState.error || loginState.message ? loginState : resetState;
+  const state = isSignUp ? signupState : lastAction === "reset" ? resetState : lastAction === "sign-in" ? loginState : initial;
 
   async function signInWithGoogle() {
     setGoogleError(undefined);
@@ -34,9 +38,9 @@ export function LoginForm() {
     {isSignUp && <div className="form-grid"><div className="field"><label htmlFor="firstName">First name</label><input id="firstName" name="firstName" autoComplete="given-name" placeholder="Ada" required /></div><div className="field"><label htmlFor="lastName">Last name</label><input id="lastName" name="lastName" autoComplete="family-name" placeholder="Lovelace" required /></div></div>}
     <div className="field"><label htmlFor="email">Email</label><input id="email" name="email" type="email" autoComplete="email" placeholder="you@stuypulse.com" required /></div>
     <div className="field"><label htmlFor="password">Password</label><input id="password" name="password" type="password" autoComplete={isSignUp ? "new-password" : "current-password"} placeholder="••••••••" required minLength={8}/></div>
-    {callbackError && <p className="error">{callbackError}</p>}{state.error && <p className="error">{state.error}</p>}{state.message && <p className="trend">{state.message}</p>}
-    <button className="button" formAction={isSignUp ? signupAction : loginAction} disabled={pending}>{isSignUp ? pendingSignup ? "Creating account…" : "Create account" : pendingLogin ? "Signing in…" : "Sign in"}</button>
-    {!isSignUp && <button className="link auth-reset" formAction={resetAction} formNoValidate disabled={pending}>{pendingReset ? "Sending reset link…" : "Forgot password?"}</button>}
+    {callbackError && !lastAction && <p className="error">{callbackError}</p>}{state.error && <p className="error">{state.error}</p>}{state.message && <p className="trend">{state.message}</p>}
+    <button className="button" formAction={isSignUp ? signupAction : loginAction} onClick={() => setLastAction(isSignUp ? "sign-up" : "sign-in")} disabled={pending}>{isSignUp ? pendingSignup ? "Creating account…" : "Create account" : pendingLogin ? "Signing in…" : "Sign in"}</button>
+    {!isSignUp && <button className="link auth-reset" formAction={resetAction} onClick={() => setLastAction("reset")} formNoValidate disabled={pending}>{pendingReset ? "Sending reset link…" : "Forgot password?"}</button>}
     <p className="auth-switch">{isSignUp ? "Already have an account?" : "New to HAL9000?"} <button type="button" onClick={() => setMode(isSignUp ? "sign-in" : "sign-up")}>{isSignUp ? "Sign in" : "Create an account"}</button></p>
     <p className="muted auth-legal"><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></p>
   </form>;

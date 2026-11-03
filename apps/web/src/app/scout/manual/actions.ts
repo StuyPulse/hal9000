@@ -22,7 +22,7 @@ export async function updateManualScoutingEntry(input: z.input<typeof inputSchem
   const database: any = createAdminClient();
   const { data: entry } = await database
     .from("scouting_entries")
-    .select("id,organization_id,event_id,scout_user_id,entry_type")
+    .select("id,organization_id,event_id,scout_user_id,entry_type,submitted_at")
     .eq("id", parsed.data.entryId)
     .maybeSingle();
 
@@ -36,7 +36,8 @@ export async function updateManualScoutingEntry(input: z.input<typeof inputSchem
 
   const { error } = await database
     .from("scouting_entries")
-    .update({ payload: parsed.data.payload, status: "submitted", last_edited_by: viewer.userId })
+    // A submitted row must carry submitted_at (table check constraint).
+    .update({ payload: parsed.data.payload, status: "submitted", submitted_at: entry.submitted_at ?? new Date().toISOString(), last_edited_by: viewer.userId })
     .eq("id", entry.id);
   if (error) return { error: "Could not save your changes. Check your connection and try again." };
 

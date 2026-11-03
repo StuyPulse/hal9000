@@ -11,8 +11,9 @@ import { createPortal } from "react-dom";
 import { LocalDateTime } from "@/components/local-date-time";
 import { createClient } from "@/lib/supabase/client";
 import type { ScoutStats } from "@/lib/scouting-stats";
+import { type RankUpdate, compareTierTeams, mergeFreshRankings, planInsertIntoTier, planMoveWithinTier, planPlaceGroupInTier, rankingSnapshotBefore } from "@/lib/picklist-order";
 
-type Category = { id: string; name: string; color: string; sort_order: number };
+type Category = { id: string; name: string; color: string; sort_order: number; created_by?: string | null };
 type PicklistTag = { id: string; name: string; color: string; sort_order: number };
 type Team = { id: string; team_number: number; displayNumber?: string; name: string; opr?: number; eventRank?: number | null; scouting?: ScoutStats | null };
 type Ranking = { id: string; team_id: string; category_id: string | null; rank: number | null; note: string; selected: boolean; tag_ids: string[]; created_by: string; updated_by: string; updated_at: string };
@@ -25,6 +26,7 @@ type ChangePositions = { before: TierPosition; after: TierPosition };
 const EDITING_SESSION_IDLE_MS = 5 * 60 * 1_000;
 const UNSORTED_TIER_ID = "__unsorted__";
 const unsortedTier: Category = { id: UNSORTED_TIER_ID, name: "Unsorted", color: "#64748b", sort_order: -1 };
+const RANKING_COLUMNS = "id,team_id,category_id,rank,note,selected,tag_ids,created_by,updated_by,updated_at";
 
 function useMutableValue(initialValue: string) {
   const valueRef = useRef(initialValue);
@@ -34,10 +36,19 @@ function useMutableValue(initialValue: string) {
   }), []);
 }
 
-export function PicklistBoard({ organizationId, eventId, eventKey, userId, canEdit, categories: initialCategories, tags: initialTags, teams, rankings: initialRankings, changes }: { organizationId: string; eventId: string; eventKey: string; userId: string; canEdit: boolean; categories: Category[]; tags: PicklistTag[]; teams: Team[]; rankings: Ranking[]; changes: Change[] }) {
+export function PicklistBoard({ organizationId, eventId, eventKey, userId, canEdit, canDeleteAnyTier, categories: initialCategories, tags: initialTags, teams, rankings: initialRankings, changes }: { organizationId: string; eventId: string; eventKey: string; userId: string; canEdit: boolean; canDeleteAnyTier: boolean; categories: Category[]; tags: PicklistTag[]; teams: Team[]; rankings: Ranking[]; changes: Change[] }) {
   const [categories, setCategories] = useState(initialCategories);
   const [tags, setTags] = useState(initialTags);
   const [rankings, setRankings] = useState(initialRankings);
+  // LiveRefresh re-renders the server page with fresh props after any shared
+  // edit. Adopt them so later saves and restores start from teammates' work.
+  const [syncedProps, setSyncedProps] = useState({ categories: initialCategories, tags: initialTags, rankings: initialRankings });
+  if (syncedProps.categories !== initialCategories || syncedProps.tags !== initialTags || syncedProps.rankings !== initialRankings) {
+    setSyncedProps({ categories: initialCategories, tags: initialTags, rankings: initialRankings });
+    if (syncedProps.categories !== initialCategories) setCategories(initialCategories);
+    if (syncedProps.tags !== initialTags) setTags(initialTags);
+    if (syncedProps.rankings !== initialRankings) setRankings((current) => mergeFreshRankings(current, initialRankings));
+  }
   const [savingIds, setSavingIds] = useState<string[]>([]);
   const [notice, setNotice] = useState("");
   const [newTierName, setNewTierName] = useState("");
@@ -98,17 +109,20 @@ export function PicklistBoard({ organizationId, eventId, eventKey, userId, canEd
   }, [changes, rankings, teams]);
   const tierCategories = [unsortedTier, ...orderedCategories];
   const databaseCategoryId = (tierId: string) => tierId === UNSORTED_TIER_ID ? null : tierId;
+  const rankOf = (teamId: string) => byTeam.get(teamId)?.rank;
   const allTeamsInTier = (tierId: string) => {
     const categoryId = databaseCategoryId(tierId);
-    return teams.filter((team) => (byTeam.get(team.id)?.category_id ?? null) === categoryId).sort((left, right) => (byTeam.get(left.id)?.rank ?? Number.MAX_SAFE_INTEGER) - (byTeam.get(right.id)?.rank ?? Number.MAX_SAFE_INTEGER) || (right.opr ?? 0) - (left.opr ?? 0) || left.team_number - right.team_number);
+    return teams.filter((team) => (byTeam.get(team.id)?.category_id ?? null) === categoryId).sort(compareTierTeams(rankOf));
   };
   const teamsInTier = (tierId: string) => allTeamsInTier(tierId).filter((team) => visibleTeamIds.has(team.id));
   const overallRankByTeam = useMemo(() => new Map(tierCategories.flatMap((category) => allTeamsInTier(category.id)).map((team, index) => [team.id, index + 1])), [byTeam, teams, tierCategories]);
 
+  // Only the columns this action changes are sent, so an upsert never writes
+  // back stale values for fields a teammate edited (on conflict, PostgREST
+  // updates exactly the columns present). created_by is required for a new row.
   const rankingPayload = (team: Team, changes: Partial<RankingChange>) => {
-    const current = byTeam.get(team.id);
-    const hasChange = (field: keyof RankingChange) => Object.prototype.hasOwnProperty.call(changes, field);
-    return { organization_id: organizationId, event_id: eventId, team_id: team.id, created_by: current?.created_by ?? userId, updated_by: userId, rank: hasChange("rank") ? changes.rank : current?.rank ?? (teams.findIndex((item) => item.id === team.id) + 1) * 1024, category_id: hasChange("category_id") ? changes.category_id : current?.category_id ?? null, note: hasChange("note") ? changes.note : current?.note ?? "", selected: hasChange("selected") ? changes.selected : current?.selected ?? false, tag_ids: hasChange("tag_ids") ? changes.tag_ids : current?.tag_ids ?? [] };
+    const changed = Object.fromEntries((["rank", "category_id", "note", "selected", "tag_ids"] as const).filter((field) => Object.prototype.hasOwnProperty.call(changes, field)).map((field) => [field, changes[field]]));
+    return { organization_id: organizationId, event_id: eventId, team_id: team.id, created_by: byTeam.get(team.id)?.created_by ?? userId, updated_by: userId, ...changed };
   };
 
   async function persistTeams(next: { team: Team; changes: Partial<RankingChange> }[], successMessage: string): Promise<Ranking[] | null> {
@@ -116,18 +130,25 @@ export function PicklistBoard({ organizationId, eventId, eventKey, userId, canEd
     const ids = next.map((item) => item.team.id);
     setSavingIds((currentIds) => [...new Set([...currentIds, ...ids])]);
     const supabase: any = createClient();
-    const { data, error } = await supabase.from("shared_picklist_rankings").upsert(next.map((item) => rankingPayload(item.team, item.changes)), { onConflict: "event_id,team_id" }).select("id,team_id,category_id,rank,note,selected,tag_ids,created_by,updated_by,updated_at");
+    // A bulk upsert sends one column list for every row, so rows that change
+    // different fields are saved in separate requests.
+    const groups = new Map<string, ReturnType<typeof rankingPayload>[]>();
+    for (const item of next) { const payload = rankingPayload(item.team, item.changes); const key = Object.keys(payload).sort().join(","); groups.set(key, [...(groups.get(key) ?? []), payload]); }
+    const results = await Promise.all([...groups.values()].map((rows) => supabase.from("shared_picklist_rankings").upsert(rows, { onConflict: "event_id,team_id" }).select(RANKING_COLUMNS)));
     setSavingIds((currentIds) => currentIds.filter((id) => !ids.includes(id)));
-    if (error) { setNotice("Could not save that change. Try again."); return null; }
-    const savedRankings = (data ?? []) as Ranking[];
-    setRankings((currentRankings) => { const saved = new Map(savedRankings.map((ranking) => [ranking.team_id, ranking])); return currentRankings.filter((ranking) => !saved.has(ranking.team_id)).concat(savedRankings); });
+    const savedRankings = results.flatMap((result: any) => (result.data ?? []) as Ranking[]);
+    if (savedRankings.length) setRankings((currentRankings) => { const saved = new Map(savedRankings.map((ranking) => [ranking.team_id, ranking])); return currentRankings.filter((ranking) => !saved.has(ranking.team_id)).concat(savedRankings); });
+    if (results.some((result: any) => result.error)) { setNotice("Could not save that change. Try again."); return null; }
     if (successMessage) setNotice(successMessage);
     return savedRankings;
   }
 
+  const teamById = useMemo(() => new Map(teams.map((team) => [team.id, team])), [teams]);
+  const rankUpdatesFor = (updates: RankUpdate[], categoryId: string | null) => updates.flatMap(({ teamId, rank }) => { const team = teamById.get(teamId); return team ? [{ team, changes: { category_id: categoryId, rank } }] : []; });
+
   async function moveWithinTier(teamId: string, tierId: string, direction: -1 | 1) {
-    const categoryId = databaseCategoryId(tierId); const tierTeams = allTeamsInTier(tierId); const index = tierTeams.findIndex((team) => team.id === teamId); const neighbor = index + direction;
-    if (neighbor < 0 || neighbor >= tierTeams.length) {
+    const updates = planMoveWithinTier(allTeamsInTier(tierId).map((team) => team.id), rankOf, teamId, direction);
+    if (!updates) {
       const currentTierIndex = tierCategories.findIndex((category) => category.id === tierId);
       const destinationTier = tierCategories[currentTierIndex + direction];
       if (!destinationTier) return;
@@ -135,21 +156,14 @@ export function PicklistBoard({ organizationId, eventId, eventKey, userId, canEd
       await moveToTier(teamId, destinationTier.id, direction > 0 ? destinationTeams[0]?.id : undefined);
       return;
     }
-    [tierTeams[index], tierTeams[neighbor]] = [tierTeams[neighbor], tierTeams[index]];
-    await persistTeams([tierTeams[index], tierTeams[neighbor]].map((team, position) => ({ team, changes: { category_id: categoryId, rank: byTeam.get(tierTeams[position === 0 ? neighbor : index].id)?.rank ?? (position + 1) * 1024 } })), "Order saved.");
+    await persistTeams(rankUpdatesFor(updates, databaseCategoryId(tierId)), "Order saved.");
   }
 
   async function moveToTier(teamId: string, tierId: string, beforeTeamId?: string) {
-    const team = teams.find((item) => item.id === teamId);
+    const team = teamById.get(teamId);
     if (!team) return;
-    const categoryId = databaseCategoryId(tierId); const tierTeams = allTeamsInTier(tierId).filter((item) => item.id !== teamId);
-    const target = beforeTeamId ? tierTeams.findIndex((item) => item.id === beforeTeamId) : tierTeams.length;
-    const insertAt = target < 0 ? tierTeams.length : target;
-    const beforeRank = insertAt > 0 ? byTeam.get(tierTeams[insertAt - 1].id)?.rank ?? insertAt * 1024 : undefined;
-    const afterRank = tierTeams[insertAt] ? byTeam.get(tierTeams[insertAt].id)?.rank ?? (insertAt + 1) * 1024 : undefined;
-    const rank = beforeRank === undefined ? (afterRank ?? 2048) - 1024 : afterRank === undefined ? beforeRank + 1024 : Math.floor((beforeRank + afterRank) / 2);
-    if (afterRank !== undefined && rank === beforeRank) { tierTeams.splice(insertAt, 0, team); await persistTeams(tierTeams.map((item, index) => ({ team: item, changes: { category_id: categoryId, rank: (index + 1) * 1024 } })), `${teamNumberLabel(team)} moved.`); return; }
-    await persistTeams([{ team, changes: { category_id: categoryId, rank } }], `${teamNumberLabel(team)} moved.`);
+    const updates = planInsertIntoTier(allTeamsInTier(tierId).filter((item) => item.id !== teamId).map((item) => item.id), rankOf, teamId, beforeTeamId);
+    await persistTeams(rankUpdatesFor(updates, databaseCategoryId(tierId)), `${teamNumberLabel(team)} moved.`);
   }
 
   async function addTier(event: FormEvent<HTMLFormElement>) {
@@ -170,14 +184,24 @@ export function PicklistBoard({ organizationId, eventId, eventKey, userId, canEd
     setCategories(next.map((category, sortOrder) => ({ ...category, sort_order: sortOrder }))); setNotice("Tier order saved.");
   }
 
+  // Database policy: a tier can be deleted by its creator, admins, developers and global scouts.
+  const canRemoveTier = (category: Category) => canEdit && (canDeleteAnyTier || category.created_by === userId);
+
   async function removeTier(categoryId: string) {
     const index = orderedCategories.findIndex((category) => category.id === categoryId);
     if (!canEdit || orderedCategories.length <= 1 || index < 0) return;
-    const category = orderedCategories[index]; const fallback = orderedCategories[index + 1] ?? orderedCategories[index - 1]; const affected = allTeamsInTier(categoryId);
-    if (affected.length && !await persistTeams(affected.map((team, rank) => ({ team, changes: { category_id: fallback.id, rank: allTeamsInTier(fallback.id).length + rank + 1 } })), `${category.name} teams moved to ${fallback.name}.`)) return;
-    const supabase: any = createClient(); const { error } = await supabase.from("picklist_categories").delete().eq("id", categoryId);
-    if (error) { setNotice("Could not remove that tier. Try again."); return; }
-    setCategories((current) => current.filter((item) => item.id !== categoryId)); setNotice(`${category.name} tier removed.`);
+    const category = orderedCategories[index]; const fallbackBelow = orderedCategories[index + 1]; const fallback = fallbackBelow ?? orderedCategories[index - 1]; const affected = allTeamsInTier(categoryId);
+    if (!window.confirm(`Remove the ${category.name} tier for your whole organization? Tiers are shared by every event. Its teams in this event move to ${fallback.name}; teams in other events become Unsorted.`)) return;
+    // Delete first and confirm a row was actually removed: RLS silently filters
+    // a delete the viewer may not perform, which returns no error.
+    const supabase: any = createClient(); const { data: deleted, error } = await supabase.from("picklist_categories").delete().eq("id", categoryId).select("id");
+    if (error || !deleted?.length) { setNotice(error ? "Could not remove that tier. Try again." : `Only the tier's creator or an admin can remove ${category.name}.`); return; }
+    setCategories((current) => current.filter((item) => item.id !== categoryId));
+    // Keep the overall order: teams join the top of the tier below, or the end
+    // of the tier above when the last tier is removed.
+    const updates = planPlaceGroupInTier(allTeamsInTier(fallback.id).map((team) => team.id), rankOf, affected.map((team) => team.id), fallbackBelow ? "start" : "end");
+    if (updates.length && !await persistTeams(rankUpdatesFor(updates, fallback.id), "")) { setNotice(`${category.name} tier removed, but its teams could not be moved to ${fallback.name}; they are in Unsorted.`); return; }
+    setNotice(affected.length ? `${category.name} tier removed. Its teams moved to ${fallback.name}.` : `${category.name} tier removed.`);
   }
 
   async function addTag(event: FormEvent<HTMLFormElement>) {
@@ -238,8 +262,8 @@ export function PicklistBoard({ organizationId, eventId, eventKey, userId, canEd
     finishDrag();
   };
 
-  function defaultRankingState(team: Team): RankingChange {
-    return { rank: (teams.findIndex((item) => item.id === team.id) + 1) * 1024, category_id: null, note: "", selected: false, tag_ids: [] };
+  function defaultRankingState(): RankingChange {
+    return { rank: null, category_id: null, note: "", selected: false, tag_ids: [] };
   }
 
   function rankingState(ranking: Ranking): RankingChange {
@@ -250,36 +274,46 @@ export function PicklistBoard({ organizationId, eventId, eventKey, userId, canEd
     return left.rank === right.rank && left.category_id === right.category_id && left.note === right.note && left.selected === right.selected && left.tag_ids.length === right.tag_ids.length && left.tag_ids.every((tagId, index) => tagId === right.tag_ids[index]);
   }
 
+  async function loadBoardSince(createdAfter: string): Promise<{ rankings: Ranking[]; changes: Pick<Change, "team_id" | "action" | "before_state">[] } | null> {
+    const supabase: any = createClient();
+    const { data: freshRankings, error } = await supabase.from("shared_picklist_rankings").select(RANKING_COLUMNS).eq("event_id", eventId);
+    if (error) return null;
+    const freshChanges: Pick<Change, "team_id" | "action" | "before_state">[] = [];
+    const pageSize = 1_000;
+    for (let start = 0; ; start += pageSize) {
+      const { data, error: changeError } = await supabase.from("picklist_change_log").select("id,team_id,action,before_state,created_at").eq("event_id", eventId).gt("created_at", createdAfter).order("created_at", { ascending: false }).order("id").range(start, start + pageSize - 1);
+      if (changeError) return null;
+      freshChanges.push(...(data ?? []));
+      if ((data ?? []).length < pageSize) break;
+    }
+    return { rankings: (freshRankings ?? []) as Ranking[], changes: freshChanges };
+  }
+
   async function restoreRevision(revision: Revision) {
     if (!canEdit) return;
-    const revisionIndex = revisions.findIndex((item) => item.id === revision.id);
-    if (revisionIndex < 0) return;
+    if (!revisions.some((item) => item.id === revision.id)) return;
+    setRestoringRevisionId(revision.id);
+    const fresh = await loadBoardSince(revision.createdAt);
+    if (!fresh) { setRestoringRevisionId(null); setNotice("Could not load the latest picklist. Try again."); return; }
+    setRankings((current) => mergeFreshRankings(current, fresh.rankings));
 
-    // Work backward from the current board through only newer revisions. The
-    // resulting map is the full board immediately after the selected revision.
-    const snapshot = new Map(rankings.map((ranking) => [ranking.team_id, rankingState(ranking)]));
-    for (const newerRevision of revisions.slice(0, revisionIndex)) {
-      for (const change of newerRevision.changes) {
-        const before = restoreRankingState(change.before_state);
-        if (change.action === "created" && !before) snapshot.delete(change.team_id);
-        else if (before) snapshot.set(change.team_id, { ...(snapshot.get(change.team_id) ?? {}), ...before } as RankingChange);
-      }
-    }
-
-    const teamById = new Map(teams.map((team) => [team.id, team]));
-    const affectedTeamIds = new Set([...rankings.map((ranking) => ranking.team_id), ...snapshot.keys()]);
+    // Work backward from the board as it is in the database now through every
+    // change newer than the selected revision (including teammates' edits that
+    // have not reached this page yet). The result is the board right after it.
+    const freshByTeam = new Map(fresh.rankings.map((ranking) => [ranking.team_id, ranking]));
+    const snapshot = rankingSnapshotBefore(new Map(fresh.rankings.map((ranking) => [ranking.team_id, rankingState(ranking)])), fresh.changes);
+    const affectedTeamIds = new Set([...freshByTeam.keys(), ...snapshot.keys()]);
     const restores = [...affectedTeamIds].flatMap((teamId) => {
       const team = teamById.get(teamId);
       if (!team) return [];
       // A ranking created after the selected version becomes an empty, unsorted
       // row. That is visually and behaviorally the same as no ranking, while
       // retaining an audit trail for this restore operation.
-      const desired = snapshot.get(teamId) ?? defaultRankingState(team);
-      const current = byTeam.get(teamId);
+      const desired: RankingChange = { ...defaultRankingState(), ...(snapshot.get(teamId) ?? {}) };
+      const current = freshByTeam.get(teamId);
       return current && statesMatch(rankingState(current), desired) ? [] : [{ team, changes: desired }];
     });
-    if (!restores.length) { setNotice("The picklist already matches this version."); return; }
-    setRestoringRevisionId(revision.id);
+    if (!restores.length) { setRestoringRevisionId(null); setNotice("The picklist already matches this version."); return; }
     await persistTeams(restores, `Restored the picklist to the ${new Date(revision.createdAt).toLocaleString()} version.`);
     setRestoringRevisionId(null);
   }
@@ -287,7 +321,7 @@ export function PicklistBoard({ organizationId, eventId, eventKey, userId, canEd
   return <>
     <section className="card picklist-workspace" aria-label="Picklist navigation and filters">
       <div className="picklist-tier-manager">
-        <div className="picklist-toolbar-group"><span className="picklist-manager-label">Tiers</span><div className="picklist-tier-controls">{orderedCategories.map((category) => <button className="picklist-tier-jump" key={category.id} type="button" style={{ "--tier": category.color } as CSSProperties} onClick={() => document.getElementById(`picklist-tier-${category.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" })}>{category.name}</button>)}{canEdit && <button type="button" className="picklist-manage-button" aria-label="Manage tiers" aria-expanded={managerOpen === "tiers"} onClick={() => setManagerOpen((open) => open === "tiers" ? null : "tiers")}><Settings2 size={15}/></button>}</div>{canEdit && managerOpen === "tiers" && <div className="picklist-manager-popover"><div className="picklist-manager-popover-list">{orderedCategories.map((category, index) => <div className="picklist-tier-control" style={{ "--tier": category.color } as CSSProperties} key={category.id}><span>{category.name}</span><div className="picklist-tier-actions"><button type="button" disabled={index === 0} aria-label={`Move ${category.name} tier up`} onClick={() => void moveTier(category.id, -1)}><ArrowUp size={14}/></button><button type="button" disabled={index === orderedCategories.length - 1} aria-label={`Move ${category.name} tier down`} onClick={() => void moveTier(category.id, 1)}><ArrowDown size={14}/></button><button type="button" disabled={orderedCategories.length <= 1} aria-label={`Remove ${category.name} tier`} onClick={() => void removeTier(category.id)}><Trash2 size={14}/></button></div></div>)}</div><form className="picklist-tier-form" onSubmit={addTier}><label className="sr-only" htmlFor="new-picklist-tier">New tier name</label><input id="new-picklist-tier" value={newTierName} onChange={(event) => setNewTierName(event.target.value)} maxLength={48} placeholder="New tier" /><label className="sr-only" htmlFor="new-picklist-tier-color">Tier color</label><input id="new-picklist-tier-color" type="color" defaultValue={newTierColor.current} onChange={(event) => { newTierColor.current = event.target.value; }} /><button type="submit" className="button secondary" disabled={!newTierName.trim()}><Plus size={15} aria-hidden="true"/> Add</button></form></div>}</div>
+        <div className="picklist-toolbar-group"><span className="picklist-manager-label">Tiers</span><div className="picklist-tier-controls">{orderedCategories.map((category) => <button className="picklist-tier-jump" key={category.id} type="button" style={{ "--tier": category.color } as CSSProperties} onClick={() => document.getElementById(`picklist-tier-${category.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" })}>{category.name}</button>)}{canEdit && <button type="button" className="picklist-manage-button" aria-label="Manage tiers" aria-expanded={managerOpen === "tiers"} onClick={() => setManagerOpen((open) => open === "tiers" ? null : "tiers")}><Settings2 size={15}/></button>}</div>{canEdit && managerOpen === "tiers" && <div className="picklist-manager-popover"><div className="picklist-manager-popover-list">{orderedCategories.map((category, index) => <div className="picklist-tier-control" style={{ "--tier": category.color } as CSSProperties} key={category.id}><span>{category.name}</span><div className="picklist-tier-actions"><button type="button" disabled={index === 0} aria-label={`Move ${category.name} tier up`} onClick={() => void moveTier(category.id, -1)}><ArrowUp size={14}/></button><button type="button" disabled={index === orderedCategories.length - 1} aria-label={`Move ${category.name} tier down`} onClick={() => void moveTier(category.id, 1)}><ArrowDown size={14}/></button>{canRemoveTier(category) && <button type="button" className="picklist-tier-remove" disabled={orderedCategories.length <= 1} aria-label={`Remove ${category.name} tier for every event`} title="Tiers are shared by every event in your organization" onClick={() => void removeTier(category.id)}><Trash2 size={14}/></button>}</div></div>)}</div><form className="picklist-tier-form" onSubmit={addTier}><label className="sr-only" htmlFor="new-picklist-tier">New tier name</label><input id="new-picklist-tier" value={newTierName} onChange={(event) => setNewTierName(event.target.value)} maxLength={48} placeholder="New tier" /><label className="sr-only" htmlFor="new-picklist-tier-color">Tier color</label><input id="new-picklist-tier-color" type="color" defaultValue={newTierColor.current} onChange={(event) => { newTierColor.current = event.target.value; }} /><button type="submit" className="button secondary" disabled={!newTierName.trim()}><Plus size={15} aria-hidden="true"/> Add</button></form></div>}</div>
         <div className="picklist-toolbar-group"><span className="picklist-manager-label">Tags</span><div className="picklist-tag-controls">{orderedTags.map((tag) => <button className={`picklist-tag-filter${activeTagIds.includes(tag.id) ? " active" : ""}`} key={tag.id} type="button" style={{ "--tag": tag.color } as CSSProperties} aria-pressed={activeTagIds.includes(tag.id)} onClick={() => toggleActiveTag(tag.id)}><TagIcon size={13} aria-hidden="true"/>{tag.name}</button>)}{activeTagIds.length > 0 && <button className="picklist-clear-tags" type="button" onClick={() => setActiveTagIds([])}><X size={13} aria-hidden="true"/>Clear</button>}{canEdit && <button type="button" className="picklist-manage-button" aria-label="Manage tags" aria-expanded={managerOpen === "tags"} onClick={() => setManagerOpen((open) => open === "tags" ? null : "tags")}><Settings2 size={15}/></button>}</div>{canEdit && managerOpen === "tags" && <div className="picklist-manager-popover"><div className="picklist-manager-popover-list">{orderedTags.map((tag) => <span className="picklist-managed-tag" style={{ "--tag": tag.color } as CSSProperties} key={tag.id}><TagIcon size={13} aria-hidden="true"/>{tag.name}<button type="button" aria-label={`Remove ${tag.name} tag`} onClick={() => void removeTag(tag)}><Trash2 size={13}/></button></span>)}</div><form className="picklist-tag-form" onSubmit={addTag}><label className="sr-only" htmlFor="new-picklist-tag">New tag name</label><input id="new-picklist-tag" value={newTagName} onChange={(event) => setNewTagName(event.target.value)} maxLength={48} placeholder="New tag" /><label className="sr-only" htmlFor="new-picklist-tag-color">Tag color</label><input id="new-picklist-tag-color" type="color" defaultValue={newTagColor.current} onChange={(event) => { newTagColor.current = event.target.value; }} /><button type="submit" className="button secondary" disabled={!newTagName.trim()}><Plus size={15} aria-hidden="true"/> Add</button></form></div>}</div>
         {!canEdit && <span className="tag pending">View only</span>}
       </div>
@@ -301,7 +335,10 @@ export function PicklistBoard({ organizationId, eventId, eventKey, userId, canEd
 }
 
 function TierTeamRow({ team, eventKey, ranking, categories, tags, overallRank, tierIndex, tierSize, canEdit, saving, dragging, dropTarget, onDragStart, onDragEnd, onDragOver, onDrop, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onTierChange, onMove, onNote, onSelected, onTags }: { team: Team; eventKey: string; ranking?: Ranking; categories: Category[]; tags: PicklistTag[]; overallRank: number; tierIndex: number; tierSize: number; canEdit: boolean; saving: boolean; dragging: boolean; dropTarget: boolean; onDragStart: (event: DragEvent<HTMLElement>) => void; onDragEnd: () => void; onDragOver: (event: DragEvent<HTMLElement>) => void; onDrop: (event: DragEvent<HTMLElement>) => void; onPointerDown: (event: ReactPointerEvent<HTMLSpanElement>) => void; onPointerMove: (event: ReactPointerEvent<HTMLSpanElement>) => void; onPointerUp: (event: ReactPointerEvent<HTMLSpanElement>) => void; onPointerCancel: (event: ReactPointerEvent<HTMLSpanElement>) => void; onTierChange: (categoryId: string) => void; onMove: (direction: -1 | 1) => void; onNote: (note: string) => void; onSelected: (selected: boolean) => void; onTags: (tagIds: string[]) => void }) {
-  const [note, setNote] = useState(ranking?.note ?? ""); const [tagPickerOpen, setTagPickerOpen] = useState(false); const [tierPickerOpen, setTierPickerOpen] = useState(false); const tagPickerRef = useRef<HTMLDivElement>(null); const currentTier = ranking?.category_id ?? UNSORTED_TIER_ID; const selected = ranking?.selected ?? false; const tagIds = ranking?.tag_ids ?? []; const activeTags = tags.filter((tag) => tagIds.includes(tag.id));
+  const [note, setNote] = useState(ranking?.note ?? ""); const [savedNote, setSavedNote] = useState(ranking?.note ?? "");
+  // Show a teammate's saved note when it arrives through a live refresh.
+  if ((ranking?.note ?? "") !== savedNote) { setSavedNote(ranking?.note ?? ""); setNote(ranking?.note ?? ""); }
+  const [tagPickerOpen, setTagPickerOpen] = useState(false); const [tierPickerOpen, setTierPickerOpen] = useState(false); const tagPickerRef = useRef<HTMLDivElement>(null); const currentTier = ranking?.category_id ?? UNSORTED_TIER_ID; const selected = ranking?.selected ?? false; const tagIds = ranking?.tag_ids ?? []; const activeTags = tags.filter((tag) => tagIds.includes(tag.id));
   useEffect(() => {
     if (!tagPickerOpen && !tierPickerOpen) return;
     const closeWhenOutside = (event: PointerEvent) => { if (!tagPickerRef.current?.contains(event.target as Node)) { setTagPickerOpen(false); setTierPickerOpen(false); } };
@@ -318,16 +355,6 @@ function TierTeamRow({ team, eventKey, ranking, categories, tags, overallRank, t
   const canMoveUp = tierIndex > 0 || currentTierIndex > 0;
   const canMoveDown = tierIndex < tierSize - 1 || currentTierIndex >= 0 && currentTierIndex < categories.length - 1;
   return <article data-picklist-team-id={team.id} onDragOver={onDragOver} onDrop={onDrop} className={`picklist-team-row${dragging ? " dragging" : ""}${dropTarget ? " drop-target" : ""}${selected ? " is-selected" : ""}${canEdit && !hasNote ? " has-empty-note" : ""}`}>{teamIdentity}{scoutingMetrics}{tagControl}{noteControl}{canEdit ? <><label className={selected ? "picklist-selected is-selected" : "picklist-selected"}><input type="checkbox" checked={selected} disabled={saving} onChange={(event) => onSelected(event.target.checked)} /><Check size={14} aria-hidden="true"/><span>Selected</span></label><div className="picklist-order-buttons"><button type="button" disabled={saving || !canMoveUp} aria-label={`Move Team ${teamNumberLabel(team)} up`} onClick={() => onMove(-1)}><ArrowUp size={16}/></button><button type="button" disabled={saving || !canMoveDown} aria-label={`Move Team ${teamNumberLabel(team)} down`} onClick={() => onMove(1)}><ArrowDown size={16}/></button></div></> : <><span className={selected ? "picklist-selected is-selected" : "picklist-selected"}>{selected && <Check size={14} aria-hidden="true"/>}<span>Selected</span></span><span className="picklist-read-tier">{categories.find((category) => category.id === currentTier)?.name ?? "Unassigned"}</span></>}</article>;
-}
-
-function restoreRankingState(state: Change["before_state"]): Partial<RankingChange> | null {
-  if (!state) return null; const restored: Partial<RankingChange> = {};
-  if (typeof state.rank === "number") restored.rank = state.rank;
-  if (typeof state.category_id === "string" || state.category_id === null) restored.category_id = state.category_id;
-  if (typeof state.note === "string") restored.note = state.note;
-  if (typeof state.selected === "boolean") restored.selected = state.selected;
-  if (Array.isArray(state.tag_ids) && state.tag_ids.every((tagId) => typeof tagId === "string")) restored.tag_ids = state.tag_ids;
-  return Object.keys(restored).length ? restored : null;
 }
 
 function RevisionCard({ revision, categories, tags, positions, canRestore, restoring, onRestore }: { revision: Revision; categories: Category[]; tags: PicklistTag[]; positions: Map<string, ChangePositions>; canRestore: boolean; restoring: boolean; onRestore: () => void }) {

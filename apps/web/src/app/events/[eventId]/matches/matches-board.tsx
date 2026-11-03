@@ -1,5 +1,7 @@
 "use client";
 
+import { TeamTag } from "@/components/team-tag";
+
 import { teamNumberLabel } from "@/lib/tba-team-identity";
 
 import Link from "next/link";
@@ -114,7 +116,6 @@ export function MatchesBoard({ matches, teams, eventId, isManual, canManage }: {
   const completed = matches.filter((match) => match.status === "played").length;
   const upcoming = matches.filter((match) => match.status !== "played" && match.status !== "cancelled").length;
   return <>
-    {canManage && (isManual ? <ManualEventSetup eventId={eventId} teams={teams} matches={orderedMatches}/> : <EventRoster eventId={eventId} teams={teams} isManual={false}/>)}
     <section className="card">
       <div className="card-head"><div><h2>Match schedule</h2><p className="muted">{isManual ? "Locally managed schedule and scores." : "Official schedule and final scores refresh automatically while the active event is open."}</p></div><span className="muted">{upcoming} left · {completed} complete</span></div>
       {canManage && !isManual && <LocalMatchSetup eventId={eventId} teams={teams} matches={matches} editing={localEditing} onEditingChange={setLocalEditing}/>}
@@ -123,8 +124,9 @@ export function MatchesBoard({ matches, teams, eventId, isManual, canManage }: {
         <SearchableTeamSelect id="schedule-team-filter" value={teamId} onValueChange={setTeamId} teams={teams.map((team) => ({ ...team, name: team.name }))} emptyLabel="All teams" placeholder="Search team…"/>
         <AppSelect ariaLabel="Filter by status" value={status} onValueChange={setStatus} options={[{ value: "all", label: "All statuses" }, { value: "scheduled", label: "Upcoming" }, { value: "played", label: "Finished" }]}/>
       </div>
-      {shown.map((match) => <div className="match-row" key={match.id}><span className="match-time">{match.scheduledAt ? formatLocalDateTime(match.scheduledAt, "time") : "—"}</span><span className="match-num">{label(match)}</span><div className="alliances"><div className="red">{match.red.map((id) => number.get(id) ?? "—").join(" · ")}</div><div className="blue">{match.blue.map((id) => number.get(id) ?? "—").join(" · ")}</div></div>{match.redScore !== null && match.blueScore !== null ? <span className="match-score" aria-label={`Final score: red ${match.redScore}, blue ${match.blueScore}`}><span className="red">{match.redScore}</span><span>–</span><span className="blue">{match.blueScore}</span></span> : <span className={`tag ${match.status === "played" ? "complete" : "pending"}`}>{match.status}</span>}<div className="row-actions">{canManage && isManual && <CompleteManualMatchButton eventId={eventId} match={match}/>} {canManage && !isManual && match.key.startsWith("manual_") && <LocalMatchRowActions eventId={eventId} match={match} onEdit={() => setLocalEditing(match)}/>}<Link className="button secondary" href={`/submissions?match=${match.id}`}>Reports</Link><Link className="button secondary" href={`/scout/match?match=${match.id}`}>Scout</Link></div></div>)}
+      {shown.map((match) => <div className="match-row" key={match.id}><span className="match-time">{match.scheduledAt ? formatLocalDateTime(match.scheduledAt, "time") : "—"}</span><span className="match-num">{label(match)}</span><div className="alliances"><div className="team-tag-row" aria-label="Red alliance">{match.red.map((id) => <TeamTag key={id} number={number.get(id) ?? "—"} alliance="red" size="sm"/>)}</div><div className="team-tag-row" aria-label="Blue alliance">{match.blue.map((id) => <TeamTag key={id} number={number.get(id) ?? "—"} alliance="blue" size="sm"/>)}</div></div>{match.redScore !== null && match.blueScore !== null ? <span className="match-score" aria-label={`Final score: red ${match.redScore}, blue ${match.blueScore}`}><span className="red">{match.redScore}</span><span>–</span><span className="blue">{match.blueScore}</span></span> : <span className={`tag ${match.status === "played" ? "complete" : "pending"}`}>{match.status}</span>}<div className="row-actions">{canManage && isManual && <CompleteManualMatchButton eventId={eventId} match={match}/>} {canManage && !isManual && match.key.startsWith("manual_") && <LocalMatchRowActions eventId={eventId} match={match} onEdit={() => setLocalEditing(match)}/>}<Link className="button secondary" href={`/submissions?match=${match.id}`}>Reports</Link><Link className="button secondary" href={`/scout/match?match=${match.id}`}>Scout</Link></div></div>)}
       {!shown.length && <p className="muted">No matches match these filters.</p>}
     </section>
+    {canManage && <details className="admin-setup"><summary>Manage teams and matches</summary>{isManual ? <ManualEventSetup eventId={eventId} teams={teams} matches={orderedMatches}/> : <EventRoster eventId={eventId} teams={teams} isManual={false}/>}</details>}
   </>;
 }

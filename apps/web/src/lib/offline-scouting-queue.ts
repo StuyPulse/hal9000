@@ -3,7 +3,7 @@
 import { createClient } from "@/lib/supabase/client";
 import type { QrReport } from "@wildcard/shared/src/qr-batch";
 import { canonicalJson } from "@wildcard/shared/src/relay-contract";
-import { flushQueue } from "./offline-queue-flush";
+import { flushQueue, isSameQueuedVersion, isTransientUploadError, storedRowMatches } from "./offline-queue-flush";
 
 export type QueuedScoutingEntry = {
   id: string;
@@ -27,6 +27,7 @@ const receiptStoreName = "qr-receipts";
 const queueChangedEvent = "hal9000:offline-queue-changed";
 const lastSyncKey = "hal9000:last-successful-sync";
 const uploadTimeoutMs = 8_000;
+const readBackTimeoutMs = 5_000;
 
 type UploadAttempt = {
   error: string | null;
@@ -91,13 +92,32 @@ export async function queueScoutingEntry(entry: Omit<QueuedScoutingEntry, "queue
   notifyQueueChanged();
 }
 
-export async function removeQueuedScoutingEntry(id: string) {
+export async function getQueuedScoutingEntry(id: string) {
+  const database = await openDatabase();
+  const transaction = database.transaction(storeName, "readonly");
+  const entry = await requestValue(transaction.objectStore(storeName).get(id) as IDBRequest<QueuedScoutingEntry | undefined>);
+  await transactionDone(transaction);
+  database.close();
+  return entry ?? null;
+}
+
+/** With `uploadedQueuedAt`, the item is deleted only if it is still that queued
+ * version; a newer save made during the upload stays queued. Returns whether it was removed. */
+export async function removeQueuedScoutingEntry(id: string, uploadedQueuedAt?: string) {
   const database = await openDatabase();
   const transaction = database.transaction(storeName, "readwrite");
-  transaction.objectStore(storeName).delete(id);
+  const store = transaction.objectStore(storeName);
+  let removed = true;
+  if (uploadedQueuedAt === undefined) store.delete(id);
+  else {
+    const current = await requestValue(store.get(id) as IDBRequest<QueuedScoutingEntry | undefined>);
+    removed = isSameQueuedVersion(current, { queued_at: uploadedQueuedAt });
+    if (removed) store.delete(id);
+  }
   await transactionDone(transaction);
   database.close();
   notifyQueueChanged();
+  return removed;
 }
 
 export function getLastSuccessfulSync() {
@@ -113,23 +133,26 @@ function getErrorMessage(error: unknown) {
   return typeof error === "string" && error.trim() ? error : "Could not upload this report.";
 }
 
-function isTransientUploadError(message: string) {
-  return /abort|fetch|network|failed to fetch|offline|timed out|timeout/i.test(message);
-}
-
 /** A request can reach Supabase just before its response is interrupted. Since
  * report IDs are created client-side, a read-back makes that outcome safely
- * distinguishable from a failed write without creating a duplicate report. */
-async function entryWasStored(supabase: any, entryId: string) {
+ * distinguishable from a failed write without creating a duplicate report.
+ * Only used after transport errors, and only trusted when the stored row is
+ * the version that was sent, so refusals (RLS, constraints) are never hidden. */
+async function entryWasStored(supabase: any, entry: Omit<QueuedScoutingEntry, "queued_at">) {
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), readBackTimeoutMs);
   try {
     const { data, error } = await supabase
       .from("scouting_entries")
-      .select("id")
-      .eq("id", entryId)
+      .select("id,status,payload")
+      .eq("id", entry.id)
+      .abortSignal(controller.signal)
       .maybeSingle();
-    return !error && data?.id === entryId;
+    return !error && storedRowMatches(entry, data);
   } catch {
     return false;
+  } finally {
+    window.clearTimeout(timeout);
   }
 }
 
@@ -149,22 +172,25 @@ async function upsertScoutingEntry(
       .from("scouting_entries")
       .upsert(entry, { onConflict: "id" })
       .abortSignal(controller.signal);
-    if (error && await entryWasStored(supabase, entry.id)) return { error: null, timedOut: false, transient: false };
-    const message = error ? getErrorMessage(error) : null;
-    return { error: message, timedOut, transient: timedOut || Boolean(message && isTransientUploadError(message)) };
+    if (!error) return { error: null, timedOut: false, transient: false };
+    return await failedUpload(supabase, entry, getErrorMessage(error), timedOut);
   } catch (error) {
-    if (await entryWasStored(supabase, entry.id)) return { error: null, timedOut: false, transient: false };
-    const message = getErrorMessage(error);
-    return { error: message, timedOut, transient: timedOut || isTransientUploadError(message) };
+    return await failedUpload(supabase, entry, getErrorMessage(error), timedOut);
   } finally {
     window.clearTimeout(timeout);
   }
 }
 
+async function failedUpload(supabase: any, entry: Omit<QueuedScoutingEntry, "queued_at">, message: string, timedOut: boolean): Promise<UploadAttempt> {
+  const transient = timedOut || isTransientUploadError(message);
+  if (transient && await entryWasStored(supabase, entry)) return { error: null, timedOut: false, transient: false };
+  return { error: message, timedOut, transient };
+}
+
 function syncFailureMessage(attempt: UploadAttempt) {
   if (attempt.timedOut) return "Upload timed out. Check the connection and retry.";
   if (attempt.transient) return "Could not reach the server. Check the connection and retry.";
-  return "The server could not accept this report yet. It remains saved on this device.";
+  return `The server refused a report (${attempt.error ?? "unknown error"}). It remains saved on this device.`;
 }
 
 let activeSync: Promise<QueuedSyncResult> | null = null;
@@ -186,7 +212,7 @@ async function runQueuedSync(): Promise<QueuedSyncResult> {
     const attempt = await upsertScoutingEntry(supabase, entry);
     if (attempt.error) failureMessage ??= syncFailureMessage(attempt);
     return { error: attempt.error, transient: attempt.transient };
-  }, (entry) => removeQueuedScoutingEntry(entry.id));
+  }, (entry) => removeQueuedScoutingEntry(entry.id, entry.queued_at));
   if (result.synced > 0) window.localStorage.setItem(lastSyncKey, new Date().toISOString());
   return { synced: result.synced, failed: result.failed, pending: result.pending, failureMessage };
 }

@@ -3,7 +3,9 @@ import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { revalidatePath } from "next/cache";
 import { adminContext, importDatabaseError, type ActionState } from "@/lib/admin/shared";
+import { clearablePrescoutAssignments, planObjectiveAssignments, prescoutSubmissionKey } from "@/lib/admin/assignment-plan";
 
+type PrescoutRow = { id: string; team_id: string; scout_user_id: string };
 const scoutCapableRoles = ["scout", "global_scout", "admin", "developer"] as const;
 const rosterIdSchema = z.object({ rosterId: z.string().uuid() });
 
@@ -84,33 +86,25 @@ export async function generateObjectiveAssignments(_: ActionState, formData: For
     const [{ data: rosterMembers, error: rosterMembersError }, { data: scouts, error: scoutsError }, { data: matches, error: matchesError }] = await Promise.all([
       database.from("scout_assignment_roster_members").select("user_id").eq("roster_id", roster.id),
       database.from("organization_members").select("user_id").eq("organization_id", organizationId).in("role", scoutCapableRoles),
-      database.from("matches").select("id,red_teams,blue_teams").eq("event_id", event.id).order("scheduled_at"),
+      database.from("matches").select("id,red_teams,blue_teams,status").eq("event_id", event.id).order("scheduled_at"),
     ]);
     if (rosterMembersError || scoutsError || matchesError) return { error: "Couldn’t read the schedule or scout roster." };
     const rosterUserIds = new Set((rosterMembers ?? []).map((member: any) => member.user_id));
     const selectedScouts = (scouts ?? []).filter((scout: any) => rosterUserIds.has(scout.user_id));
     if (!selectedScouts.length) return { error: `Add at least one scout-capable member to ${roster.name}.` };
     if (!matches?.length) return { error: "Import a match schedule before creating assignments." };
-    const { data: existing, error: existingError } = await database.from("scouting_assignments").select("match_id,team_id,assignment_type").eq("assignment_type", "objective").in("match_id", matches.map((match) => match.id));
+    const { data: existing, error: existingError } = await database.from("scouting_assignments").select("match_id,team_id,scout_user_id").eq("assignment_type", "objective").in("match_id", matches.map((match) => match.id));
     if (existingError) return { error: "Couldn’t read existing scouting assignments." };
-    const alreadyAssigned = new Set((existing ?? []).map((assignment) => `${assignment.match_id}:${assignment.team_id}:${assignment.assignment_type}`));
-    const assignments: { match_id: string; scout_user_id: string; team_id: string; assignment_type: "objective" }[] = [];
-    let scoutIndex = 0;
-    for (const match of matches ?? []) {
-      for (const teamId of [...new Set([...match.red_teams, ...match.blue_teams])]) {
-        const key = `${match.id}:${teamId}:objective`;
-        if (alreadyAssigned.has(key)) continue;
-        assignments.push({ match_id: match.id, scout_user_id: selectedScouts[scoutIndex % selectedScouts.length].user_id, team_id: teamId, assignment_type: "objective" });
-        scoutIndex += 1;
-      }
-    }
-    if (!assignments.length) return { success: "Every team in this schedule already has an objective assignment." };
+    // One scout never gets two robots in the same match; played/cancelled matches are skipped.
+    const { assignments, unfilled } = planObjectiveAssignments(matches, selectedScouts.map((scout: any) => scout.user_id), existing ?? []);
+    if (!assignments.length) return unfilled ? { error: `${roster.name} has no scout free for the ${unfilled} open robot slot${unfilled === 1 ? "" : "s"}. Add scouts to the roster.` } : { success: "Every upcoming match already has its objective assignments." };
     const { error } = await database.from("scouting_assignments").upsert(assignments, { onConflict: "match_id,scout_user_id,team_id,assignment_type" });
     if (error) return importDatabaseError("scouting assignments", error);
     revalidatePath(`/events/${event.id}/matches`);
     revalidatePath("/scout/assignments");
     revalidatePath("/dashboard");
-    return { success: `Created ${assignments.length} objective assignments using ${roster.name}.` };
+    const unfilledNote = unfilled ? ` ${unfilled} robot slot${unfilled === 1 ? " was" : "s were"} left open because ${roster.name} has fewer scouts than robots per match.` : "";
+    return { success: `Created ${assignments.length} objective assignments using ${roster.name}.${unfilledNote}` };
   } catch {
     return { error: "Admin access and the server secret are required to create assignments." };
   }
@@ -135,13 +129,16 @@ export async function clearEventAssignments(_: ActionState, formData: FormData):
     const { data: matches, error: matchesError } = await database.from("matches").select("id").eq("event_id", event.id);
     if (matchesError) return { error: "Couldn’t load this event’s match schedule." };
     const matchIds = (matches ?? []).map((match: { id: string }) => match.id);
-    const [{ data: objectiveAssignments, error: objectiveError }, { data: prescoutAssignments, error: prescoutError }, { data: submittedEntries, error: submittedEntriesError }, { data: legacySubmissions, error: legacySubmissionsError }] = await Promise.all([
+    const [{ data: objectiveAssignments, error: objectiveError }, { data: allPrescoutAssignments, error: prescoutError }, { data: submittedEntries, error: submittedEntriesError }, { data: legacySubmissions, error: legacySubmissionsError }, { data: submittedPrescouts, error: submittedPrescoutsError }] = await Promise.all([
       matchIds.length ? database.from("scouting_assignments").select("id,match_id,scout_user_id,team_id,assignment_type,status,created_at,completed_at").eq("assignment_type", "objective").in("match_id", matchIds) : Promise.resolve({ data: [], error: null }),
       database.from("prescout_assignments").select("id,organization_id,event_id,team_id,scout_user_id,created_at").eq("event_id", event.id),
       database.from("scouting_entries").select("assignment_id").eq("event_id", event.id).eq("entry_type", "match").eq("status", "submitted").not("assignment_id", "is", null),
       matchIds.length ? database.from("match_submissions").select("assignment_id").in("match_id", matchIds).not("assignment_id", "is", null) : Promise.resolve({ data: [], error: null }),
+      database.from("scouting_entries").select("team_id,scout_user_id").eq("event_id", event.id).eq("entry_type", "pre_scout").eq("status", "submitted"),
     ]);
-    if (objectiveError || prescoutError || submittedEntriesError || legacySubmissionsError) return { error: "Couldn’t verify which assignments are safe to clear." };
+    if (objectiveError || prescoutError || submittedEntriesError || legacySubmissionsError || submittedPrescoutsError) return { error: "Couldn’t verify which assignments are safe to clear." };
+    // Prescout assignments with a submitted report stay, matching removePrescoutAssignment.
+    const prescoutAssignments = clearablePrescoutAssignments<PrescoutRow>(allPrescoutAssignments ?? [], new Set((submittedPrescouts ?? []).map(prescoutSubmissionKey)));
     const protectedAssignmentIds = new Set([...(submittedEntries ?? []), ...(legacySubmissions ?? [])].map((entry: { assignment_id: string | null }) => entry.assignment_id).filter((id): id is string => Boolean(id)));
     const clearableObjectiveAssignments = (objectiveAssignments ?? []).filter((assignment: any) => assignment.status !== "complete" && !protectedAssignmentIds.has(assignment.id));
     if (!clearableObjectiveAssignments.length && !(prescoutAssignments ?? []).length) return { error: "There are no pending assignments to clear. Submitted and completed assignments are protected." };
@@ -152,11 +149,11 @@ export async function clearEventAssignments(_: ActionState, formData: FormData):
       if (error) return { error: "Couldn’t clear match assignments. Nothing else was removed.", undoSnapshotId: snapshot.id };
     }
     if ((prescoutAssignments ?? []).length) {
-      const { error } = await database.from("prescout_assignments").delete().eq("event_id", event.id);
+      const { error } = await database.from("prescout_assignments").delete().eq("event_id", event.id).in("id", prescoutAssignments.map((assignment: { id: string }) => assignment.id));
       if (error) return { error: "Match assignments were cleared, but prescout assignments could not be cleared. Use Undo to restore the match assignments.", undoSnapshotId: snapshot.id };
     }
     revalidateAssignmentPages(event);
-    return { success: `Cleared ${clearableObjectiveAssignments.length} pending match assignment${clearableObjectiveAssignments.length === 1 ? "" : "s"} and ${(prescoutAssignments ?? []).length} prescout assignment${(prescoutAssignments ?? []).length === 1 ? "" : "s"}. Submitted and completed assignments were preserved.`, undoSnapshotId: snapshot.id };
+    return { success: `Cleared ${clearableObjectiveAssignments.length} pending match assignment${clearableObjectiveAssignments.length === 1 ? "" : "s"} and ${(prescoutAssignments ?? []).length} prescout assignment${(prescoutAssignments ?? []).length === 1 ? "" : "s"}. Submitted and completed assignments, including submitted prescouts, were preserved.`, undoSnapshotId: snapshot.id };
   } catch {
     return { error: "Admin access is required to clear assignments." };
   }
@@ -203,6 +200,7 @@ export async function setObjectiveAssignment(_: ActionState, formData: FormData)
       scoutUserId: z.union([z.literal(""), z.string().uuid()]),
     }).safeParse({ matchId: formData.get("matchId"), teamId: formData.get("teamId"), scoutUserId: formData.get("scoutUserId") });
     if (!input.success) return { error: "This assignment could not be identified." };
+    if (!input.data.scoutUserId && formData.get("confirmClear") !== "yes") return { error: "Confirm before clearing every pending scout for this team." };
     const { organizationId } = await adminContext();
     const database = createAdminClient();
     const { data: match, error: matchError } = await database.from("matches").select("id,event_id,red_teams,blue_teams").eq("id", input.data.matchId).maybeSingle();
@@ -275,25 +273,37 @@ export async function setPrescoutAssignment(_: ActionState, formData: FormData):
       scoutUserId: z.union([z.literal(""), z.string().uuid()]),
     }).safeParse({ eventId: formData.get("eventId"), teamId: formData.get("teamId"), scoutUserId: formData.get("scoutUserId") });
     if (!input.success) return { error: "This prescout assignment could not be identified." };
+    if (!input.data.scoutUserId && formData.get("confirmClear") !== "yes") return { error: "Confirm before clearing every prescout scout for this team." };
     const { organizationId } = await adminContext();
     const database: any = createAdminClient();
     const { data: event } = await database.from("events").select("id,event_key").eq("id", input.data.eventId).eq("organization_id", organizationId).maybeSingle();
     if (!event) return { error: "This event is unavailable." };
     const { data: eventTeam } = await database.from("event_teams").select("team_id").eq("event_id", event.id).eq("team_id", input.data.teamId).maybeSingle();
     if (!eventTeam) return { error: "That team is not part of this event." };
+    let kept = 0;
     if (input.data.scoutUserId) {
       const { data: scout } = await database.from("organization_members").select("user_id").eq("organization_id", organizationId).eq("user_id", input.data.scoutUserId).in("role", ["scout", "global_scout", "admin", "developer"]).maybeSingle();
       if (!scout) return { error: "Choose a scout-capable user from this organization." };
       const { error } = await database.from("prescout_assignments").upsert({ organization_id: organizationId, event_id: event.id, team_id: input.data.teamId, scout_user_id: input.data.scoutUserId }, { onConflict: "event_id,team_id,scout_user_id" });
       if (error) return { error: "Couldn’t save that prescout assignment." };
     } else {
-      const { error } = await database.from("prescout_assignments").delete().eq("event_id", event.id).eq("team_id", input.data.teamId);
-      if (error) return { error: "Couldn’t clear those prescout assignments." };
+      // Scouts who already submitted a prescout report for this team stay assigned, matching removePrescoutAssignment.
+      const [{ data: assigned, error: assignedError }, { data: submitted, error: submittedError }] = await Promise.all([
+        database.from("prescout_assignments").select("id,team_id,scout_user_id").eq("event_id", event.id).eq("team_id", input.data.teamId),
+        database.from("scouting_entries").select("team_id,scout_user_id").eq("event_id", event.id).eq("team_id", input.data.teamId).eq("entry_type", "pre_scout").eq("status", "submitted"),
+      ]);
+      if (assignedError || submittedError) return { error: "Couldn’t verify which prescout assignments are safe to clear." };
+      const clearable = clearablePrescoutAssignments<PrescoutRow>(assigned ?? [], new Set((submitted ?? []).map(prescoutSubmissionKey)));
+      kept = (assigned ?? []).length - clearable.length;
+      if (clearable.length) {
+        const { error } = await database.from("prescout_assignments").delete().eq("event_id", event.id).eq("team_id", input.data.teamId).in("id", clearable.map((assignment: { id: string }) => assignment.id));
+        if (error) return { error: "Couldn’t clear those prescout assignments." };
+      }
     }
     revalidatePath("/admin/assignments");
     revalidatePath("/scout/pre-scout");
     revalidatePath(`/events/${event.event_key}/teams`);
-    return { success: input.data.scoutUserId ? "Scout added to this prescout team." : "Prescout assignments cleared." };
+    return { success: input.data.scoutUserId ? "Scout added to this prescout team." : kept ? `Pending prescout assignments cleared; ${kept} with submitted reports stay assigned.` : "Prescout assignments cleared." };
   } catch {
     return { error: "Admin access is required to manage prescout assignments." };
   }

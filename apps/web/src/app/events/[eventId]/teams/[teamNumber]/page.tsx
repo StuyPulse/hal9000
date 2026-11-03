@@ -55,7 +55,7 @@ export default async function TeamDetail({ params }: { params: Promise<{ eventId
   if (!team) notFound();
 
   const [{ data: entries }, { data: reportSources }, { data: photos }, { data: localMatches }] = await Promise.all([
-    (supabase as any).from("scouting_entries").select("id,match_id,entry_type,payload,status,submitted_at,created_at,matches(id,match_number,match_type,tba_match_key),author:profiles!scouting_entries_scout_user_id_fkey(display_name)").eq("event_id", event.id).eq("team_id", team.id).order("created_at", { ascending: false }),
+    (supabase as any).from("scouting_entries").select("id,match_id,entry_type,payload,status,submitted_at,created_at,matches(id,match_number,match_type,tba_match_key),author:profiles!scouting_entries_scout_user_id_fkey(display_name)").eq("event_id", event.id).eq("team_id", team.id).eq("status", "submitted").order("created_at", { ascending: false }),
     (supabase as any).from("match_report_sources").select("match_key,selected_entry_id").eq("event_id", event.id).eq("team_id", team.id),
     (supabase as any).from("pit_photos").select("storage_path").eq("event_id", event.id).eq("team_id", team.id).order("created_at", { ascending: false }),
     (supabase as any).from("matches").select("id,tba_match_key,match_number,match_type,scheduled_at,red_teams,blue_teams,red_score,blue_score").eq("event_id", event.id).order("scheduled_at"),
@@ -65,8 +65,8 @@ export default async function TeamDetail({ params }: { params: Promise<{ eventId
     const { data } = await supabase.storage.from("pit-photos").createSignedUrl(photo.storage_path, 3600);
     return data?.signedUrl;
   }))).filter(Boolean) as string[];
-  const matchEntries = (entries ?? []).filter((entry: any) => entry.entry_type === "match");
-  const submittedEntries = matchEntries.filter((entry: any) => entry.status === "submitted");
+  // Drafts are excluded in the query, so pit, pre-scout and match lists only show submitted reports.
+  const submittedEntries = (entries ?? []).filter((entry: any) => entry.entry_type === "match");
   const byType = (type: string) => (entries ?? []).filter((entry: any) => entry.entry_type === type);
   const stats = calculateScoutStats(selectedMatchReportEntries(competitiveMatchEntries(submittedEntries), (reportSources ?? []).map((source: any) => ({ ...source, team_id: team.id }))));
   const teamMatches = ((localMatches ?? []) as LocalMatch[]).filter((match) => [...(match.red_teams ?? []), ...(match.blue_teams ?? [])].includes(team.id));

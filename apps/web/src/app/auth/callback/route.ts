@@ -2,22 +2,29 @@ import { createServerClient } from "@supabase/ssr";
 import type { NextRequest } from "next/server";
 import { isAuthorizedEmail } from "@/lib/auth/authorized-email-server";
 import { authRedirect } from "@/lib/auth/redirect-response";
+import type { LoginErrorCode } from "@/lib/auth/login-errors";
 export async function GET(request: NextRequest) {
   const code = request.nextUrl.searchParams.get("code");
   const next = request.nextUrl.searchParams.get("next");
+  const isReset = next === "/auth/reset-password";
+  const failure = (fallback: LoginErrorCode): LoginErrorCode => isReset ? "reset_link_invalid" : fallback;
   if (!code) {
-    return authRedirect(request, "/auth/login", undefined, "Google sign-in did not return an authorization code. Please try again.");
+    if (request.nextUrl.searchParams.has("error")) return authRedirect(request, "/auth/login", undefined, failure("oauth_failed"));
+    // Implicit-flow links (admin invites, older emails) carry their tokens in the URL
+    // fragment, which the server never sees. Browsers keep the fragment across this
+    // redirect, so the client confirm page can finish the sign-in.
+    return authRedirect(request, "/auth/confirm");
   }
-  const response = authRedirect(request, next === "/auth/reset-password" ? next : "/scout/match");
+  const response = authRedirect(request, isReset ? next : "/scout/match");
   const supabase = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, { cookies: { getAll: () => request.cookies.getAll(), setAll: (items) => items.forEach(({name, value, options}) => response.cookies.set(name, value, options)) }});
   const { error } = await supabase.auth.exchangeCodeForSession(code);
   if (error) {
-    return authRedirect(request, "/auth/login", response, next === "/auth/reset-password" ? "That password-reset link is invalid or expired. Request a new one." : "Google sign-in could not be completed. Please try again.");
+    return authRedirect(request, "/auth/login", response, failure("oauth_failed"));
   }
   const { data: { user } } = await supabase.auth.getUser();
   if (!user?.email || !await isAuthorizedEmail(user.email)) {
     await supabase.auth.signOut();
-    return authRedirect(request, "/auth/login", response, "Use an authorized Google account to access HAL9000.");
+    return authRedirect(request, "/auth/login", response, "unauthorized_account");
   }
   return response;
 }

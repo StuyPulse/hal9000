@@ -37,7 +37,9 @@ async function localMatchContext(formData: FormData) {
     if (addedError) return { error: "Couldn’t reload the new teams." } as const;
     (added ?? []).forEach((team: any) => teamIdByNumber.set(team.team_number, team.id));
   }
-  const { error: linkError } = await database.from("event_teams").upsert(numbers.map((number) => ({ event_id: event.id, team_id: teamIdByNumber.get(number)! })), { onConflict: "event_id,team_id" });
+  // Newly linked teams are manual so live TBA roster sync keeps them while they are in a local match;
+  // ignoreDuplicates leaves existing official (or manual) links untouched.
+  const { error: linkError } = await database.from("event_teams").upsert(numbers.map((number) => ({ event_id: event.id, team_id: teamIdByNumber.get(number)!, is_manual: true })), { onConflict: "event_id,team_id", ignoreDuplicates: true });
   if (linkError) return { error: importDatabaseError("manual-match event teams", linkError).error! } as const;
   return { database, event, parsed: parsed.data, redTeamIds: redNumbers.map((number) => teamIdByNumber.get(number)!), blueTeamIds: blueNumbers.map((number) => teamIdByNumber.get(number)!) } as const;
 }
@@ -348,13 +350,13 @@ export async function setActiveEvent(_: ActionState, formData: FormData): Promis
   try {
     const input = z.object({ eventId: z.string().uuid() }).safeParse({ eventId: formData.get("eventId") });
     if (!input.success) return { error: "This event could not be identified." };
-    const { organizationId } = await adminContext();
+    const { supabase, organizationId } = await adminContext();
     const database = createAdminClient();
     const { data: event } = await database.from("events").select("id,name").eq("id", input.data.eventId).eq("organization_id", organizationId).maybeSingle();
     if (!event) return { error: "This event is unavailable." };
-    const { error: deactivateError } = await database.from("events").update({ status: "upcoming" }).eq("organization_id", organizationId).eq("status", "active");
-    if (deactivateError) return importDatabaseError("the current active event", deactivateError);
-    const { error: activateError } = await database.from("events").update({ status: "active" }).eq("id", event.id).eq("organization_id", organizationId);
+    // One transaction (security invoker, checks admin/developer membership itself) so a failed
+    // activation never leaves the organization without an active event. Runs as the signed-in admin.
+    const { error: activateError } = await supabase.rpc("mobile_activate_event", { target_event_id: event.id });
     if (activateError) return importDatabaseError("the selected event", activateError);
     revalidatePath("/"); revalidatePath("/dashboard"); revalidatePath("/events"); revalidatePath("/scout/manual");
     revalidateOrganizationNavigation(organizationId);

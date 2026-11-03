@@ -5,6 +5,7 @@ import { LiveRefresh } from "@/components/live-refresh";
 import { type TeamScoutEntry, calculateScoutStats, competitiveMatchEntries, groupByTeam, practiceMatchEntries, selectedMatchReportEntries } from "@/lib/scouting-stats";
 import { createClient } from "@/lib/supabase/server";
 import { getViewerContext } from "@/lib/viewer-context";
+import { getCompleteEventMatchReports } from "@/lib/event-match-reports";
 import { MatchStrategyPanel } from "./match-strategy-panel";
 
 export default async function MatchStrategyPage({ params }: { params: Promise<{ eventId: string }> }) {
@@ -12,10 +13,10 @@ export default async function MatchStrategyPage({ params }: { params: Promise<{ 
   const [supabase, viewer] = await Promise.all([createClient(), getViewerContext()]);
   const { data: event } = await supabase.from("events").select("id,name,organization_id").eq("event_key", eventKey).maybeSingle();
   if (!event) return <AppShell active="Match strategy"><PageHeader eyebrow="Match strategy" title="Event unavailable."/><section className="card"><p className="muted">This event could not be found.</p></section></AppShell>;
-  const [{ data: matches }, { data: eventTeams }, { data: entries }, { data: reportSources }, { data: drawing }] = await Promise.all([
+  const [{ data: matches }, { data: eventTeams }, entries, { data: reportSources }, { data: drawing }] = await Promise.all([
     supabase.from("matches").select("id,tba_match_key,match_number,match_type,scheduled_at,status,red_teams,blue_teams").eq("event_id", event.id).order("scheduled_at", { nullsFirst: false }).order("match_number"),
     supabase.from("event_teams").select("team_id,teams(team_number,name)").eq("event_id", event.id),
-    (supabase as any).from("scouting_entries").select("id,match_id,team_id,payload,matches(id,match_type)").eq("event_id", event.id).eq("entry_type", "match").eq("status", "submitted"),
+    getCompleteEventMatchReports(supabase, event.id),
     (supabase as any).from("match_report_sources").select("team_id,match_key,selected_entry_id").eq("event_id", event.id),
     viewer?.userId ? (supabase as any).from("strategy_drawings").select("strokes").eq("event_id", event.id).eq("user_id", viewer.userId).maybeSingle() : Promise.resolve({ data: null }),
   ]);
