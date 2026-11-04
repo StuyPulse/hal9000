@@ -158,6 +158,19 @@
 .pk-change strong { font-size: 13px; font-weight: 600; }
 .pk-change span { font-size: 12px; color: rgb(var(--sp-textMuted)); }
 
+/* ---------- Ranked list ----------
+   The picklist is one ordered list: tiers stack top to bottom and each team is a full-width row,
+   so position 1, 2, 3... always reads straight down. */
+.pk-board { grid-template-columns: minmax(0, 1fr); }
+.pk-tier-list { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.pk-pos { min-width: 26px; font-size: 15px; font-weight: 650; color: rgb(var(--sp-textMuted)); text-align: right; }
+@media (min-width: 901px) {
+  .pk-card { display: grid; grid-template-columns: minmax(220px, 1.15fr) minmax(170px, .85fr) minmax(180px, 1.5fr) auto; align-items: center; column-gap: 16px; padding: 8px 10px 8px 12px; border-radius: 14px; }
+  .pk-card > .pk-note { align-self: center; }
+  .pk-stats-detail { position: absolute; z-index: 30; width: 260px; box-shadow: var(--sp-shadow-float); background: rgb(var(--sp-surface)); }
+  .pk-stats { position: relative; }
+}
+
 /* ---------- Tablet and phone ---------- */
 @media (max-width: 900px) {
   .pk-toolbar { position: static; }
