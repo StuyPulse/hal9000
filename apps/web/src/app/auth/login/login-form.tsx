@@ -3,19 +3,18 @@
 import { useActionState, useState } from "react";
 import { requestPasswordReset, signIn, signUp, type AuthState } from "./actions";
 import { createClient } from "@/lib/supabase/client";
-import { BrandLogo } from "@/components/brand-logo";
 import { loginErrorMessage } from "@/lib/auth/login-errors";
 
 const initial: AuthState = {};
 
-export function LoginForm() {
+export function LoginForm({ errorCode }: { errorCode?: string }) {
   const [mode, setMode] = useState<"sign-in" | "sign-up">("sign-in");
   const [loginState, loginAction, pendingLogin] = useActionState(signIn, initial);
   const [signupState, signupAction, pendingSignup] = useActionState(signUp, initial);
   const [resetState, resetAction, pendingReset] = useActionState(requestPasswordReset, initial);
   const [googleError, setGoogleError] = useState<string>();
   // Only fixed messages for known ?error= codes are shown; URL text is never displayed.
-  const [callbackError] = useState<string | undefined>(() => typeof window === "undefined" ? undefined : loginErrorMessage(new URLSearchParams(window.location.search).get("error")));
+  const callbackError = loginErrorMessage(errorCode ?? null);
   // Show the result of whichever email action ran last, not whichever happens to hold an error.
   const [lastAction, setLastAction] = useState<"sign-in" | "sign-up" | "reset">();
   const isSignUp = mode === "sign-up";
@@ -29,20 +28,26 @@ export function LoginForm() {
   }
 
   return <form className="auth-form">
-    <div className="brand"><BrandLogo/><span>HAL9000<small>STUYPULSE · 694</small></span></div>
-    <h1>{isSignUp ? "Create your account." : "Welcome back."}</h1>
-    <p>{isSignUp ? "Use an authorized account to join the competition workspace." : <>Only <strong>authorized accounts</strong> can access this competition workspace.</>}</p>
+    <div className="auth-form-head">
+      <h1>{isSignUp ? "Create your account" : "Sign in"}</h1>
+      <p>{isSignUp ? "Use your StuyPulse email or an approved address." : "For authorized StuyPulse accounts."}</p>
+    </div>
     <button type="button" className="button secondary auth-google" onClick={signInWithGoogle} disabled={pending}><GoogleMark/>Continue with Google</button>
-    {googleError && <p className="error">{googleError}</p>}
-    <div className="auth-divider"><span>or continue with email</span></div>
-    {isSignUp && <div className="form-grid"><div className="field"><label htmlFor="firstName">First name</label><input id="firstName" name="firstName" autoComplete="given-name" placeholder="Ada" required /></div><div className="field"><label htmlFor="lastName">Last name</label><input id="lastName" name="lastName" autoComplete="family-name" placeholder="Lovelace" required /></div></div>}
+    {googleError && <p className="auth-note error" role="alert">{googleError}</p>}
+    <div className="auth-divider"><span>or use email</span></div>
+    {isSignUp && <div className="auth-name-row"><div className="field"><label htmlFor="firstName">First name</label><input id="firstName" name="firstName" autoComplete="given-name" placeholder="Ada" required /></div><div className="field"><label htmlFor="lastName">Last name</label><input id="lastName" name="lastName" autoComplete="family-name" placeholder="Lovelace" required /></div></div>}
     <div className="field"><label htmlFor="email">Email</label><input id="email" name="email" type="email" autoComplete="email" placeholder="you@stuypulse.com" required /></div>
-    <div className="field"><label htmlFor="password">Password</label><input id="password" name="password" type="password" autoComplete={isSignUp ? "new-password" : "current-password"} placeholder="••••••••" required minLength={8}/></div>
-    {callbackError && !lastAction && <p className="error">{callbackError}</p>}{state.error && <p className="error">{state.error}</p>}{state.message && <p className="trend">{state.message}</p>}
-    <button className="button" formAction={isSignUp ? signupAction : loginAction} onClick={() => setLastAction(isSignUp ? "sign-up" : "sign-in")} disabled={pending}>{isSignUp ? pendingSignup ? "Creating account…" : "Create account" : pendingLogin ? "Signing in…" : "Sign in"}</button>
-    {!isSignUp && <button className="link auth-reset" formAction={resetAction} onClick={() => setLastAction("reset")} formNoValidate disabled={pending}>{pendingReset ? "Sending reset link…" : "Forgot password?"}</button>}
-    <p className="auth-switch">{isSignUp ? "Already have an account?" : "New to HAL9000?"} <button type="button" onClick={() => setMode(isSignUp ? "sign-in" : "sign-up")}>{isSignUp ? "Sign in" : "Create an account"}</button></p>
-    <p className="muted auth-legal"><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></p>
+    <div className="field">
+      <label htmlFor="password">Password</label>
+      <input id="password" name="password" type="password" autoComplete={isSignUp ? "new-password" : "current-password"} placeholder={isSignUp ? "8 or more characters" : "••••••••"} required minLength={8}/>
+    </div>
+    {callbackError && !lastAction && <p className="auth-note error" role="alert">{callbackError}</p>}
+    {state.error && <p className="auth-note error" role="alert">{state.error}</p>}
+    {state.message && <p className="auth-note success" role="status">{state.message}</p>}
+    <button className="button auth-submit" formAction={isSignUp ? signupAction : loginAction} onClick={() => setLastAction(isSignUp ? "sign-up" : "sign-in")} disabled={pending}>{isSignUp ? pendingSignup ? "Creating account…" : "Create account" : pendingLogin ? "Signing in…" : "Sign in"}</button>
+    {/* Stays after the submit button so pressing Enter signs in rather than sending a reset link. */}
+    {!isSignUp && <button className="auth-reset" formAction={resetAction} onClick={() => setLastAction("reset")} formNoValidate disabled={pending}>{pendingReset ? "Sending reset link…" : "Forgot password?"}</button>}
+    <p className="auth-switch">{isSignUp ? "Already have an account?" : "New to HAL9000?"} <button type="button" onClick={() => setMode(isSignUp ? "sign-in" : "sign-up")}>{isSignUp ? "Sign in instead" : "Create an account"}</button></p>
   </form>;
 }
 

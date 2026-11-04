@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { ChevronLeft, ChevronRight, Expand, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
 export function TeamPhotoCarousel({ photos, teamNumber }: { photos: string[]; teamNumber: number | string }) {
@@ -18,31 +20,32 @@ export function TeamPhotoCarousel({ photos, teamNumber }: { photos: string[]; te
     };
   }, [expanded]);
 
-  if (!photos.length) return <div className="team-photo-empty"><strong>No pit photos yet</strong><span>Photos submitted from pit scouting will appear here.</span></div>;
+  if (!photos.length) return <div className="st-photo-empty"><strong>No pit photos yet</strong><Link className="link" href="/scout/pit">Add one in pit scouting →</Link></div>;
 
   const photoCount = photos.length;
   const displayedIndex = Math.min(activeIndex, photoCount - 1);
   const previous = () => setActiveIndex((index) => (index - 1 + photoCount) % photoCount);
   const next = () => setActiveIndex((index) => (index + 1) % photoCount);
 
-  return <figure className="team-photo-carousel">
+  return <figure className="st-photo">
     {/* Signed Supabase URLs cannot use the static Next image optimizer. */}
     {/* eslint-disable-next-line @next/next/no-img-element */}
     <img src={photos[displayedIndex]} alt={`${teamNumber} robot pit photo ${displayedIndex + 1} of ${photoCount}`} />
-    {photoCount > 1 ? <figcaption className="team-photo-controls">
-      <button type="button" onClick={previous} aria-label="Show previous robot photo">Previous</button>
-      <button type="button" onClick={next} aria-label="Show next robot photo">Next</button>
-      <button type="button" className="team-photo-expand" onClick={() => setExpanded(true)}>Expand photo</button>
-    </figcaption> : <button type="button" className="team-photo-expand team-photo-expand-solo" onClick={() => setExpanded(true)}>Expand photo</button>}
-    {expanded && <div className="team-photo-lightbox" role="dialog" aria-modal="true" aria-label={`Expanded robot photo for team ${teamNumber}`}>
+    <figcaption className="st-photo-bar">
+      {photoCount > 1 && <button type="button" onClick={previous} aria-label="Show previous robot photo"><ChevronLeft size={18} aria-hidden="true"/></button>}
+      <span>{displayedIndex + 1} of {photoCount}</span>
+      {photoCount > 1 && <button type="button" onClick={next} aria-label="Show next robot photo"><ChevronRight size={18} aria-hidden="true"/></button>}
+      <button type="button" className="st-photo-expand" onClick={() => setExpanded(true)} aria-label="Expand photo"><Expand size={16} aria-hidden="true"/></button>
+    </figcaption>
+    {expanded && <div className="st-lightbox" role="dialog" aria-modal="true" aria-label={`Expanded robot photo for team ${teamNumber}`}>
       {/* Signed Supabase URLs cannot use the static Next image optimizer. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={photos[displayedIndex]} alt={`${teamNumber} robot pit photo ${displayedIndex + 1} of ${photoCount}`} />
-      <div className="team-photo-lightbox-controls">
-        {photoCount > 1 && <button type="button" onClick={previous}>Previous</button>}
+      <div className="st-lightbox-bar">
+        {photoCount > 1 && <button type="button" onClick={previous} aria-label="Previous photo"><ChevronLeft size={18} aria-hidden="true"/></button>}
         <span aria-live="polite">Photo {displayedIndex + 1} of {photoCount}</span>
-        {photoCount > 1 && <button type="button" onClick={next}>Next</button>}
-        <button type="button" onClick={() => setExpanded(false)}>Close</button>
+        {photoCount > 1 && <button type="button" onClick={next} aria-label="Next photo"><ChevronRight size={18} aria-hidden="true"/></button>}
+        <button type="button" onClick={() => setExpanded(false)} aria-label="Close"><X size={18} aria-hidden="true"/></button>
       </div>
     </div>}
   </figure>;

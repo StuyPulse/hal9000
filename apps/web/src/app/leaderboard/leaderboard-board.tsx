@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 
 export type LeaderboardEntry = {
@@ -69,23 +70,35 @@ export function LeaderboardBoard({ entries, eventName }: { entries: LeaderboardE
     setSelectedRounds((current) => current.includes(round) ? current.filter((value) => value !== round) : [...current, round]);
   }
 
-  return <section className="leaderboard-card" aria-label={`${eventName} scouting leaderboard`}>
-    <div className="leaderboard-tabs" role="tablist" aria-label="Leaderboard category">
-      {sections.map((item) => <button key={item.id} type="button" role="tab" aria-selected={section === item.id} className="leaderboard-tab" onClick={() => setSection(item.id)}>{item.label}</button>)}
+  const top = rows[0]?.reports ?? 0;
+  const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("") || "?";
+  const total = filteredEntries.length;
+
+  return <section className="card st-board" aria-label={`${eventName} scouting leaderboard`}>
+    <div className="st-board-bar">
+      <div className="st-seg" role="tablist" aria-label="Leaderboard category">
+        {sections.map((item) => <button key={item.id} type="button" role="tab" aria-selected={section === item.id} onClick={() => setSection(item.id)}>{item.label}</button>)}
+      </div>
+      <span className="st-sub">{total} report{total === 1 ? "" : "s"} · {rows.length} scout{rows.length === 1 ? "" : "s"}</span>
     </div>
-    {section === "match" && <div className="leaderboard-rounds" aria-label="Match scouting rounds">
-      <span>Include rounds</span>
-      {rounds.map((round) => <button key={round.id} type="button" className="leaderboard-round" aria-pressed={selectedRounds.includes(round.id)} onClick={() => toggleRound(round.id)}>{round.label}</button>)}
-      {excludedUnclassified > 0 && <small>{excludedUnclassified} report{excludedUnclassified === 1 ? "" : "s"} without a round label excluded</small>}
+    {section === "match" && <div className="st-board-rounds" role="group" aria-label="Match scouting rounds">
+      <span>Rounds</span>
+      {rounds.map((round) => <button key={round.id} type="button" aria-pressed={selectedRounds.includes(round.id)} onClick={() => toggleRound(round.id)}>{round.label}</button>)}
+      {excludedUnclassified > 0 && <small>{excludedUnclassified} report{excludedUnclassified === 1 ? "" : "s"} without a round left out</small>}
     </div>}
-    {rows.length ? <ol className="leaderboard-list">
-      {rows.map((row, index) => <li className="leaderboard-row" key={row.id}>
-        <span className="leaderboard-rank">{index + 1}</span>
-        <strong className="leaderboard-scout">{row.name}</strong>
-        <div className="leaderboard-breakdown">
-          {section === "match" ? <><span>Teams <b>{row.teams.size}</b></span><span>Matches <b>{row.matches.size}</b></span><span>Reports <b>{row.reports}</b></span></> : <span>Reports <b>{row.reports}</b></span>}
+    {rows.length ? <ol className="st-board-list">
+      {rows.map((row, index) => <li className={`st-board-row${index < 3 ? ` top top-${index + 1}` : ""}`} key={row.id}>
+        <span className="st-board-rank">{index + 1}</span>
+        <span className="st-board-avatar" aria-hidden="true">{initials(row.name)}</span>
+        <div className="st-board-who">
+          <strong>{row.name}</strong>
+          <span className="st-board-track" aria-hidden="true"><i style={{ width: `${top ? row.reports / top * 100 : 0}%` }}/></span>
+        </div>
+        <div className="st-board-stats">
+          {section === "match" && <><span><b>{row.teams.size}</b>teams</span><span><b>{row.matches.size}</b>matches</span></>}
+          <span className="main"><b>{row.reports}</b>reports</span>
         </div>
       </li>)}
-    </ol> : <div className="leaderboard-empty"><h2>No reports yet</h2><p className="muted">Submitted scouting reports for this selection will appear here.</p></div>}
+    </ol> : <div className="st-empty"><strong>No reports yet</strong><br/>Submitted reports for this view show up here. <Link className="link" href="/scout/assignments">Go scout →</Link></div>}
   </section>;
 }

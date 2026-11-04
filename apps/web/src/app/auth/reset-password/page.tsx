@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { AuthFrame } from "@/components/auth-frame";
 
 export default function ResetPasswordPage() {
   const [message, setMessage] = useState<string>();
@@ -16,5 +17,13 @@ export default function ResetPasswordPage() {
     if (updateError) { setError("This reset link is invalid or expired. Request a new one."); setSaving(false); return; }
     await supabase.auth.signOut(); setMessage("Password updated. You can now sign in."); setSaving(false);
   }
-  return <main className="auth-page"><form className="auth-card auth-form" onSubmit={submit}><p className="eyebrow">HAL9000</p><h1>Set a new password</h1><p className="muted">Choose a new password for your StuyPulse account.</p><div className="field"><label htmlFor="password">New password</label><input id="password" name="password" type="password" autoComplete="new-password" required minLength={8}/></div><div className="field"><label htmlFor="confirmPassword">Confirm password</label><input id="confirmPassword" name="confirmPassword" type="password" autoComplete="new-password" required minLength={8}/></div>{error && <p className="error">{error}</p>}{message && <p className="trend">{message}</p>}<button className="button" disabled={saving}>{saving ? "Updating…" : "Update password"}</button><a className="link" href="/auth/login">Back to sign in</a></form></main>;
+  return <AuthFrame><form className="auth-card auth-form" onSubmit={submit}>
+    <div className="auth-form-head"><h1>Set a new password</h1><p>Use 8 or more characters.</p></div>
+    <div className="field"><label htmlFor="password">New password</label><input id="password" name="password" type="password" autoComplete="new-password" required minLength={8}/></div>
+    <div className="field"><label htmlFor="confirmPassword">Confirm password</label><input id="confirmPassword" name="confirmPassword" type="password" autoComplete="new-password" required minLength={8}/></div>
+    {error && <p className="auth-note error" role="alert">{error}</p>}
+    {message && <p className="auth-note success" role="status">{message}</p>}
+    <button className="button auth-submit" disabled={saving}>{saving ? "Updating…" : "Update password"}</button>
+    <a className="auth-reset" href="/auth/login">Back to sign in</a>
+  </form></AuthFrame>;
 }

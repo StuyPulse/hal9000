@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { confirmDestination, confirmFailureCode, parseConfirmLink } from "@/lib/auth/confirm-link";
 import { verifyConfirmedSession } from "./actions";
+import { AuthFrame } from "@/components/auth-frame";
 
 // Admin invites put their session in the URL fragment, which never reaches the
 // server, so this page finishes the sign-in in the browser. /auth/callback
@@ -31,5 +32,5 @@ export default function ConfirmPage() {
       window.location.replace(confirmDestination(link.type));
     })().catch(fail);
   }, []);
-  return <main className="auth-page"><div className="auth-card auth-form" role="status" aria-live="polite"><p className="eyebrow">HAL9000</p><h1>One moment</h1><p className="muted">{status}</p></div></main>;
+  return <AuthFrame legal={false}><div className="auth-card auth-form auth-status" role="status" aria-live="polite"><span className="auth-spinner" aria-hidden="true"/><div className="auth-form-head"><h1>One moment</h1><p>{status}</p></div></div></AuthFrame>;
 }

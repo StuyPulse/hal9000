@@ -10,6 +10,10 @@ type TeamData = { number: number; displayNumber?: string; name: string; photoUrl
 type View = "overview" | "performance" | "auton" | "teleop" | "reliability";
 type Metric = [string, string | number, string | number];
 const scout = (team: TeamData, key: keyof ScoutStats) => formatStat(team.stats[key]);
+const lowerIsBetter = new Set(["Rank", "Avg fouls", "% broken"]);
+const numeric = (value: string | number) => { const parsed = typeof value === "number" ? value : /^-?[0-9.]+%?$/.test(value.trim()) ? Number(value.replace("%", "")) : NaN; return Number.isFinite(parsed) ? parsed : null; };
+function better(label: string, a: string | number, b: string | number): "a" | "b" | null { const x = numeric(a), y = numeric(b); if (x === null || y === null || x === y) return null; return (lowerIsBetter.has(label) ? x < y : x > y) ? "a" : "b"; }
+function barWidths(a: string | number, b: string | number): [number, number] | null { const x = numeric(a), y = numeric(b); if (x === null || y === null) return null; const max = Math.max(x, y); return max > 0 ? [x / max * 100, y / max * 100] : [0, 0]; }
 
 export function CompareMetrics({ left, right }: { left: TeamData; right: TeamData }) {
   const [view, setView] = useState<View>("overview");
@@ -21,5 +25,23 @@ export function CompareMetrics({ left, right }: { left: TeamData; right: TeamDat
     reliability: { label: "Reliability", metrics: [["Matches", left.stats.matches, right.stats.matches], ["Reports", left.stats.entries, right.stats.entries], ["Avg fouls", scout(left, "avgFouls"), scout(right, "avgFouls")], ["Defense", scout(left, "defense"), scout(right, "defense")], ["% broken", scout(left, "brokenPercent"), scout(right, "brokenPercent")]] },
   };
   const metrics = groups[view].metrics;
-  return <><section className="card section compare-card"><div className="compare-team-heading"><div className="compare-team-card"><div className="compare-team-photo">{left.photoUrl ? <img src={left.photoUrl} alt={`${teamNumberLabel(left)} robot`} /> : <span>No pit photo</span>}</div><div><span className="compare-dot red"/><strong>{teamNumberLabel(left)}</strong><small>{left.name}</small></div></div><span>vs</span><div className="compare-team-card"><div className="compare-team-photo">{right.photoUrl ? <img src={right.photoUrl} alt={`${teamNumberLabel(right)} robot`} /> : <span>No pit photo</span>}</div><div><span className="compare-dot blue"/><strong>{teamNumberLabel(right)}</strong><small>{right.name}</small></div></div></div><div className="summary-tabs" role="tablist" aria-label="Comparison metric groups">{(Object.entries(groups) as [View, typeof groups[View]][]).map(([key, group]) => <button key={key} className={view === key ? "active" : ""} type="button" role="tab" aria-selected={view === key} onClick={() => setView(key)}>{group.label}</button>)}</div><div className="comparison-table"><div className="comparison-head"><span>Metric</span><strong>{teamNumberLabel(left)}</strong><strong>{teamNumberLabel(right)}</strong></div>{metrics.map(([label, a, b]) => <div className="comparison-metric" key={String(label)}><span>{label}</span><strong data-team={teamNumberLabel(left)}>{a}</strong><strong data-team={teamNumberLabel(right)}>{b}</strong></div>)}</div></section>{view !== "overview" && <StatsGraph series={[{ label: teamNumberLabel(left), color: left.color, stats: left.stats }, { label: teamNumberLabel(right), color: right.color, stats: right.stats }]}/>}</>;
+  const teamCard = (team: TeamData, side: "a" | "b") => <div className={`st-cmp-team ${side}`}>
+    <div className="st-cmp-photo">{team.photoUrl ? <img src={team.photoUrl} alt={`${teamNumberLabel(team)} robot`} /> : <span>No pit photo</span>}</div>
+    <div className="st-cmp-id"><span className="st-cmp-key" style={{ background: team.color }} aria-hidden="true"/><strong>{teamNumberLabel(team)}</strong><small>{team.name}</small><span className="st-cmp-meta">{team.rank ? `Rank ${team.rank}` : "Unranked"} · {team.record} · OPR {formatStat(team.opr)}</span></div>
+  </div>;
+  return <>
+    <section className="card st-cmp">
+      <div className="st-cmp-teams">{teamCard(left, "a")}<span className="st-cmp-vs" aria-hidden="true">vs</span>{teamCard(right, "b")}</div>
+      <div className="st-cmp-tabs"><div className="st-seg" role="tablist" aria-label="Comparison metric groups">{(Object.entries(groups) as [View, typeof groups[View]][]).map(([key, group]) => <button key={key} type="button" role="tab" aria-selected={view === key} onClick={() => setView(key)}>{group.label}</button>)}</div></div>
+      <div className="st-cmp-table" role="table" aria-label={`${groups[view].label} comparison`}>
+        <div className="st-cmp-row head" role="row"><strong role="columnheader">{teamNumberLabel(left)}</strong><span role="columnheader">Metric</span><strong role="columnheader">{teamNumberLabel(right)}</strong></div>
+        {metrics.map(([label, a, b]) => { const winner = better(String(label), a, b); const bars = barWidths(a, b); return <div className="st-cmp-row" role="row" key={String(label)}>
+          <div className={`st-cmp-val a${winner === "a" ? " win" : ""}`} role="cell">{bars && <i style={{ width: `${bars[0]}%`, background: left.color }} aria-hidden="true"/>}<strong data-team={teamNumberLabel(left)}>{a}</strong></div>
+          <span className="st-cmp-label" role="rowheader">{label}</span>
+          <div className={`st-cmp-val b${winner === "b" ? " win" : ""}`} role="cell">{bars && <i style={{ width: `${bars[1]}%`, background: right.color }} aria-hidden="true"/>}<strong data-team={teamNumberLabel(right)}>{b}</strong></div>
+        </div>; })}
+      </div>
+    </section>
+    {view !== "overview" && <StatsGraph series={[{ label: teamNumberLabel(left), color: left.color, stats: left.stats }, { label: teamNumberLabel(right), color: right.color, stats: right.stats }]}/>}
+  </>;
 }

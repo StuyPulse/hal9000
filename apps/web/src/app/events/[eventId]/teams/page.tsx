@@ -17,17 +17,21 @@ export default async function TeamsPage({ params }: { params: Promise<{ eventId:
   const { data } = event ? await supabase.from("event_teams").select("teams(id,team_number,name)").eq("event_id", event.id) : { data: [] };
   const remaps = await getEventTeamRemaps(event?.id);
   const teams = (data ?? []).map((row: any) => row.teams).filter(Boolean).sort((a: any, b: any) => a.team_number - b.team_number);
-  const details = event?.is_manual ? "Scout reports, pit data, and photos." : "Official TBA history, scout reports, pit data, and photos.";
+
+  const canManage = Boolean(event && viewerCanManage(viewer));
 
   return <AppShell active="Teams">
     <PageHeader eyebrow={event?.name ?? "Event directory"} title="Teams."/>
-    {event && viewerCanManage(viewer) && <section className="card event-roster-setup">
-      <div className="card-head"><div><h2>Add a team</h2><p className="muted">Add a team to {event.name} using its team number.</p></div></div>
-      <AddEventTeamForm eventId={event.id}/>
-    </section>}
-    <section className="card">
-      <div className="card-head"><div><h2>{teams.length} teams</h2><p className="muted">The active event is selected automatically; use this only to review another event.</p></div><EventSelector events={(events ?? []) as any} value={eventKey}/></div>
-      {teams.length ? teams.map((team: any) => <Link className="list-row team-directory-row" key={team.id} href={`/events/${eventKey}/teams/${team.team_number}`}><div><strong>{eventTeamNumber(team.team_number, remaps)} · {team.name}</strong><div className="muted">{details}</div></div></Link>) : <p className="muted">No teams are assigned to this event yet.</p>}
-    </section>
+    <div className={`st-dir${canManage ? " with-side" : ""}`}>
+      <section className="card st-dir-card">
+        <div className="st-card-head st-dir-head"><div><h2>{teams.length} teams</h2><p className="st-sub">{event?.name ?? "No event selected"}</p></div><EventSelector events={(events ?? []) as any} value={eventKey}/></div>
+        {teams.length ? <ul className="st-dir-grid">{teams.map((team: any) => <li key={team.id}><Link className="st-dir-team" href={`/events/${eventKey}/teams/${team.team_number}`}><span className="team-tag md">{eventTeamNumber(team.team_number, remaps)}</span><span className="st-dir-name">{team.name}</span></Link></li>)}</ul>
+          : <p className="st-empty">No teams at this event yet.{canManage ? " Add one with its team number." : " Ask an admin to add them."}</p>}
+      </section>
+      {event && canManage && <section className="card st-dir-add">
+        <div className="st-card-head"><h2>Add a team</h2></div>
+        <AddEventTeamForm eventId={event.id}/>
+      </section>}
+    </div>
   </AppShell>;
 }

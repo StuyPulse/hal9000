@@ -6,7 +6,7 @@ import { notFound } from "next/navigation";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { LiveRefresh } from "@/components/live-refresh";
 import { createClient } from "@/lib/supabase/server";
-import { calculateScoutStats, competitiveMatchEntries, formatStat, matchReportKey, selectedMatchReportEntries } from "@/lib/scouting-stats";
+import { calculateScoutStats, competitiveMatchEntries, matchReportKey, selectedMatchReportEntries } from "@/lib/scouting-stats";
 import { LocalDateTime } from "@/components/local-date-time";
 import { PayloadGrid } from "@/components/scouting-payload";
 import { TeamMatchTimeline, type TimelineMatch } from "./team-match-timeline";
@@ -110,30 +110,57 @@ export default async function TeamDetail({ params }: { params: Promise<{ eventId
   const pitEntries = byType("pit");
   const pitCount = pitEntries.length;
   const teamNames = Object.fromEntries((eventTeams ?? []).map((row: any) => [row.team_id, `${row.teams ? eventTeamNumber(row.teams.team_number, remaps) : "Unknown"} · ${row.teams?.name ?? "team"}`]));
-  const overview = [
-    { label: "Scouted matches", value: String(stats.matches), detail: stats.entries ? "submitted match data" : "no match data yet" },
-    { label: "Auto scouting", value: `Avg scored ${formatStat(stats.autoAvgScored)}`, detail: `Peak scored ${formatStat(stats.autoMaxScored)} · avg ferried ${formatStat(stats.autoAvgFerried)}` },
-    { label: "Teleop scouting", value: `Avg scored ${formatStat(stats.teleopAvgScored)}`, detail: `Peak scored ${formatStat(stats.teleopMaxScored)} · avg ferried ${formatStat(stats.teleopAvgFerried)}` },
-    { label: "TBA rank", value: tba?.rank ? `#${tba.rank}` : "—", detail: tba?.record ? `${tba.record.wins}-${tba.record.losses}-${tba.record.ties} record` : "not published" },
-    { label: "OPR", value: opr != null ? formatStat(opr) : "—", detail: "official TBA metric" },
+  const displayNumber = eventTeamNumber(team.team_number, remaps);
+  const brokenMatches = Math.round(stats.brokenPercent * stats.matches / 100);
+  const reliability = stats.matches ? 100 - stats.brokenPercent : null;
+  const nextMatch = timeline.find((match) => match.outcome === "pending" && match.sourceKey.startsWith("scheduled:"));
+  const robotLine = [teamLink?.drivetrain_type, teamLink?.shooter_type].filter(Boolean).join(" · ");
+  const kpis = [
+    { label: "Fuel per match", value: stats.matches ? stats.totalFuel.toFixed(1) : "—", detail: stats.matches ? `Peak ${stats.peakFuel.toFixed(0)}` : "No match data yet" },
+    { label: "Auto scored", value: stats.matches ? stats.autoAvgScored.toFixed(1) : "—", detail: stats.matches ? `Peak ${stats.autoMaxScored.toFixed(0)} · ferried ${stats.autoAvgFerried.toFixed(1)}` : "Average per match" },
+    { label: "Teleop scored", value: stats.matches ? stats.teleopAvgScored.toFixed(1) : "—", detail: stats.matches ? `Peak ${stats.teleopMaxScored.toFixed(0)} · ferried ${stats.teleopAvgFerried.toFixed(1)}` : "Average per match" },
+    { label: "Reliability", value: reliability === null ? "—" : `${Math.round(reliability)}%`, detail: reliability === null ? "No match data yet" : brokenMatches ? `Broke in ${brokenMatches} of ${stats.matches}` : `No breakdowns in ${stats.matches}`, warn: brokenMatches > 0 },
   ];
 
   return <AppShell active="Teams">
     <LiveRefresh tables={["scouting_entries", "match_report_sources", "pit_photos", "matches", "event_teams"]} eventId={event.id} />
-    <PageHeader eyebrow={event.name} title={`${eventTeamNumber(team.team_number, remaps)} · ${team.name}`} />
+    <PageHeader eyebrow={event.name} title={`${displayNumber} · ${team.name}`}>
+      <Link className="button secondary" href={`/events/${event.event_key}/compare?a=${displayNumber}`}>Compare</Link>
+    </PageHeader>
 
-    <section className="card team-hero">
-      <div className="team-hero-photo"><TeamPhotoCarousel photos={photoUrls} teamNumber={eventTeamNumber(team.team_number, remaps)}/></div>
-      <div className="team-hero-summary">
-        <div className="team-hero-head"><h2>Team snapshot</h2>{!event.is_manual && <Link className="link" href={`https://www.thebluealliance.com/team/${team.team_number}`} target="_blank">Open TBA →</Link>}</div>
-        <div className="team-overview-metrics">{overview.map((item) => <div key={item.label}><span>{item.label}</span><strong>{item.value}</strong><small>{item.detail}</small></div>)}</div>
+    <div className="st-team">
+      <div className="st-team-main">
+        <section className="card st-team-hero">
+          <div className="st-team-badge" aria-hidden="true">{displayNumber}</div>
+          <div className="st-team-id">
+            <h2>{team.name}</h2>
+            <p>{robotLine || "Robot profile not set"}</p>
+            <div className="st-chips">
+              <span className={`st-chip${tba?.rank ? " ink" : ""}`}>{tba?.rank ? `Rank ${tba.rank}` : "Unranked"}</span>
+              {tba?.record && <span className="st-chip">{tba.record.wins}–{tba.record.losses}–{tba.record.ties}</span>}
+              <span className="st-chip">OPR {opr != null ? opr.toFixed(1) : "—"}</span>
+              <span className="st-chip">{stats.matches} scouted</span>
+              {!event.is_manual && <Link className="st-chip st-chip-link" href={`https://www.thebluealliance.com/team/${team.team_number}`} target="_blank">TBA ↗</Link>}
+            </div>
+          </div>
+          {nextMatch && <div className="st-team-next"><span>Next match</span><strong>{nextMatch.axisLabel} · <em className={nextMatch.alliance}>{nextMatch.alliance === "red" ? "Red" : "Blue"}</em></strong></div>}
+        </section>
+
+        <section className="st-kpis" aria-label="Scouting averages">{kpis.map((kpi) => <div key={kpi.label} className="card st-kpi"><span className="stat-label">{kpi.label}</span><strong>{kpi.value}</strong><small className={kpi.warn ? "warn" : ""}>{kpi.detail}</small></div>)}</section>
+
+        <TeamMatchTimeline key={timeline.map((match) => `${match.id}:${match.selectedReportId ?? "combined"}`).join("|")} matches={timeline} teamNames={teamNames} organizationId={event.organization_id} eventId={event.id} teamId={team.id} canChooseReportSource={viewer?.role === "admin"}/>
       </div>
-    </section>
 
-    <TeamRobotProfile eventId={event.id} eventKey={event.event_key} teamId={team.id} teamNumber={team.team_number} drivetrainType={teamLink?.drivetrain_type ?? null} shooterType={teamLink?.shooter_type ?? null}/>
-
-    <div className="section"><TeamMatchTimeline key={timeline.map((match) => `${match.id}:${match.selectedReportId ?? "combined"}`).join("|")} matches={timeline} teamNames={teamNames} organizationId={event.organization_id} eventId={event.id} teamId={team.id} canChooseReportSource={viewer?.role === "admin"}/></div>
-    <section className="card section team-research"><div className="team-research-head"><div><h2>Scouting research</h2><p className="muted">Open a category to review its submitted reports.</p></div><Link className="link" href="/scout/manual">Open scouting forms →</Link></div><div className="coverage-list">{pitEntries.length ? <details className="team-research-details"><summary><span className="team-research-category"><strong>Pit scouting</strong><small>{pitCount} report{pitCount === 1 ? "" : "s"} available</small></span><span className="team-research-action">View reports</span></summary><div className="team-pit-reports">{pitEntries.map((entry: any) => <section key={entry.id} className="team-pit-report"><div className="team-pit-report-head"><span>{entry.author?.display_name ?? "Scout"} · {entry.submitted_at ? <LocalDateTime value={entry.submitted_at}/> : "Draft"}</span><Link className="link" href={`/submissions/${entry.id}`}>Open report →</Link></div><PayloadGrid payload={entry.payload ?? {}} compact teamNames={teamNames}/></section>)}</div></details> : <div className="team-research-empty"><span className="team-research-category"><strong>Pit scouting</strong><small>No reports available</small></span><span>Not scouted yet</span></div>}{preScoutEntries.length ? <details className="team-research-details"><summary><span className="team-research-category"><strong>Pre-scouting</strong><small>{preScoutCount} report{preScoutCount === 1 ? "" : "s"} available</small></span><span className="team-research-action">View reports</span></summary><div className="team-pit-reports">{preScoutEntries.map((entry: any) => <section key={entry.id} className="team-pit-report"><div className="team-pit-report-head"><span>{entry.author?.display_name ?? "Scout"} · {entry.submitted_at ? <LocalDateTime value={entry.submitted_at}/> : "Draft"}</span><Link className="link" href={`/submissions/${entry.id}`}>Open report →</Link></div><PayloadGrid payload={entry.payload ?? {}} compact teamNames={teamNames}/></section>)}</div></details> : <div className="team-research-empty"><span className="team-research-category"><strong>Pre-scouting</strong><small>No reports available</small></span><span>Not scouted yet</span></div>}</div></section>
-
+      <aside className="st-team-side">
+        <section className="card st-team-photo"><TeamPhotoCarousel photos={photoUrls} teamNumber={displayNumber}/></section>
+        <TeamRobotProfile eventId={event.id} eventKey={event.event_key} teamId={team.id} teamNumber={team.team_number} drivetrainType={teamLink?.drivetrain_type ?? null} shooterType={teamLink?.shooter_type ?? null}/>
+        <section className="card st-research">
+          <div className="st-card-head"><h2>Research</h2><Link className="link" href="/scout/manual">Scouting forms →</Link></div>
+          {[{ label: "Pit scouting", entries: pitEntries, count: pitCount, href: "/scout/pit" }, { label: "Pre-scouting", entries: preScoutEntries, count: preScoutCount, href: "/scout/pre-scout" }].map((group) => group.entries.length
+            ? <details key={group.label} className="st-research-item"><summary><span><strong>{group.label}</strong><small>{group.count} report{group.count === 1 ? "" : "s"}</small></span><span className="st-research-open">View</span></summary><div className="st-research-reports">{group.entries.map((entry: any) => <section key={entry.id} className="st-research-report"><div className="st-research-report-head"><span>{entry.author?.display_name ?? "Scout"} · {entry.submitted_at ? <LocalDateTime value={entry.submitted_at}/> : "Draft"}</span><Link className="link" href={`/submissions/${entry.id}`}>Open report →</Link></div><PayloadGrid payload={entry.payload ?? {}} compact teamNames={teamNames}/></section>)}</div></details>
+            : <div key={group.label} className="st-research-item empty"><span><strong>{group.label}</strong><small>Not scouted yet</small></span><Link className="st-research-open" href={group.href}>Scout</Link></div>)}
+        </section>
+      </aside>
+    </div>
   </AppShell>;
 }

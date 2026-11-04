@@ -1,24 +1,23 @@
 "use client";
 
 import Link from "next/link";
-import { BarChart3, CalendarDays, Camera, ChevronLeft, ChevronRight, ClipboardCheck, ClipboardList, Globe2, LayoutDashboard, ListOrdered, Map, MoreHorizontal, QrCode, Radio, Settings, ShieldCheck, TableProperties, UsersRound, X, type LucideIcon } from "lucide-react";
+import { BarChart3, CalendarDays, Camera, ClipboardCheck, ClipboardList, CloudUpload, FileText, Globe2, Home, LayoutGrid, ListOrdered, Map, MoreHorizontal, QrCode, Settings, ShieldCheck, Trophy, UserCog, UsersRound, X, type LucideIcon } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { BrandLogo } from "./brand-logo";
 import { SignOutButton } from "./sign-out-button";
+import { ThemeToggle } from "./theme-toggle";
 
-type Props = { active: string; canManage: boolean; canManageEmailAccess: boolean; eventHref: string | null };
+type Props = { active: string; canManage: boolean; canManageEmailAccess: boolean; eventHref: string | null; eventName: string | null; eventLink: string | null };
 type NavItem = [string, string, LucideIcon];
-type NavSection = [string, NavItem[]];
+type NavSection = [string | null, NavItem[]];
 
-function NavLink({ item, current, compact = false, onNavigate }: { item: NavItem; current: boolean; compact?: boolean; onNavigate?: () => void }) {
+function NavLink({ item, current, onNavigate }: { item: NavItem; current: boolean; onNavigate?: () => void }) {
   const [name, href, Icon] = item;
-  return <Link title={compact ? name : undefined} aria-label={name} className={`nav-item ${current ? "active" : ""}`} href={href} onClick={onNavigate}><Icon size={17}/><span>{name}</span></Link>;
+  return <Link aria-current={current ? "page" : undefined} className={`nav-item ${current ? "active" : ""}`} href={href} onClick={onNavigate}><Icon size={18}/><span>{name}</span></Link>;
 }
 
-export function Sidebar({ active, canManage, canManageEmailAccess, eventHref }: Props) {
+export function Sidebar({ active, canManage, canManageEmailAccess, eventHref, eventName, eventLink }: Props) {
   const pathname = usePathname();
-  const [collapsed, setCollapsed] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const desktopNavRef = useRef<HTMLElement>(null);
   const rememberDesktopScroll = () => {
@@ -34,28 +33,32 @@ export function Sidebar({ active, canManage, canManageEmailAccess, eventHref }: 
     return () => nav.removeEventListener("scroll", rememberDesktopScroll);
   }, []);
   const eventPage = (page: string) => eventHref ? `${eventHref}/${page}` : "/events";
-  const workspace: NavItem[] = [["Assignments", "/dashboard", LayoutDashboard], ["Summary", eventPage("summary"), BarChart3], ["Teams", eventPage("teams"), UsersRound], ["Match schedule", eventPage("matches"), TableProperties]];
-  const scoutingForms: NavItem[] = [["Match scouting", "/scout/match", ClipboardList], ["Pit scouting", "/scout/pit", Camera], ["Global scouting", "/scout/global", Globe2], ["Pre scouting", "/scout/pre-scout", ClipboardCheck], ["QR handoff", "/scout/qr", QrCode]];
-  const scoutRecords: NavItem[] = [["Submissions", "/submissions", BarChart3]];
-  const strategy: NavItem[] = [["Match strategy", eventPage("strategy"), Map], ["Picklist", eventPage("picklist"), ListOrdered]];
-  const admin: NavItem[] = [["Events", "/events", CalendarDays], ["Scout assignments", "/admin/assignments", Radio], ["Users & roles", "/admin/users", ShieldCheck], ["Form builder", "/admin/forms", Settings]];
-  const emailAccess: NavItem[] = canManageEmailAccess ? [["Email access", "/admin/email-access", ShieldCheck]] : [];
-  const visibleAdmin = [...(canManage ? admin : []), ...emailAccess];
-  const navigation: NavSection[] = [["Workspace", workspace], ["Scouting forms", scoutingForms], ["Scout records", scoutRecords], ["Strategy", strategy]];
-  if (visibleAdmin.length) navigation.push(["Admin", visibleAdmin]);
+  const home: NavItem = ["Home", "/dashboard", Home];
+  const matches: NavItem = ["Matches", eventPage("matches"), CalendarDays];
+  const teams: NavItem = ["Teams", eventPage("teams"), UsersRound];
+  const picklist: NavItem = ["Picklist", eventPage("picklist"), ListOrdered];
+  const data: NavItem = ["Data", eventPage("summary"), BarChart3];
+  const plan: NavItem = ["Match plan", eventPage("strategy"), Map];
+  const scout: NavItem = ["Scout", "/scout/match", ClipboardList];
+  const scouting: NavItem[] = [scout, ["Pit scouting", "/scout/pit", Camera], ["Pre-scouting", "/scout/pre-scout", ClipboardCheck], ["Global notes", "/scout/global", Globe2], ["Reports", "/submissions", FileText], ["Saved on device", "/scout/offline", CloudUpload], ["QR handoff", "/scout/qr", QrCode], ["Leaderboard", "/leaderboard", Trophy]];
+  const admin: NavItem[] = canManage ? [["Events", "/events", LayoutGrid], ["Assignments", "/admin/assignments", UserCog], ["Users and roles", "/admin/users", ShieldCheck], ["Form versions", "/admin/forms", Settings]] : [];
+  if (canManageEmailAccess) admin.push(["Email access", "/admin/email-access", ShieldCheck]);
+  const navigation: NavSection[] = [[null, [home, matches, teams, picklist, data, plan]], ["Scouting", scouting]];
+  if (admin.length) navigation.push(["Admin", admin]);
   // The address decides which item is current, so two items can never light up at once.
   const allItems = navigation.flatMap(([, items]) => items);
   const byPath = allItems.filter(([, href]) => pathname === href || pathname.startsWith(`${href}/`)).sort((a, b) => b[1].length - a[1].length || Number(b[0] === active) - Number(a[0] === active))[0];
   const isCurrent = (item: NavItem) => byPath ? item[1] === byPath[1] && item[0] === byPath[0] : item[0] === active;
-  // Keep the bottom bar to five comfortably tappable destinations. The rest are
-  // available in More instead of making every item too small to use on a phone.
-  const mobilePrimary = [workspace[0], workspace[3], scoutingForms[0]];
-  const mobileMore = [workspace[1], workspace[2], ...scoutingForms.slice(1), ...scoutRecords, ...strategy, ...visibleAdmin];
-  return <aside className={`sidebar ${collapsed ? "collapsed" : ""}`}>
-    <div className="sidebar-top"><Link href="/scout/match" className="brand"><BrandLogo/><span className="brand-copy">HAL9000<small>STUYPULSE · 694</small></span></Link><button className="sidebar-toggle" type="button" onClick={() => setCollapsed((current) => !current)} aria-label={collapsed ? "Expand navigation" : "Collapse navigation"}>{collapsed ? <ChevronRight size={17}/> : <ChevronLeft size={17}/>}</button></div>
-    <nav ref={desktopNavRef} className="nav-links desktop-nav" aria-label="Primary navigation">{navigation.map(([label, items]) => <div className="nav-section" key={label}><div className="nav-label">{label}</div>{items.map((item) => <NavLink item={item} current={isCurrent(item)} compact={collapsed} onNavigate={rememberDesktopScroll} key={item[0]}/>)}</div>)}</nav>
-    <div className="desktop-signout"><SignOutButton /></div>
-    <nav className="mobile-nav" aria-label="Mobile navigation">{mobilePrimary.map((item) => <NavLink item={item} current={isCurrent(item)} onNavigate={() => setMoreOpen(false)} key={item[0]}/>) }<button className={`nav-item mobile-more-trigger ${mobileMore.some(isCurrent) ? "active" : ""}`} type="button" aria-expanded={moreOpen} aria-label={moreOpen ? "Close more navigation" : "Open more navigation"} onClick={() => setMoreOpen((current) => !current)}>{moreOpen ? <X size={18}/> : <MoreHorizontal size={18}/>}<span>More</span></button></nav>
-    {moreOpen && <div className="mobile-more" role="dialog" aria-label="More navigation"><div className="mobile-more-head"><span>More</span><button type="button" onClick={() => setMoreOpen(false)} aria-label="Close more navigation"><X size={18}/></button></div>{mobileMore.map((item) => <NavLink item={item} current={isCurrent(item)} onNavigate={() => setMoreOpen(false)} key={item[0]}/>)}<SignOutButton /></div>}
+  // Four big targets on phones; everything else sits in More.
+  const mobilePrimary = [home, scout, matches, teams];
+  const mobileMore = allItems.filter((item) => !mobilePrimary.includes(item));
+  const eventBox = <><span className="event-switch-icon" aria-hidden="true"/><span className="event-switch-copy"><strong>{eventName ?? "No active event"}</strong><span>{eventName ? <><span className="online"/>Active event</> : "Choose an event"}</span></span></>;
+  return <aside className="sidebar">
+    <Link href="/dashboard" className="brand" aria-label="HAL9000 home"><span className="brand-mark" aria-hidden="true">694</span><span className="brand-copy">HAL9000<small>StuyPulse scouting</small></span></Link>
+    {eventLink ? <Link className="event-switch" href={eventLink} aria-label={`Active event: ${eventName ?? "none"}. Change event`}>{eventBox}</Link> : <div className="event-switch">{eventBox}</div>}
+    <nav ref={desktopNavRef} className="nav-links desktop-nav" aria-label="Primary navigation">{navigation.map(([label, items]) => <div className="nav-section" key={label ?? "main"}>{label && <div className="nav-label">{label}</div>}{items.map((item) => <NavLink item={item} current={isCurrent(item)} onNavigate={rememberDesktopScroll} key={item[0]}/>)}</div>)}</nav>
+    <div className="sidebar-foot"><ThemeToggle/><SignOutButton/></div>
+    <nav className="mobile-nav" aria-label="Mobile navigation">{mobilePrimary.map((item) => <NavLink item={item} current={isCurrent(item)} onNavigate={() => setMoreOpen(false)} key={item[0]}/>)}<button className={`nav-item mobile-more-trigger ${mobileMore.some(isCurrent) ? "active" : ""}`} type="button" aria-expanded={moreOpen} aria-label={moreOpen ? "Close more navigation" : "Open more navigation"} onClick={() => setMoreOpen((current) => !current)}>{moreOpen ? <X size={20}/> : <MoreHorizontal size={20}/>}<span>More</span></button></nav>
+    {moreOpen && <><button type="button" className="mobile-more-scrim" aria-label="Close more navigation" onClick={() => setMoreOpen(false)}/><div className="mobile-more" role="dialog" aria-label="More navigation"><div className="mobile-more-head"><span>More</span><button type="button" onClick={() => setMoreOpen(false)} aria-label="Close more navigation"><X size={18}/></button></div>{eventLink ? <Link className="event-switch" href={eventLink} onClick={() => setMoreOpen(false)}>{eventBox}</Link> : <div className="event-switch">{eventBox}</div>}<div className="mobile-more-grid">{mobileMore.map((item) => <NavLink item={item} current={isCurrent(item)} onNavigate={() => setMoreOpen(false)} key={item[0]}/>)}</div><div className="mobile-more-foot"><ThemeToggle/><SignOutButton/></div></div></>}
   </aside>;
 }

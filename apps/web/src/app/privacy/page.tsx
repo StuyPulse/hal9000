@@ -1,14 +1,14 @@
 import Link from "next/link";
+import { AuthFrame } from "@/components/auth-frame";
 
 export const metadata = { title: "Privacy | HAL9000" };
 
 export default function PrivacyPage() {
   return (
-    <main className="auth-page">
-      <section className="auth-card space-y-4" style={{ maxWidth: 760 }} aria-labelledby="privacy-title">
-        <p className="eyebrow">HAL9000</p>
+    <AuthFrame wide legal={false}>
+      <article className="auth-card legal-doc" aria-labelledby="privacy-title">
         <h1 id="privacy-title">Privacy policy</h1>
-        <p>Last updated October 18, 2026.</p>
+        <p className="legal-updated">Last updated October 18, 2026.</p>
         <p>This policy covers the HAL9000 website and HAL9000 Scout mobile app operated by Stuyvesant Robotics Team Inc. (StuyPulse, FRC Team 694). They support authorized robotics-team scouting. Available features depend on your app version and team permissions.</p>
 
         <h2>Account and team information</h2>
@@ -41,8 +41,8 @@ export default function PrivacyPage() {
 
         <h2>Questions and policy changes</h2>
         <p>Contact <a href="mailto:se@stuypulse.com">se@stuypulse.com</a> about privacy or content-safety concerns. Changes to this policy will appear here with an updated date.</p>
-        <p><Link href="/auth/login">Back to sign in</Link> · <Link href="/terms">Terms of service</Link></p>
-      </section>
-    </main>
+        <p className="legal-foot"><Link href="/auth/login">Back to sign in</Link> · <Link href="/terms">Terms of service</Link></p>
+      </article>
+    </AuthFrame>
   );
 }

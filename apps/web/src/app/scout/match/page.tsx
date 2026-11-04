@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getEventTeamRemaps } from "@/lib/event-team-remaps";
 import { eventTeamNumber } from "@/lib/tba-team-identity";
 import { AppShell, PageHeader } from "@/components/app-shell";
@@ -20,10 +21,13 @@ export default async function MatchScoutPage({ searchParams }: { searchParams: P
 
   return <AppShell active="Manual scouting">
     <ScheduleOfflineCache path="/scout/match"/>
-    <PageHeader eyebrow={event?.name ?? "No active event"} title="Match scouting." />
-    {event ? <div className="match-scout-grid">
+    <PageHeader eyebrow={event?.name ?? "No active event"} title="Pick a robot." />
+    {event ? <div className="sc-pick-layout">
       <MatchScoutPicker matches={(matches ?? []).map((match) => ({ id: match.id, key: match.tba_match_key, number: match.match_number, type: match.match_type, status: match.status, red: match.red_teams, blue: match.blue_teams }))} teams={teams} initialMatchId={(matches ?? []).some((match) => match.id === requestedMatchId) ? requestedMatchId : ""} />
-      <ManualMatchPicker teams={teams} />
-    </div> : <section className="card"><p className="muted">Set an active event first.</p></section>}
+      <div className="sc-pick-side">
+        <nav className="sc-modes" aria-label="Other scouting forms"><span className="on" aria-current="page">Match</span><Link href="/scout/pit">Pit</Link><Link href="/scout/pre-scout">Pre-scout</Link><Link href="/scout/global">Global</Link></nav>
+        <ManualMatchPicker teams={teams} />
+      </div>
+    </div> : <section className="card sc-empty"><p className="muted">No event is active yet. Ask an admin to set one.</p></section>}
   </AppShell>;
 }

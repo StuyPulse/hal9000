@@ -92,31 +92,36 @@ export default async function SubmissionsPage({ searchParams }: { searchParams: 
         ? `Your ${scoutingEntryTypeLabel(type).toLowerCase()} reports`
         : `${scoutingEntryTypeLabel(type)} reports`;
 
+  const count = data?.length ?? 0;
   return <AppShell active="Submissions">
     <LiveRefresh tables={["scouting_entries"]} eventId={submissionEventId}/>
-    <PageHeader eyebrow="Scouting record" title={matchId ? "Match reports." : "Submissions."}/>
-    <section className="card">
-      <div className="card-head">
-        <div><h2>{heading}</h2><span className="muted">{selectedEvent ? `${selectedEvent.name} · ` : ""}Open a report to review its details.</span></div>
-        <div className="submission-top-controls">{selectedEvent && <SubmissionEventFilter events={organizationEvents} activeEventId={activeEventId} selectedEventId={selectedEvent.id}/>}<div className="filter-tabs"><Link className={scope === "all" ? "active" : ""} href={href({ scope: "all" })}>Everyone</Link><Link className={scope === "mine" ? "active" : ""} href={href({ scope: "mine" })}>Just me</Link></div></div>
-      </div>
-      <div className="filter-tabs submission-type-tabs" aria-label="Submission type">
-        {reportTabs.map((tab) => <Link key={tab.value} className={type === tab.value ? "active" : ""} href={href({ type: tab.value, matchId: tab.value === "match" ? matchId : "" })}>{tab.label}</Link>)}
-      </div>
-      <div className="submission-filter-row"><div className="field"><label htmlFor="submission-team-filter">Team</label><SubmissionTeamFilter teams={teams} value={teamId} markedTeamIds={markedTeamIds} markedTeamLabel={type === "pit" ? "Pit report submitted" : type === "pre_scout" ? "Pre-scout report submitted" : undefined}/></div><div className="field"><label htmlFor="submission-scout-filter">Scout</label><SubmissionScoutFilter scouts={scouts} value={scoutId}/></div></div>
-      {data?.length ? data.map((entry: any) => {
-        const canEdit = viewer && (entry.entry_type === "pit" || entry.scout_user_id === viewer.userId || viewerCanManage(viewer));
-        // Anyone may edit a pit report, but only its author or a manager may delete it (same rule as the detail page and the server).
-        const canDelete = viewer && (entry.scout_user_id === viewer.userId || viewerCanManage(viewer));
-        const returnPath = href();
-        const editHref = canEdit ? reportEditHref(entry, returnPath) : null;
-        return <div className="list-row submission-row" key={entry.id}>
-          <Link className="submission-row-main" href={`/submissions/${entry.id}?returnTo=${encodeURIComponent(returnPath)}`}>
-            <div><strong>{scoutingEntryLabel(entry)} · {eventTeamNumber(entry.teams?.team_number, remaps)} {entry.teams?.name}</strong><div className="muted">{scoutingEntryTypeLabel(entry.entry_type)} · {entry.author?.display_name ?? "Scout"} · {(entry.submitted_at ?? entry.created_at) ? <LocalDateTime value={entry.submitted_at ?? entry.created_at}/> : "Pending"}</div></div><span aria-hidden="true">→</span>
-          </Link>
-          <div className="submission-row-action">{editHref && <Link className="link" href={editHref}>Edit</Link>}<span className={`tag ${entry.status === "submitted" ? "complete" : "pending"}`}>{entry.status}</span>{canDelete && <DeleteSubmissionForm entryId={entry.id} compact/>}</div>
-        </div>;
-      }) : <p className="muted">No {scoutingEntryTypeLabel(type).toLowerCase()} reports match these filters.</p>}
-    </section>
+    <PageHeader eyebrow={selectedEvent?.name ?? "Scouting record"} title={matchId ? "Match reports." : "Submissions."}/>
+    <div className="sc-stack sc-subs">
+      <section className="sc-panel sc-sub-filters">
+        <div className="sc-sub-tabs">
+          <nav className="sc-seg" aria-label="Submission type">{reportTabs.map((tab) => <Link key={tab.value} className={type === tab.value ? "on" : ""} aria-current={type === tab.value ? "page" : undefined} href={href({ type: tab.value, matchId: tab.value === "match" ? matchId : "" })}>{tab.value === "pre_scout" ? "Pre-scout" : tab.label.replace(" scouting", "")}</Link>)}</nav>
+          <nav className="sc-seg" aria-label="Whose reports">{(["all", "mine"] as const).map((value) => <Link key={value} className={scope === value ? "on" : ""} aria-current={scope === value ? "page" : undefined} href={href({ scope: value })}>{value === "all" ? "Everyone" : "Just me"}</Link>)}</nav>
+        </div>
+        <div className="sc-sub-filter-row">{selectedEvent && <SubmissionEventFilter events={organizationEvents} activeEventId={activeEventId} selectedEventId={selectedEvent.id}/>}<div className="field"><label htmlFor="submission-team-filter">Team</label><SubmissionTeamFilter teams={teams} value={teamId} markedTeamIds={markedTeamIds} markedTeamLabel={type === "pit" ? "Pit report submitted" : type === "pre_scout" ? "Pre-scout report submitted" : undefined}/></div><div className="field"><label htmlFor="submission-scout-filter">Scout</label><SubmissionScoutFilter scouts={scouts} value={scoutId}/></div></div>
+      </section>
+      <section className="sc-panel sc-sub-list">
+        <div className="sc-panel-head"><h2>{heading}</h2><span className="sc-count">{count}</span></div>
+        {count ? <ul className="sc-rows">{(data ?? []).map((entry: any) => {
+          const canEdit = viewer && (entry.entry_type === "pit" || entry.scout_user_id === viewer.userId || viewerCanManage(viewer));
+          // Anyone may edit a pit report, but only its author or a manager may delete it (same rule as the detail page and the server).
+          const canDelete = viewer && (entry.scout_user_id === viewer.userId || viewerCanManage(viewer));
+          const returnPath = href();
+          const editHref = canEdit ? reportEditHref(entry, returnPath) : null;
+          const number = entry.teams ? eventTeamNumber(entry.teams.team_number, remaps) : "—";
+          return <li className="sc-row" key={entry.id}>
+            <Link className="sc-row-main" href={`/submissions/${entry.id}?returnTo=${encodeURIComponent(returnPath)}`}>
+              <span className="team-tag md" aria-hidden="true">{number}</span>
+              <span className="sc-row-text"><b>{scoutingEntryLabel(entry)}<span className="sc-row-team"> · {number} {entry.teams?.name}</span></b><small>{entry.author?.display_name ?? "Scout"} · {(entry.submitted_at ?? entry.created_at) ? <LocalDateTime value={entry.submitted_at ?? entry.created_at}/> : "Pending"}</small></span>
+            </Link>
+            <div className="sc-row-actions"><span className={`tag ${entry.status === "submitted" ? "complete" : "pending"}`}>{entry.status}</span>{editHref && <Link className="sc-text-button" href={editHref} aria-label={`Edit ${scoutingEntryLabel(entry)} report for ${number}`}>Edit</Link>}{canDelete && <DeleteSubmissionForm entryId={entry.id} compact/>}</div>
+          </li>;
+        })}</ul> : <div className="sc-empty-box"><b>No {scoutingEntryTypeLabel(type).toLowerCase()} reports here</b><span className="muted">Try another team or scout, or <Link className="link" href={href({ scope: "all", scoutId: "", teamId: "", matchId: "" })}>clear the filters</Link>.</span></div>}
+      </section>
+    </div>
   </AppShell>;
 }

@@ -12,5 +12,5 @@ export function SignOutButton() {
     router.replace("/auth/login");
     router.refresh();
   }
-  return <button type="button" className="nav-item" style={{ width: "100%", border: 0, background: "transparent", cursor: "pointer", marginTop: 18 }} onClick={signOut}><LogOut size={17}/><span>Sign out</span></button>;
+  return <button type="button" className="nav-item sign-out" onClick={signOut}><LogOut size={18}/><span>Sign out</span></button>;
 }

@@ -3,8 +3,9 @@
 import { teamNumberLabel } from "@/lib/tba-team-identity";
 
 import Link from "next/link";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { compareMatchesChronologically, matchLabel } from "@/lib/match-label";
+import { compactMatchLabel, compareMatchesChronologically, matchLabel } from "@/lib/match-label";
 
 type Match = { id: string; key: string; number: number; type: string; status: string; red: string[]; blue: string[] };
 type Team = { id: string; number: number; displayNumber?: string; name: string };
@@ -41,7 +42,6 @@ function SearchableMatchSelect({ value, onValueChange, matches, teams }: { value
 
 export function MatchScoutPicker({ matches, teams, initialMatchId = "" }: { matches: Match[]; teams: Team[]; initialMatchId?: string }) {
   const [matchId, setMatchId] = useState(initialMatchId);
-  const [teamId, setTeamId] = useState("");
   const [now, setNow] = useState(() => Date.now());
   const [playedObservedAt, setPlayedObservedAt] = useState<Record<string, number>>({});
   const previousStatuses = useRef(new Map(matches.map((match) => [match.id, match.status])));
@@ -58,39 +58,48 @@ export function MatchScoutPicker({ matches, teams, initialMatchId = "" }: { matc
     previousStatuses.current = currentStatuses;
     setPreviouslyPlayed(new Set(matches.filter((match) => match.status === "played").map((match) => match.id)));
   }, [matches]);
-  const match = useMemo(() => matches.find((item) => item.id === matchId), [matches, matchId]);
   const hasPlayedDelayElapsed = (item: Match) => {
     if (item.status !== "played") return false;
     const observedAt = playedObservedAt[item.id];
     if (!observedAt) return previouslyPlayed.has(item.id);
     return now >= observedAt + playedMatchDelayMs;
   };
+  const chronological = (left: Match, right: Match) => compareMatchesChronologically({ match_number: left.number, match_type: left.type, tba_match_key: left.key }, { match_number: right.number, match_type: right.type, tba_match_key: right.key }) || label(left).localeCompare(label(right));
   const orderedMatches = useMemo(() => [...matches].sort((left, right) => {
     const leftPlayed = hasPlayedDelayElapsed(left);
     const rightPlayed = hasPlayedDelayElapsed(right);
     if (leftPlayed !== rightPlayed) return leftPlayed ? 1 : -1;
-    return compareMatchesChronologically({ match_number: left.number, match_type: left.type, tba_match_key: left.key }, { match_number: right.number, match_type: right.type, tba_match_key: right.key }) || label(left).localeCompare(label(right));
+    return chronological(left, right);
   }), [matches, now, playedObservedAt, previouslyPlayed]);
-  const allowedTeams = match ? teams.filter((team) => [...match.red, ...match.blue].includes(team.id)).sort((a, b) => a.number - b.number) : [];
-  const redTeams = match ? allowedTeams.filter((team) => match.red.includes(team.id)) : [];
-  const blueTeams = match ? allowedTeams.filter((team) => match.blue.includes(team.id)) : [];
-  const robotButton = (team: Team, alliance: "red" | "blue") => <button type="button" key={team.id} aria-pressed={team.id === teamId} className={`robot-pick ${alliance}${team.id === teamId ? " selected" : ""}`} onClick={() => setTeamId(team.id)}>{teamNumberLabel(team)} · {team.name}</button>;
+  const timeline = useMemo(() => [...matches].sort(chronological), [matches]);
+  // With nothing chosen, open on the next match to be played: that is the one a scout in the stands wants.
+  const nextMatch = orderedMatches.find((item) => item.status !== "played" && item.status !== "cancelled");
+  const match = matches.find((item) => item.id === matchId) ?? nextMatch;
+  const isNext = Boolean(match && match.id === nextMatch?.id);
+  const position = match ? timeline.findIndex((item) => item.id === match.id) : -1;
+  const previous = position > 0 ? timeline[position - 1] : undefined;
+  const following = position >= 0 && position < timeline.length - 1 ? timeline[position + 1] : undefined;
+  const teamIndex = new Map(teams.map((team) => [team.id, team]));
+  // Keep the schedule's station order so R1 is the robot standing in red station 1.
+  const robotsOn = (alliance: "red" | "blue") => match ? match[alliance].flatMap((id) => teamIndex.get(id) ?? []) : [];
+  const robot = (team: Team, alliance: "red" | "blue", index: number) => <Link key={team.id} className={`sc-robot ${alliance}`} href={`/scout/match/${match!.id}?team=${team.id}`} aria-label={`Scout ${teamNumberLabel(team)}, ${team.name}, ${alliance} ${index + 1}`}><span className="sc-robot-station">{alliance === "red" ? "R" : "B"}{index + 1}</span><span className="sc-robot-number">{teamNumberLabel(team)}</span><span className="sc-robot-name">{team.name}</span></Link>;
 
-  return <section className="scouting-card">
-    <div className="form-intro">
-      <div className="form-kicker">Scheduled match</div>
-      <h2>Scout a robot from the imported schedule.</h2>
-    </div>
-    <div className="scheduled-scout-fields">
-      <div className="field">
-        <label htmlFor="scheduled-match">Match</label>
-        <SearchableMatchSelect value={matchId} onValueChange={(value) => { setMatchId(value); setTeamId(""); }} matches={orderedMatches} teams={teams}/>
+  return <section className="sc-pick">
+    <div className="sc-pick-head">
+      <div className="sc-pick-title">
+        <span className="sc-pick-kicker">{match ? (isNext ? "Next on the field" : match.status === "played" ? "Already played" : "Scheduled match") : "Scheduled match"}</span>
+        <h2 title={match ? label(match) : undefined}>{match ? compactMatchLabel({ match_number: match.number, match_type: match.type, tba_match_key: match.key }) : "No matches yet"}</h2>
       </div>
-      <div className="field"><label>Robot</label>{match ? <div className="robot-picker" aria-label="Choose a robot"><div className="robot-alliance red"><span className="robot-alliance-label">Red alliance</span>{redTeams.map((team) => robotButton(team, "red"))}</div><div className="robot-alliance blue"><span className="robot-alliance-label">Blue alliance</span>{blueTeams.map((team) => robotButton(team, "blue"))}</div></div> : <p className="muted">Choose a scheduled match first.</p>}</div>
+      {match && <div className="sc-pick-nav">
+        <button type="button" className="sc-icon-button" aria-label={previous ? `Previous match, ${label(previous)}` : "No earlier match"} disabled={!previous} onClick={() => previous && setMatchId(previous.id)}><ChevronLeft size={18} aria-hidden="true"/></button>
+        <button type="button" className="sc-icon-button" aria-label={following ? `Next match, ${label(following)}` : "No later match"} disabled={!following} onClick={() => following && setMatchId(following.id)}><ChevronRight size={18} aria-hidden="true"/></button>
+      </div>}
     </div>
-    {match && <div className="match-roster"><span className="red">Red: {teams.filter((team) => match.red.includes(team.id)).map(teamNumberLabel).join(" · ")}</span><span className="blue">Blue: {teams.filter((team) => match.blue.includes(team.id)).map(teamNumberLabel).join(" · ")}</span></div>}
-    <div className="form-actions">
-      {teamId ? <Link className="button" href={`/scout/match/${matchId}?team=${teamId}`}>Open scheduled match form</Link> : <button className="button" disabled>Choose a match and robot</button>}
+    {match ? <div className="sc-robot-grid" role="group" aria-label="Tap the robot you are scouting">{(["red", "blue"] as const).map((alliance) => robotsOn(alliance).map((team, index) => robot(team, alliance, index)))}</div> : <p className="muted">The schedule isn&apos;t imported yet. Use “Not on the schedule” below.</p>}
+    {match && !isNext && nextMatch && <button type="button" className="sc-pick-reset" onClick={() => setMatchId(nextMatch.id)}>Back to next match, {label(nextMatch)}</button>}
+    <div className="field sc-pick-change">
+      <label htmlFor="scheduled-match">Different match</label>
+      <SearchableMatchSelect value={matchId} onValueChange={setMatchId} matches={orderedMatches} teams={teams}/>
     </div>
   </section>;
 }

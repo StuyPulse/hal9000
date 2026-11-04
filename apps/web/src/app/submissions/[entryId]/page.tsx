@@ -34,5 +34,13 @@ export default async function SubmissionDetailPage({ params, searchParams }: { p
   const editHref = canEdit ? reportEditHref(entry) : null;
   const defaultSubmissionsHref = entry.entry_type === "match" ? "/submissions" : `/submissions?type=${entry.entry_type}`;
   const submissionsHref = requestedReturnTo?.startsWith("/submissions") && !requestedReturnTo.startsWith("//") ? requestedReturnTo : defaultSubmissionsHref;
-  return <AppShell active="Submissions"><PageHeader title={teamName}><Link className="link" href={submissionsHref}>All submissions</Link></PageHeader><section className="card submission-detail"><div className="submission-detail-head"><div><span className="submission-kind">{scoutingEntryTypeLabel(entry.entry_type)} report</span><h2>{scoutingEntryLabel(entry)}</h2><p className="muted">Author: {entry.author?.display_name ?? "Scout"} · {timestamp ? <LocalDateTime value={timestamp}/> : "Saved draft"}</p></div><div className="row-actions">{editHref && <Link className="button secondary" href={editHref}>Edit report</Link>}{canDelete && <DeleteSubmissionForm entryId={entry.id} compact/>}<span className={`tag ${entry.status === "submitted" ? "complete" : "pending"}`}>{entry.status}</span></div></div><div className="submission-meta"><span>Updated <LocalDateTime value={entry.updated_at}/>{entry.editor && <span> · Last edited by {entry.editor.display_name ?? "Scout"}</span>}</span></div><PayloadGrid payload={entry.payload ?? {}} teamNames={teamNames}/></section></AppShell>;
+  return <AppShell active="Submissions"><PageHeader title={teamName}><Link className="button secondary" href={submissionsHref}>All submissions</Link></PageHeader>
+    <div className="sc-stack sc-detail">
+      <section className="sc-panel sc-detail-head">
+        <div className="sc-detail-title"><span className="stat-label">{scoutingEntryTypeLabel(entry.entry_type)} report</span><h2>{scoutingEntryLabel(entry)}</h2><p className="muted">{entry.author?.display_name ?? "Scout"} · {timestamp ? <LocalDateTime value={timestamp}/> : "Saved draft"}</p><p className="sc-subtle">Updated <LocalDateTime value={entry.updated_at}/>{entry.editor && <> · last edited by {entry.editor.display_name ?? "Scout"}</>}</p></div>
+        <div className="sc-detail-actions"><span className={`tag ${entry.status === "submitted" ? "complete" : "pending"}`}>{entry.status}</span>{editHref && <Link className="button" href={editHref}>Edit report</Link>}{canDelete && <DeleteSubmissionForm entryId={entry.id} compact/>}</div>
+      </section>
+      <section className="sc-panel submission-detail"><PayloadGrid payload={entry.payload ?? {}} teamNames={teamNames}/></section>
+    </div>
+  </AppShell>;
 }

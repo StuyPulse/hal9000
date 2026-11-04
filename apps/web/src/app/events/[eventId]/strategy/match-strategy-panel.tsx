@@ -3,6 +3,7 @@
 import { teamNumberLabel, resolveTeamLineup } from "@/lib/tba-team-identity";
 
 import Link from "next/link";
+import { ArrowLeftRight, Eraser, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from "react";
 import type { ScoutStats } from "@/lib/scouting-stats";
 import { matchLabel as formatMatchLabel } from "@/lib/match-label";
@@ -57,12 +58,17 @@ function AllianceOverview({ alliance, teams, eventKey }: { alliance: "red" | "bl
   const autoPeak = filledTeams.reduce((total, team) => total + team.stats.autoMaxScored, 0);
   const teleopAverage = filledTeams.reduce((total, team) => total + team.stats.teleopAvgScored, 0);
   const teleopPeak = filledTeams.reduce((total, team) => total + team.stats.teleopMaxScored, 0);
-  return <section className={`strategy-alliance-overview ${alliance}`}>
-    <div className="strategy-alliance-overview-head"><span>{alliance} alliance</span><strong>{filledTeams.length}/3 teams</strong></div>
-    <div className="strategy-alliance-teams">{teams.map((team, index) => team
-      ? <Link key={team.id} href={`/events/${eventKey}/teams/${teamNumberLabel(team)}`}><strong>{teamNumberLabel(team)}</strong><span>{team.name}</span><small>Auto avg {round(team.stats.autoAvgScored)} · peak {round(team.stats.autoMaxScored)}</small><small>Teleop avg {round(team.stats.teleopAvgScored)} · peak {round(team.stats.teleopMaxScored)}</small></Link>
-      : <div key={`${alliance}-${index}`}><strong>—</strong><span>Open slot</span><small>Use the lineup above</small></div>)}</div>
-    <div className="strategy-alliance-totals"><span>Auto <strong>avg {round(autoAverage)} · peak {round(autoPeak)}</strong></span><span>Teleop <strong>avg {round(teleopAverage)} · peak {round(teleopPeak)}</strong></span></div>
+  const title = alliance === "red" ? "Red alliance" : "Blue alliance";
+  return <section className={`st-alliance ${alliance}`} aria-label={title}>
+    <div className="st-alliance-head"><span>{title}</span><small>{filledTeams.length}/3 teams</small></div>
+    <div className="st-alliance-totals">
+      <div><span>Auto</span><strong>{autoAverage.toFixed(1)}</strong><small>peak {autoPeak.toFixed(0)}</small></div>
+      <div><span>Teleop</span><strong>{teleopAverage.toFixed(1)}</strong><small>peak {teleopPeak.toFixed(0)}</small></div>
+      <div><span>Expected fuel</span><strong>{(autoAverage + teleopAverage).toFixed(1)}</strong><small>avg scored</small></div>
+    </div>
+    <ul className="st-alliance-teams">{teams.map((team, index) => team
+      ? <li key={team.id}><Link href={`/events/${eventKey}/teams/${teamNumberLabel(team)}`}><span className={`team-tag sm ${alliance}`}>{teamNumberLabel(team)}</span><span className="st-alliance-name">{team.name}</span><span className="st-alliance-stat" title={`Auto avg ${round(team.stats.autoAvgScored)} · peak ${round(team.stats.autoMaxScored)}`}><small>Auto</small>{team.stats.autoAvgScored.toFixed(1)}</span><span className="st-alliance-stat" title={`Teleop avg ${round(team.stats.teleopAvgScored)} · peak ${round(team.stats.teleopMaxScored)}`}><small>Teleop</small>{team.stats.teleopAvgScored.toFixed(1)}</span></Link></li>
+      : <li key={`${alliance}-${index}`} className="open"><span className="team-tag sm">—</span><span className="st-alliance-name">Open slot</span><span className="st-alliance-hint">Set it in the lineup</span></li>)}</ul>
   </section>;
 }
 
@@ -200,13 +206,36 @@ export function MatchStrategyPanel({ matches, teams, eventId, eventKey, organiza
     setSaveState(error ? "Could not save the drawing." : "Drawing saved.");
   }
 
-  return <section className="strategy-panel">
-    <div className="strategy-controls"><label><span>Choose match</span><SearchableMatchSelect matches={orderedMatches} teams={teams} value={matchId} onValueChange={chooseMatch}/></label><form className="strategy-manual-lineup" onSubmit={applyManualLineup}><span className="strategy-manual-label">Manual event lineup</span><div className="strategy-manual-alliance red"><span>Red</span>{slots.filter((slot) => slot.alliance === "red").map((slot) => <input key={slot.id} aria-label={`Red alliance team ${slot.position}`} value={manualNumbers[slot.id] ?? ""} pattern="[0-9]+[A-Za-z]*" maxLength={8} placeholder={`R${slot.position}`} onChange={(event) => { setManualNumbers((current) => ({ ...current, [slot.id]: event.target.value.replace(/[^0-9a-z]/gi, "") })); setManualError(""); }}/>)}</div><span className="strategy-manual-versus">vs</span><div className="strategy-manual-alliance blue"><span>Blue</span>{slots.filter((slot) => slot.alliance === "blue").map((slot) => <input key={slot.id} aria-label={`Blue alliance team ${slot.position}`} value={manualNumbers[slot.id] ?? ""} pattern="[0-9]+[A-Za-z]*" maxLength={8} placeholder={`B${slot.position}`} onChange={(event) => { setManualNumbers((current) => ({ ...current, [slot.id]: event.target.value.replace(/[^0-9a-z]/gi, "") })); setManualError(""); }}/>)}</div><button type="submit" className="button secondary">Use lineup</button>{Object.keys(overrides).length > 0 && <button type="button" className="strategy-clear-lineup" onClick={() => { setOverrides({}); setManualNumbers(lineupNumbersFor(selectedMatch, teamById)); setManualError(""); }}>Use scheduled</button>}{manualError && <span className="strategy-lineup-error" role="alert">{manualError}</span>}</form></div>
-    <div className="strategy-alliance-overviews" aria-label="Alliance scouting comparison"><AllianceOverview alliance="red" teams={redAlliance} eventKey={eventKey}/><span aria-hidden="true">vs</span><AllianceOverview alliance="blue" teams={blueAlliance} eventKey={eventKey}/></div>
-    <div className="strategy-drawing-toolbar"><div className="strategy-color-picker" aria-label="Drawing color">{drawingColors.map((value) => <button key={value} type="button" className={color === value ? "selected" : ""} style={{ backgroundColor: value }} aria-label={`Use ${value} drawing color`} onClick={() => setColor(value)}/>)}</div><button type="button" className="button secondary strategy-tool-button" disabled={!strokes.length} onClick={() => { setStrokes((current) => current.slice(0, -1)); setSaveState(""); }}>Undo</button><button type="button" className="button secondary strategy-tool-button" disabled={!strokes.length} onClick={() => { setStrokes([]); setSaveState(""); }}>Clear</button><button type="button" className="button strategy-tool-button" disabled={!userId || saving} onClick={saveDrawing}>{saving ? "Saving…" : "Save drawing"}</button>{saveState && <span className="strategy-save-state" role="status">{saveState}</span>}<button type="button" className="button secondary strategy-flip-button" aria-pressed={flipped} onClick={() => setFlipped((current) => !current)}>Flip alliance view</button></div>
-    <div className={`strategy-field${flipped ? " flip-alliance-view" : ""}`} aria-label={`${selectedMatch ? matchLabel(selectedMatch) : "Selected"} strategy field`}>
-      <div className="strategy-field-art" aria-hidden="true"/>
-      <StrategyDrawing strokes={strokes} onChange={(next) => { setStrokes(next); setSaveState(""); }} color={color} flipped={flipped}/>
-    </div>
-  </section>;
+  const matchName = selectedMatch ? matchLabel(selectedMatch) : "Selected";
+  return <div className="st-plan">
+    <section className="card st-plan-controls">
+      <label className="st-plan-match"><span>Match</span><SearchableMatchSelect matches={orderedMatches} teams={teams} value={matchId} onValueChange={chooseMatch}/></label>
+      <form className="st-lineup" onSubmit={applyManualLineup}>
+        <span className="st-lineup-label">Lineup{Object.keys(overrides).length > 0 && <em> · custom</em>}</span>
+        <div className="st-lineup-row">
+          <div className="st-lineup-side red">{slots.filter((slot) => slot.alliance === "red").map((slot) => <input key={slot.id} aria-label={`Red alliance team ${slot.position}`} value={manualNumbers[slot.id] ?? ""} pattern="[0-9]+[A-Za-z]*" maxLength={8} inputMode="text" placeholder={`R${slot.position}`} onChange={(event) => { setManualNumbers((current) => ({ ...current, [slot.id]: event.target.value.replace(/[^0-9a-z]/gi, "") })); setManualError(""); }}/>)}</div>
+          <span className="st-lineup-vs" aria-hidden="true">vs</span>
+          <div className="st-lineup-side blue">{slots.filter((slot) => slot.alliance === "blue").map((slot) => <input key={slot.id} aria-label={`Blue alliance team ${slot.position}`} value={manualNumbers[slot.id] ?? ""} pattern="[0-9]+[A-Za-z]*" maxLength={8} inputMode="text" placeholder={`B${slot.position}`} onChange={(event) => { setManualNumbers((current) => ({ ...current, [slot.id]: event.target.value.replace(/[^0-9a-z]/gi, "") })); setManualError(""); }}/>)}</div>
+          <div className="st-lineup-actions"><button type="submit" className="button secondary">Use lineup</button>{Object.keys(overrides).length > 0 && <button type="button" className="button secondary" onClick={() => { setOverrides({}); setManualNumbers(lineupNumbersFor(selectedMatch, teamById)); setManualError(""); }}>Use scheduled</button>}</div>
+        </div>
+        {manualError && <span className="error st-lineup-error" role="alert">{manualError}</span>}
+      </form>
+    </section>
+    <div className="st-alliances" aria-label="Alliance scouting comparison"><AllianceOverview alliance="red" teams={redAlliance} eventKey={eventKey}/><AllianceOverview alliance="blue" teams={blueAlliance} eventKey={eventKey}/></div>
+    <section className="card st-field-card">
+      <div className="st-field-toolbar">
+        <div className="st-pens" role="group" aria-label="Drawing color">{drawingColors.map((value) => <button key={value} type="button" className={color === value ? "on" : ""} aria-pressed={color === value} aria-label={`Use ${value} drawing color`} onClick={() => setColor(value)}><i style={{ backgroundColor: value }}/></button>)}</div>
+        <div className="st-field-tools">
+          <button type="button" className="st-icon-btn" disabled={!strokes.length} onClick={() => { setStrokes((current) => current.slice(0, -1)); setSaveState(""); }}><Undo2 size={15} aria-hidden="true"/><span>Undo</span></button>
+          <button type="button" className="st-icon-btn" disabled={!strokes.length} onClick={() => { setStrokes([]); setSaveState(""); }}><Eraser size={15} aria-hidden="true"/><span>Clear</span></button>
+          <button type="button" className="st-icon-btn" aria-pressed={flipped} onClick={() => setFlipped((current) => !current)}><ArrowLeftRight size={15} aria-hidden="true"/><span>Flip alliance view</span></button>
+        </div>
+        <div className="st-field-save">{saveState && <span className="st-save-state" role="status">{saveState}</span>}<button type="button" className="button" disabled={!userId || saving} onClick={saveDrawing}>{saving ? "Saving…" : "Save drawing"}</button></div>
+      </div>
+      <div className={`strategy-field st-field${flipped ? " flip-alliance-view" : ""}`} aria-label={`${matchName} strategy field`}>
+        <div className="strategy-field-art" aria-hidden="true"/>
+        <StrategyDrawing strokes={strokes} onChange={(next) => { setStrokes(next); setSaveState(""); }} color={color} flipped={flipped}/>
+      </div>
+    </section>
+  </div>;
 }

@@ -5,13 +5,13 @@ import { TeamTag } from "@/components/team-tag";
 import { teamNumberLabel } from "@/lib/tba-team-identity";
 
 import Link from "next/link";
-import { type FormEvent, useActionState, useMemo, useState } from "react";
+import { type FormEvent, useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { addEventTeam, completeManualMatch, createLocalMatch, deleteLocalMatch, deleteManualMatch, removeManualEventTeam, saveManualMatch, saveManualMatchResult, updateLocalMatch } from "@/lib/admin/events-matches";
 import { type ActionState } from "@/lib/admin/shared";
 import { formatLocalDateTime } from "@/components/local-date-time";
 import { SearchableTeamSelect } from "@/components/searchable-team-select";
 import { AppSelect } from "@/components/app-select";
-import { matchLabel } from "@/lib/match-label";
+import { compactMatchLabel, matchLabel } from "@/lib/match-label";
 
 type Match = { id: string; key: string; number: number; type: string; red: string[]; blue: string[]; scheduledAt: string | null; status: string; redScore: number | null; blueScore: number | null };
 type Team = { id: string; number: number; displayNumber?: string; name: string };
@@ -46,7 +46,10 @@ function LocalMatchSetup({ eventId, teams, matches, editing, onEditingChange }: 
   const activeType = editing?.type === "playoff" || editing?.type === "practice" ? editing.type : editing ? "qualification" : matchType;
   const nextNumber = nextManualMatchNumber(localMatches, activeType);
   const pending = creating || updating;
-  return <details className="practice-setup" open={Boolean(editing)}><summary>{editing ? `Edit ${label(editing)}` : "Add or manage local manual matches"}</summary><p className="muted">These local matches never overwrite TBA. You can edit team numbers before reports are submitted.</p><form key={editing?.id ?? `new-${matchType}`} action={editing ? updateAction : createAction} className="practice-match-form"><input type="hidden" name="eventId" value={eventId}/><input type="hidden" name="matchId" value={editing?.id ?? ""}/><div className="field"><label>Round</label><AppSelect name="matchType" ariaLabel="Manual match round" value={activeType} onValueChange={(value) => !editing && setMatchType(value as "qualification" | "playoff" | "practice")} options={[{ value: "qualification", label: "Qualification" }, { value: "playoff", label: "Playoff" }, { value: "practice", label: "Practice" }]}/></div><div className="field"><label>Match #</label><input name="matchNumber" type="text" inputMode="numeric" pattern="[0-9]*" required defaultValue={editing?.number ?? nextNumber}/></div><div className="field"><label>Red team numbers</label><input name="redTeams" required defaultValue={editing ? teamNumbers(editing.red, teams) : ""} placeholder="694, 1678, 254"/></div><div className="field"><label>Blue team numbers</label><input name="blueTeams" required defaultValue={editing ? teamNumbers(editing.blue, teams) : ""} placeholder="118, 6328, 971"/></div><button className="button" disabled={pending}>{pending ? "Saving…" : editing ? "Save manual match" : "Add manual match"}</button>{editing && <button type="button" className="button secondary" disabled={pending} onClick={() => onEditingChange(null)}>Cancel</button>}</form><Message state={editing ? updateState : createState}/>{editing && <><CompleteManualMatchButton eventId={eventId} match={editing}/><form action={deleteAction} onSubmit={(event) => { if (!window.confirm(`Delete ${label(editing)}? Submitted reports protect a manual match from deletion.`)) event.preventDefault(); }} className="practice-delete"><input type="hidden" name="eventId" value={eventId}/><input type="hidden" name="matchId" value={editing.id}/><button className="button danger" disabled={deleting}>{deleting ? "Deleting…" : "Delete manual match"}</button><Message state={deleteState}/></form></>}{localMatches.length ? <div className="practice-match-list">{localMatches.map((match) => <button type="button" key={match.id} className={editing?.id === match.id ? "active" : ""} onClick={() => { onEditingChange(match); if (match.type === "qualification" || match.type === "playoff" || match.type === "practice") setMatchType(match.type); }}><strong>{label(match)}</strong><span>{teamNumbers(match.red, teams)} vs {teamNumbers(match.blue, teams)}</span></button>)}</div> : <p className="muted">No local manual matches yet.</p>}</details>;
+  const detailsRef = useRef<HTMLDetailsElement>(null);
+  // Editing from a row opens this panel; bring it into view.
+  useEffect(() => { if (editing) detailsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }, [editing]);
+  return <details ref={detailsRef} className="practice-setup mx-admin" open={Boolean(editing)}><summary>{editing ? `Edit ${label(editing)}` : "Add or manage local manual matches"}</summary><p className="muted">Local matches never overwrite TBA. Team numbers can change until reports come in.</p><form key={editing?.id ?? `new-${matchType}`} action={editing ? updateAction : createAction} className="practice-match-form"><input type="hidden" name="eventId" value={eventId}/><input type="hidden" name="matchId" value={editing?.id ?? ""}/><div className="field"><label>Round</label><AppSelect name="matchType" ariaLabel="Manual match round" value={activeType} onValueChange={(value) => !editing && setMatchType(value as "qualification" | "playoff" | "practice")} options={[{ value: "qualification", label: "Qualification" }, { value: "playoff", label: "Playoff" }, { value: "practice", label: "Practice" }]}/></div><div className="field"><label>Match #</label><input name="matchNumber" type="text" inputMode="numeric" pattern="[0-9]*" required defaultValue={editing?.number ?? nextNumber}/></div><div className="field"><label>Red team numbers</label><input name="redTeams" required defaultValue={editing ? teamNumbers(editing.red, teams) : ""} placeholder="694, 1678, 254"/></div><div className="field"><label>Blue team numbers</label><input name="blueTeams" required defaultValue={editing ? teamNumbers(editing.blue, teams) : ""} placeholder="118, 6328, 971"/></div><button className="button" disabled={pending}>{pending ? "Saving…" : editing ? "Save manual match" : "Add manual match"}</button>{editing && <button type="button" className="button secondary" disabled={pending} onClick={() => onEditingChange(null)}>Cancel</button>}</form><Message state={editing ? updateState : createState}/>{editing && <><CompleteManualMatchButton eventId={eventId} match={editing}/><form action={deleteAction} onSubmit={(event) => { if (!window.confirm(`Delete ${label(editing)}? Submitted reports protect a manual match from deletion.`)) event.preventDefault(); }} className="practice-delete"><input type="hidden" name="eventId" value={eventId}/><input type="hidden" name="matchId" value={editing.id}/><button className="button danger" disabled={deleting}>{deleting ? "Deleting…" : "Delete manual match"}</button><Message state={deleteState}/></form></>}{localMatches.length ? <div className="practice-match-list">{localMatches.map((match) => <button type="button" key={match.id} className={editing?.id === match.id ? "active" : ""} onClick={() => { onEditingChange(match); if (match.type === "qualification" || match.type === "playoff" || match.type === "practice") setMatchType(match.type); }}><strong>{label(match)}</strong><span>{teamNumbers(match.red, teams)} vs {teamNumbers(match.blue, teams)}</span></button>)}</div> : <p className="muted">No local manual matches yet.</p>}</details>;
 }
 
 function CompleteManualMatchButton({ eventId, match }: { eventId: string; match: Match }) {
@@ -108,6 +111,24 @@ function ManualEventSetup({ eventId, teams, matches }: { eventId: string; teams:
 const manualMatchTypeOrder: Record<string, number> = { qualification: 0, playoff: 1, practice: 2 };
 const compareManualMatches = (left: Match, right: Match) => manualMatchTypeOrder[left.type] - manualMatchTypeOrder[right.type] || left.number - right.number;
 
+const roundOptions = [{ value: "all", label: "All" }, { value: "qualification", label: "Quals" }, { value: "playoff", label: "Playoffs" }, { value: "practice", label: "Practice" }];
+const statusOptions = [{ value: "all", label: "Any status" }, { value: "scheduled", label: "Upcoming" }, { value: "played", label: "Finished" }];
+
+function Segmented({ label: groupLabel, options, value, onChange }: { label: string; options: { value: string; label: string }[]; value: string; onChange: (value: string) => void }) {
+  return <div className="mx-seg" role="group" aria-label={groupLabel}>{options.map((option) => <button key={option.value} type="button" aria-pressed={value === option.value} className={value === option.value ? "on" : ""} onClick={() => onChange(option.value)}>{option.label}</button>)}</div>;
+}
+
+function MatchMiddle({ match }: { match: Match }) {
+  if (match.redScore !== null && match.blueScore !== null) {
+    const winner = match.redScore === match.blueScore ? null : match.redScore > match.blueScore ? "red" : "blue";
+    return <span className="mx-score" aria-label={`Final score: red ${match.redScore}, blue ${match.blueScore}`}><span className={`red${winner === "blue" ? " lost" : ""}`}>{match.redScore}</span><span className="mx-dash">–</span><span className={`blue${winner === "red" ? " lost" : ""}`}>{match.blueScore}</span></span>;
+  }
+  if (match.status === "in_progress") return <span className="tag live"><span className="mx-dot"/>On field</span>;
+  if (match.status === "played" || match.status === "complete") return <span className="tag">Final</span>;
+  if (match.status === "cancelled") return <span className="tag">Cancelled</span>;
+  return <span className="mx-vs">vs</span>;
+}
+
 export function MatchesBoard({ matches, teams, eventId, isManual, canManage }: { matches: Match[]; teams: Team[]; eventId: string; isManual: boolean; canManage: boolean }) {
   const [type, setType] = useState("all"), [teamId, setTeamId] = useState(""), [status, setStatus] = useState("all"), [localEditing, setLocalEditing] = useState<Match | null>(null);
   const orderedMatches = useMemo(() => isManual ? [...matches].sort(compareManualMatches) : matches, [isManual, matches]);
@@ -115,18 +136,30 @@ export function MatchesBoard({ matches, teams, eventId, isManual, canManage }: {
   const shown = useMemo(() => orderedMatches.filter((match) => (type === "all" || match.type === type) && (!teamId || [...match.red, ...match.blue].includes(teamId)) && (status === "all" || match.status === status)), [orderedMatches, type, teamId, status]);
   const completed = matches.filter((match) => match.status === "played").length;
   const upcoming = matches.filter((match) => match.status !== "played" && match.status !== "cancelled").length;
-  return <>
-    <section className="card">
-      <div className="card-head"><div><h2>Match schedule</h2><p className="muted">{isManual ? "Locally managed schedule and scores." : "Official schedule and final scores refresh automatically while the active event is open."}</p></div><span className="muted">{upcoming} left · {completed} complete</span></div>
-      {canManage && !isManual && <LocalMatchSetup eventId={eventId} teams={teams} matches={matches} editing={localEditing} onEditingChange={setLocalEditing}/>}
-      <div className="schedule-filters">
-        <AppSelect ariaLabel="Filter by round" value={type} onValueChange={setType} options={[{ value: "all", label: "All rounds" }, { value: "qualification", label: "Qualifications" }, { value: "playoff", label: "Playoffs" }, { value: "practice", label: "Practice" }]}/>
-        <SearchableTeamSelect id="schedule-team-filter" value={teamId} onValueChange={setTeamId} teams={teams.map((team) => ({ ...team, name: team.name }))} emptyLabel="All teams" placeholder="Search team…"/>
-        <AppSelect ariaLabel="Filter by status" value={status} onValueChange={setStatus} options={[{ value: "all", label: "All statuses" }, { value: "scheduled", label: "Upcoming" }, { value: "played", label: "Finished" }]}/>
-      </div>
-      {shown.map((match) => <div className="match-row" key={match.id}><span className="match-time">{match.scheduledAt ? formatLocalDateTime(match.scheduledAt, "time") : "—"}</span><span className="match-num">{label(match)}</span><div className="alliances"><div className="team-tag-row" aria-label="Red alliance">{match.red.map((id) => <TeamTag key={id} number={number.get(id) ?? "—"} alliance="red" size="sm"/>)}</div><div className="team-tag-row" aria-label="Blue alliance">{match.blue.map((id) => <TeamTag key={id} number={number.get(id) ?? "—"} alliance="blue" size="sm"/>)}</div></div>{match.redScore !== null && match.blueScore !== null ? <span className="match-score" aria-label={`Final score: red ${match.redScore}, blue ${match.blueScore}`}><span className="red">{match.redScore}</span><span>–</span><span className="blue">{match.blueScore}</span></span> : <span className={`tag ${match.status === "played" ? "complete" : "pending"}`}>{match.status}</span>}<div className="row-actions">{canManage && isManual && <CompleteManualMatchButton eventId={eventId} match={match}/>} {canManage && !isManual && match.key.startsWith("manual_") && <LocalMatchRowActions eventId={eventId} match={match} onEdit={() => setLocalEditing(match)}/>}<Link className="button secondary" href={`/submissions?match=${match.id}`}>Reports</Link><Link className="button secondary" href={`/scout/match?match=${match.id}`}>Scout</Link></div></div>)}
-      {!shown.length && <p className="muted">No matches match these filters.</p>}
-    </section>
-    {canManage && <details className="admin-setup"><summary>Manage teams and matches</summary>{isManual ? <ManualEventSetup eventId={eventId} teams={teams} matches={orderedMatches}/> : <EventRoster eventId={eventId} teams={teams} isManual={false}/>}</details>}
-  </>;
+  const chips = (ids: string[], alliance: "red" | "blue") => ids.map((id) => <TeamTag key={id} number={number.get(id) ?? "—"} alliance={alliance} size="sm"/>);
+  return <div className="mx">
+    <div className="mx-toolbar">
+      <Segmented label="Filter by round" options={roundOptions} value={type} onChange={setType}/>
+      <Segmented label="Filter by status" options={statusOptions} value={status} onChange={setStatus}/>
+      <div className="mx-team-filter"><SearchableTeamSelect id="schedule-team-filter" value={teamId} onValueChange={setTeamId} teams={teams.map((team) => ({ ...team, name: team.name }))} emptyLabel="All teams" placeholder="Filter by team…"/></div>
+      <span className="mx-count">{upcoming} left · {completed} done{isManual ? " · Local event" : ""}</span>
+    </div>
+    {canManage && !isManual && <LocalMatchSetup eventId={eventId} teams={teams} matches={matches} editing={localEditing} onEditingChange={setLocalEditing}/>}
+    <div className="mx-list">
+      {shown.map((match) => {
+        const isLive = match.status === "in_progress";
+        const manageable = canManage && (isManual || match.key.startsWith("manual_"));
+        return <article id={`match-${match.id}`} className={`mx-row${isLive ? " live" : ""}${match.status === "played" ? " done" : ""}`} key={match.id} aria-label={label(match)}>
+          <div className="mx-id"><strong>{compactMatchLabel({ match_number: match.number, match_type: match.type, tba_match_key: match.key })}</strong><span className="mx-time" suppressHydrationWarning>{match.scheduledAt ? formatLocalDateTime(match.scheduledAt, "time") : "No time"}</span></div>
+          <div className="mx-al red" aria-label="Red alliance">{chips(match.red, "red")}</div>
+          <div className="mx-mid"><MatchMiddle match={match}/></div>
+          <div className="mx-al blue" aria-label="Blue alliance">{chips(match.blue, "blue")}</div>
+          <div className="mx-actions"><Link className="button secondary sm" href={`/submissions?match=${match.id}`}>Reports</Link><Link className={`button sm${isLive ? "" : " secondary"}`} href={`/scout/match?match=${match.id}`}>Scout</Link></div>
+          {manageable && <details className="mx-manage"><summary aria-label={`Manage ${label(match)}`}>Manage</summary><div className="mx-manage-body">{isManual ? <CompleteManualMatchButton eventId={eventId} match={match}/> : <LocalMatchRowActions eventId={eventId} match={match} onEdit={() => setLocalEditing(match)}/>}</div></details>}
+        </article>;
+      })}
+      {!shown.length && <div className="card mx-empty"><p className="muted">No matches fit these filters.</p><button type="button" className="button secondary" onClick={() => { setType("all"); setStatus("all"); setTeamId(""); }}>Clear filters</button></div>}
+    </div>
+    {canManage && <details className="admin-setup mx-admin"><summary>Manage teams and matches</summary><div className="mx-admin-body">{isManual ? <ManualEventSetup eventId={eventId} teams={teams} matches={orderedMatches}/> : <EventRoster eventId={eventId} teams={teams} isManual={false}/>}</div></details>}
+  </div>;
 }

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ChevronDown, ExternalLink } from "lucide-react";
-import { ResponsiveContainer, Line, LineChart, CartesianGrid, Tooltip, XAxis, YAxis } from "recharts";
+import { ResponsiveContainer, Area, ComposedChart, Line, CartesianGrid, Tooltip, XAxis, YAxis } from "recharts";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { MatchReportSummary } from "@/components/scouting-payload";
@@ -11,10 +11,11 @@ import { createClient } from "@/lib/supabase/client";
 import { timelineFerryValues } from "@/lib/timeline-ferry";
 
 type MetricKey = "totalFuel" | "autoFuel" | "teleopFuel" | "ferried" | "autoFerried" | "teleopFerried" | "fouls" | "defense" | "broken";
-const metricOptions: { key: MetricKey; label: string; color: string }[] = [{ key: "totalFuel", label: "Avg fuel", color: "#f24444" }, { key: "autoFuel", label: "Auto fuel", color: "#f2bf44" }, { key: "teleopFuel", label: "Teleop fuel", color: "#60a5fa" }, { key: "ferried", label: "Avg ferried", color: "#22d3ee" }, { key: "autoFerried", label: "Auto ferried", color: "#fb923c" }, { key: "teleopFerried", label: "Teleop ferried", color: "#a3e635" }, { key: "fouls", label: "Fouls", color: "#c084fc" }, { key: "defense", label: "Defense", color: "#34d399" }, { key: "broken", label: "Broken", color: "#fb7185" }];
+// Data colours for the chart series. Red, blue, green and amber are reserved for alliances and status.
+const metricOptions: { key: MetricKey; label: string; color: string }[] = [{ key: "totalFuel", label: "Avg fuel", color: "#7c5cff" }, { key: "autoFuel", label: "Auto fuel", color: "#14b8a6" }, { key: "teleopFuel", label: "Teleop fuel", color: "#ec4899" }, { key: "ferried", label: "Avg ferried", color: "#64748b" }, { key: "autoFerried", label: "Auto ferried", color: "#0891b2" }, { key: "teleopFerried", label: "Teleop ferried", color: "#d946ef" }, { key: "fouls", label: "Fouls", color: "#a16207" }, { key: "defense", label: "Defense", color: "#65a30d" }, { key: "broken", label: "Broken", color: "#f97316" }];
 export type TimelineMatch = { id: string; sourceKey: string; selectedReportId: string | null; label: string; axisLabel: string; matchType: "qualification" | "playoff" | "practice" | "other"; roundOrder: number; alliance: "red" | "blue"; outcome: "win" | "loss" | "tie" | "pending"; score: string; tbaUrl?: string; reports: { id: string; payload: Record<string, unknown>; scout: string }[]; hasScout: boolean; totalFuel: number | null; autoFuel: number | null; teleopFuel: number | null; scored: number | null; ferried: number | null; fouls: number | null; defense: number | null; broken: number | null };
 const label = (outcome: TimelineMatch["outcome"]) => outcome === "win" ? "Won" : outcome === "loss" ? "Lost" : outcome === "tie" ? "Tied" : "Pending";
-const value = (number: number | null) => number === null ? "—" : number.toFixed(2);
+const value = (number: number | null) => number === null ? "—" : number.toFixed(1);
 const reportValue = (payload: Record<string, unknown>, phase: "auto" | "teleop", field: "shoot" | "ferry", fallback: "auto_fuel" | "teleop_fuel") => {
   const phasePayload = payload[phase];
   const phaseValue = phasePayload && typeof phasePayload === "object" ? (phasePayload as Record<string, unknown>)[field] : undefined;
@@ -71,13 +72,67 @@ export function TeamMatchTimeline({ matches, teamNames, organizationId, eventId,
     if (error) { setReportSourceByMatch((current) => ({ ...current, [match.id]: previousReportId })); setSourceError("Could not save the selected report. Try again."); return; }
     router.refresh();
   }
-  return <section className="card team-timeline-card"><div className="card-head"><div><h2>Match timeline</h2><p className="muted">Scheduled and manual results with scouting coverage.</p></div><div className="team-timeline-head-actions"><AppSelect value={matchScope} onValueChange={(value) => { setMatchScope(value as "all" | "competitive" | "practice"); setOpenReport(null); }} ariaLabel="Match timeline scope" options={[{ value: "all", label: "All matches" }, { value: "competitive", label: "Qualifications + playoffs" }, { value: "practice", label: "Practice matches" }]}/><span className="muted">{visibleMatches.filter((match) => match.hasScout).length} / {visibleMatches.length} scouted</span></div></div>{sourceError && <p className="error">{sourceError}</p>}{visibleMatches.length ? <>{hasData ? <><div className="team-timeline-metrics" role="group" aria-label="Chart metrics">{metricOptions.map((metric) => <button type="button" key={metric.key} className={metrics.includes(metric.key) ? "active" : ""} onClick={() => toggleMetric(metric.key)}>{metric.label}</button>)}</div><div className="team-timeline-chart"><ResponsiveContainer width="100%" height="100%"><LineChart data={chartData} margin={{ top: 8, right: 24, bottom: 0, left: 0 }}><CartesianGrid stroke="#303640" strokeDasharray="3 3" vertical={false}/><XAxis dataKey="match" interval={0} padding={{ left: 8, right: 16 }} tick={{ fill: "#969dab", fontSize: 10 }} tickMargin={8} tickLine={false} axisLine={false}/><YAxis tick={{ fill: "#969dab", fontSize: 10 }} tickLine={false} axisLine={false} width={40}/><Tooltip contentStyle={{ background: "#15181d", border: "1px solid #303640", borderRadius: 8, fontSize: 12 }} labelStyle={{ color: "#f3f4f6", fontWeight: 700 }} formatter={(item) => typeof item === "number" ? item.toFixed(2) : item ?? "—"}/>{metricOptions.filter((metric) => metrics.includes(metric.key)).map((metric) => <Line key={metric.key} type="monotone" dataKey={metric.key} name={metric.label} stroke={metric.color} strokeWidth={metric.key === "totalFuel" ? 3 : 2} connectNulls={false} dot={{ r: 3, fill: metric.color, strokeWidth: 0 }}/>)}</LineChart></ResponsiveContainer></div></> : <p className="muted team-timeline-empty">No submitted {matchScope === "practice" ? "practice" : matchScope === "competitive" ? "qualification or playoff" : "match"} reports yet. Scheduled results still appear below.</p>}<div className="team-timeline-list">{visibleMatches.map((match) => {
-    const isOpen = openReport === match.id;
-    const selectedReport = match.reports.find((report) => report.id === reportSourceByMatch[match.id]);
-    const sourceOptions = [{ value: "combined", label: "Combined" }, ...match.reports.map((report) => ({ value: report.id, label: firstName(report.scout) }))];
-    const sourceLabel = selectedReport ? firstName(selectedReport.scout) : "Combined";
-    const values = selectedValues(match);
-    const reportActionLabel = isOpen ? `Hide details for ${match.label}` : `Show details for ${match.label}`;
-    return <article key={match.id} className={`team-timeline-row ${match.alliance} ${match.hasScout ? "scouted" : "missing"}`}><div className="team-timeline-match"><strong>{match.label}</strong><span className={match.alliance}>{match.alliance}</span></div><div className="team-timeline-result"><strong>{label(match.outcome)}</strong><span>{match.score}</span></div><div className="team-timeline-coverage"><div className="team-timeline-coverage-head"><strong>{match.hasScout ? <>Scouted {!canChooseReportSource && match.reports.length > 1 && <span className="team-timeline-source">· {sourceLabel}</span>}</> : "Missing"}</strong>{canChooseReportSource && match.reports.length > 1 && <AppSelect className="team-timeline-source-picker" value={selectedReport?.id ?? "combined"} onValueChange={(reportId) => void selectReportSource(match, reportId)} ariaLabel={`Data source for ${match.label}`} disabled={savingSourceForMatch === match.id} options={sourceOptions}/>}</div><span>{match.hasScout ? `Scored ${value(values.scored)} · Ferried ${value(values.ferried)}` : "No submitted report"}</span></div><div className="team-timeline-actions">{match.reports.length > 0 && <button type="button" className="timeline-action-button" aria-label={reportActionLabel} aria-expanded={isOpen} onClick={() => setOpenReport((current) => current === match.id ? null : match.id)}>Reports ({match.reports.length}) <ChevronDown size={16} aria-hidden="true"/></button>}{match.tbaUrl && <Link className="timeline-action-button" href={match.tbaUrl} target="_blank">TBA <ExternalLink size={14} aria-hidden="true"/></Link>}</div>{match.reports.length > 0 && <div className="team-timeline-compact-reports">{match.reports.map((report, index) => { const teamsDefended = defendedTeams(report.payload, teamNames); const defenseDetail = report.payload.defense === true ? `Level ${report.payload.defense_level ?? "—"} / 10${teamsDefended ? ` · ${teamsDefended}` : ""}` : "Not played"; return <div className="team-timeline-compact-report" key={report.id}>{match.reports.length > 1 && <div className="team-timeline-compact-report-head"><span>Report {index + 1} of {match.reports.length}</span></div>}<div className="team-timeline-quick-stats-scroll" role="region" aria-label={`${match.label} report ${index + 1} compact scouting stats; scroll horizontally for more`} tabIndex={0}><dl className="team-timeline-quick-stats"><div><dt>Auto</dt><dd className="team-timeline-starting-position">{startingPosition(report.payload)}</dd><dd><strong>Scored</strong>{reportValue(report.payload, "auto", "shoot", "auto_fuel")} <strong>Ferried</strong>{reportValue(report.payload, "auto", "ferry", "auto_fuel")}</dd></div><div><dt>Teleop</dt><dd><strong>Scored</strong>{reportValue(report.payload, "teleop", "shoot", "teleop_fuel")} <strong>Ferried</strong>{reportValue(report.payload, "teleop", "ferry", "teleop_fuel")}</dd></div><div><dt>Fouls</dt><dd>{Number(report.payload.fouls ?? 0)}</dd></div><div><dt>Defense</dt><dd>{defenseDetail}</dd></div><div><dt>Broken</dt><dd>{breakageDetails(report.payload)}</dd></div><div><dt>Scouter</dt><dd>{report.scout}</dd></div></dl></div></div>; })}</div>}{isOpen && match.reports.length > 0 && <div className="team-timeline-reports">{match.reports.map((report, index) => <section key={report.id} className="team-timeline-report"><div className="team-timeline-report-head"><span>{`${report.scout}'s report`}</span><span>Report {index + 1} of {match.reports.length}</span><Link className="link" href={`/submissions/${report.id}`}>Open report →</Link></div><MatchReportSummary payload={report.payload} teamNames={teamNames} showScoreDetails={false} showStartingPosition={false} showBreakage={false}/></section>)}</div>}</article>;
-  })}</div></> : <p className="muted">No {matchScope === "practice" ? "practice" : matchScope === "competitive" ? "qualification or playoff" : "scheduled or manual"} matches have been published for this team yet.</p>}</section>;
+  const shownMetrics = metricOptions.filter((metric) => metrics.includes(metric.key));
+  const [primary, ...others] = shownMetrics;
+  const scopeLabel = matchScope === "practice" ? "practice" : matchScope === "competitive" ? "qualification or playoff" : "match";
+  const scoutedCount = visibleMatches.filter((match) => match.hasScout).length;
+  // Marks a match where the robot broke on the main line.
+  const brokeDot = (props: { cx?: number; cy?: number; payload?: { broken?: number | null }; index?: number }) => {
+    const { cx, cy, payload, index } = props;
+    if (cx == null || cy == null) return <g key={`dot-${index}`}/>;
+    if (payload?.broken) return <g key={`dot-${index}`} className="st-chart-broke"><circle cx={cx} cy={cy} r={6}/><text x={cx + 10} y={cy + 4}>broke</text></g>;
+    return <circle key={`dot-${index}`} cx={cx} cy={cy} r={3.5} fill={primary.color} className="st-chart-dot"/>;
+  };
+  return <>
+    <section className="card st-chart-card">
+      <div className="st-card-head">
+        <div><h2>Match timeline</h2><p className="st-sub">{scoutedCount} of {visibleMatches.length} matches scouted</p></div>
+        <AppSelect className="st-scope" value={matchScope} onValueChange={(value) => { setMatchScope(value as "all" | "competitive" | "practice"); setOpenReport(null); }} ariaLabel="Match timeline scope" options={[{ value: "all", label: "All matches" }, { value: "competitive", label: "Quals + playoffs" }, { value: "practice", label: "Practice" }]}/>
+      </div>
+      {sourceError && <p className="error" role="alert">{sourceError}</p>}
+      {visibleMatches.length && hasData ? <>
+        <div className="st-metric-chips" role="group" aria-label="Chart metrics (up to 4)">{metricOptions.map((metric) => { const on = metrics.includes(metric.key); return <button type="button" key={metric.key} aria-pressed={on} className={on ? "on" : ""} onClick={() => toggleMetric(metric.key)}>{on && <i style={{ background: metric.color }} aria-hidden="true"/>}{metric.label}</button>; })}</div>
+        <div className="st-chart"><ResponsiveContainer width="100%" height="100%"><ComposedChart data={chartData} margin={{ top: 12, right: 28, bottom: 0, left: -8 }}>
+          <defs><linearGradient id="st-chart-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={primary.color} stopOpacity={0.22}/><stop offset="100%" stopColor={primary.color} stopOpacity={0.02}/></linearGradient></defs>
+          <CartesianGrid vertical={false}/>
+          <XAxis dataKey="match" interval="preserveStartEnd" padding={{ left: 8, right: 8 }} tick={{ fontSize: 11 }} tickMargin={10} tickLine={false} axisLine={false}/>
+          <YAxis tick={{ fontSize: 11 }} tickLine={false} axisLine={false} width={40} allowDecimals={false}/>
+          <Tooltip cursor={{ stroke: "rgb(var(--sp-border))", strokeWidth: 1 }} contentStyle={{ background: "rgb(var(--sp-surface))", border: 0, borderRadius: 12, boxShadow: "var(--sp-shadow-float)", fontSize: 12, color: "rgb(var(--sp-text))" }} labelStyle={{ color: "rgb(var(--sp-text))", fontWeight: 650, marginBottom: 4 }} formatter={(item) => typeof item === "number" ? item.toFixed(2) : item ?? "—"}/>
+          <Area type="linear" dataKey={primary.key} name={primary.label} stroke={primary.color} strokeWidth={2.5} fill="url(#st-chart-fill)" connectNulls={false} dot={brokeDot} activeDot={{ r: 5, strokeWidth: 0, fill: primary.color }} isAnimationActive={false}/>
+          {others.map((metric) => <Line key={metric.key} type="linear" dataKey={metric.key} name={metric.label} stroke={metric.color} strokeWidth={1.75} connectNulls={false} dot={{ r: 2.5, fill: metric.color, strokeWidth: 0 }} activeDot={{ r: 4, strokeWidth: 0 }} isAnimationActive={false}/>)}
+        </ComposedChart></ResponsiveContainer></div>
+      </> : <p className="st-empty">{visibleMatches.length ? `No ${scopeLabel} reports yet. Results still show below.` : `No ${matchScope === "practice" ? "practice" : matchScope === "competitive" ? "qualification or playoff" : "scheduled or manual"} matches for this team yet.`}</p>}
+    </section>
+    {visibleMatches.length > 0 && <section className="card st-matches">
+      <div className="st-card-head"><h2>Matches</h2><span className="st-sub">{visibleMatches.length}</span></div>
+      <div className="st-match-list">{visibleMatches.map((match) => {
+        const isOpen = openReport === match.id;
+        const selectedReport = match.reports.find((report) => report.id === reportSourceByMatch[match.id]);
+        const sourceOptions = [{ value: "combined", label: "Combined" }, ...match.reports.map((report) => ({ value: report.id, label: firstName(report.scout) }))];
+        const sourceLabel = selectedReport ? firstName(selectedReport.scout) : "Combined";
+        const values = selectedValues(match);
+        const reportActionLabel = isOpen ? `Hide details for ${match.label}` : `Show details for ${match.label}`;
+        return <article key={match.id} className={`st-match ${match.hasScout ? "scouted" : "missing"}${isOpen ? " open" : ""}`}>
+          <div className="st-match-row">
+            <span className={`st-match-chip ${match.alliance}`} title={`${match.label}, ${match.alliance} alliance`}>{match.axisLabel}</span>
+            <div className="st-match-result"><strong className={match.outcome}>{label(match.outcome)}</strong><span>{match.score === "Not played" || match.score === "Manual report" ? match.score : match.score.replace(" – ", "–")}</span></div>
+            <div className="st-match-coverage">
+              {match.hasScout ? <><span>Scored {value(values.scored)} · ferried {value(values.ferried)}</span>{!canChooseReportSource && match.reports.length > 1 && <span className="st-match-source">{sourceLabel}</span>}</> : <span className="st-missing">No report</span>}
+              {canChooseReportSource && match.reports.length > 1 && <AppSelect className="st-source-picker" value={selectedReport?.id ?? "combined"} onValueChange={(reportId) => void selectReportSource(match, reportId)} ariaLabel={`Data source for ${match.label}`} disabled={savingSourceForMatch === match.id} options={sourceOptions}/>}
+            </div>
+            <div className="st-match-end">
+              {values.broken ? <span className="tag pending">Broke</span> : null}
+              <strong className="st-match-fuel">{match.hasScout && values.totalFuel != null ? values.totalFuel.toFixed(0) : "—"}</strong>
+            </div>
+            <div className="st-match-actions">
+              {match.reports.length > 0 && <button type="button" className="st-icon-btn" aria-label={reportActionLabel} aria-expanded={isOpen} onClick={() => setOpenReport((current) => current === match.id ? null : match.id)}><span>Reports {match.reports.length}</span><ChevronDown size={15} aria-hidden="true"/></button>}
+              {match.tbaUrl && <Link className="st-icon-btn" href={match.tbaUrl} target="_blank" aria-label={`Open ${match.label} on The Blue Alliance`}><span>TBA</span><ExternalLink size={13} aria-hidden="true"/></Link>}
+            </div>
+          </div>
+          {match.reports.length > 0 && <div className="st-match-quick">{match.reports.map((report, index) => { const teamsDefended = defendedTeams(report.payload, teamNames); const defenseDetail = report.payload.defense === true ? `Level ${report.payload.defense_level ?? "—"} / 10${teamsDefended ? ` · ${teamsDefended}` : ""}` : "Not played"; return <div className="st-quick" key={report.id}>{match.reports.length > 1 && <span className="st-quick-head">Report {index + 1} of {match.reports.length}</span>}<div className="st-quick-scroll" role="region" aria-label={`${match.label} report ${index + 1} compact scouting stats; scroll horizontally for more`} tabIndex={0}><dl className="st-quick-stats"><div><dt>Auto</dt><dd>{startingPosition(report.payload)} · {reportValue(report.payload, "auto", "shoot", "auto_fuel")} scored · {reportValue(report.payload, "auto", "ferry", "auto_fuel")} ferried</dd></div><div><dt>Teleop</dt><dd>{reportValue(report.payload, "teleop", "shoot", "teleop_fuel")} scored · {reportValue(report.payload, "teleop", "ferry", "teleop_fuel")} ferried</dd></div><div><dt>Fouls</dt><dd>{Number(report.payload.fouls ?? 0)}</dd></div><div><dt>Defense</dt><dd>{defenseDetail}</dd></div><div><dt>Broken</dt><dd className={report.payload.robot_broke === true ? "warn" : ""}>{breakageDetails(report.payload)}</dd></div><div><dt>Scout</dt><dd>{report.scout}</dd></div></dl></div></div>; })}</div>}
+          {isOpen && match.reports.length > 0 && <div className="st-match-reports">{match.reports.map((report, index) => <section key={report.id} className="st-match-report"><div className="st-match-report-head"><strong>{`${report.scout}'s report`}</strong><span>Report {index + 1} of {match.reports.length}</span><Link className="link" href={`/submissions/${report.id}`}>Open report →</Link></div><MatchReportSummary payload={report.payload} teamNames={teamNames} showScoreDetails={false} showStartingPosition={false} showBreakage={false}/></section>)}</div>}
+        </article>;
+      })}</div>
+    </section>}
+  </>;
 }
