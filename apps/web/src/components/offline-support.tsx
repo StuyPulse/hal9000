@@ -43,7 +43,13 @@ export function OfflineSupport() {
   }, [refreshPending, sync]);
 
   useEffect(() => {
-    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+    if (!("serviceWorker" in navigator)) return;
+    // The dev server reuses file names, so a cached copy would hide every edit. Production builds hash them.
+    if (process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_DEV_SERVICE_WORKER !== "1") {
+      void navigator.serviceWorker.getRegistrations().then((registrations) => registrations.forEach((registration) => void registration.unregister()));
+      return;
+    }
+    navigator.serviceWorker.register("/sw.js").catch(() => undefined);
   }, []);
 
   const noticeKey = `${offline ? "offline" : "queued"}:${queueKey}`;

@@ -12,7 +12,7 @@ export default async function MatchStrategyPage({ params }: { params: Promise<{ 
   const { eventId: eventKey } = await params;
   const [supabase, viewer] = await Promise.all([createClient(), getViewerContext()]);
   const { data: event } = await supabase.from("events").select("id,name,organization_id").eq("event_key", eventKey).maybeSingle();
-  if (!event) return <AppShell active="Match strategy"><PageHeader eyebrow="Match strategy" title="Event unavailable."/><section className="card"><p className="muted">This event could not be found.</p></section></AppShell>;
+  if (!event) return <AppShell active="Match plan"><PageHeader eyebrow="Match strategy" title="Event unavailable."/><section className="card"><p className="muted">This event could not be found.</p></section></AppShell>;
   const [{ data: matches }, { data: eventTeams }, entries, { data: reportSources }, { data: drawing }] = await Promise.all([
     supabase.from("matches").select("id,tba_match_key,match_number,match_type,scheduled_at,status,red_teams,blue_teams").eq("event_id", event.id).order("scheduled_at", { nullsFirst: false }).order("match_number"),
     supabase.from("event_teams").select("team_id,teams(team_number,name)").eq("event_id", event.id),
@@ -30,5 +30,5 @@ export default async function MatchStrategyPage({ params }: { params: Promise<{ 
     return { id: link.team_id, number: link.teams?.team_number ?? 0, displayNumber: eventTeamNumber(link.teams?.team_number ?? 0, remaps), name: link.teams?.name ?? "Unknown team", stats: calculateScoutStats(statEntries) };
   }).sort((left, right) => left.number - right.number);
   const scheduledMatches = (matches ?? []).map((match: any) => ({ id: match.id, key: match.tba_match_key, number: match.match_number, type: match.match_type, scheduledAt: match.scheduled_at, status: match.status, red: match.red_teams ?? [], blue: match.blue_teams ?? [] }));
-  return <AppShell active="Match strategy"><LiveRefresh tables={["matches", "event_teams", "scouting_entries", "match_report_sources"]} eventId={event.id}/><PageHeader eyebrow={event.name} title="Match plan."/><MatchStrategyPanel matches={scheduledMatches} teams={teams} eventId={event.id} eventKey={eventKey} organizationId={event.organization_id} userId={viewer?.userId ?? null} initialStrokes={Array.isArray((drawing as any)?.strokes) ? (drawing as any).strokes : []}/></AppShell>;
+  return <AppShell active="Match plan"><LiveRefresh tables={["matches", "event_teams", "scouting_entries", "match_report_sources"]} eventId={event.id}/><PageHeader eyebrow={event.name} title="Match plan."/><MatchStrategyPanel matches={scheduledMatches} teams={teams} eventId={event.id} eventKey={eventKey} organizationId={event.organization_id} userId={viewer?.userId ?? null} initialStrokes={Array.isArray((drawing as any)?.strokes) ? (drawing as any).strokes : []}/></AppShell>;
 }

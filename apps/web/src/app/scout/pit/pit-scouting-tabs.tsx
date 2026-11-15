@@ -12,7 +12,7 @@ type Tab = "coverage" | "scouting";
 export function PitScoutingTabs({ eventId, organizationId, scoutUserId, teams, missing, photographed, scoutedTeamIds, editingEntryId, initialTeamId, initialPayload, returnTo }: { eventId: string; organizationId: string; scoutUserId: string; teams: Team[]; missing: Team[]; photographed: number; scoutedTeamIds: string[]; editingEntryId?: string; initialTeamId?: string; initialPayload?: Record<string, unknown>; returnTo?: string }) {
   const [activeTab, setActiveTab] = useState<Tab>("scouting");
   const [photoTeamId, setPhotoTeamId] = useState("");
-  const showPhotoUpload = (teamId: string) => { setPhotoTeamId(teamId); setActiveTab("coverage"); };
+  const showPhotoUpload = (teamId: string) => { setPhotoTeamId(teamId); setActiveTab("coverage"); requestAnimationFrame(() => document.getElementById("pit-photo-upload")?.scrollIntoView({ behavior: "smooth", block: "start" })); };
   const tabs: { id: Tab; label: string }[] = [{ id: "scouting", label: "Pit form" }, { id: "coverage", label: "Photos" }];
   const percent = teams.length ? Math.round((photographed / teams.length) * 100) : 0;
 

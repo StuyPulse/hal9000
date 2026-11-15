@@ -11,6 +11,7 @@ import { ScheduleOfflineCache } from "@/components/schedule-offline-cache";
 
 type ScheduleMatch = { id: string; tba_match_key: string | null; match_number: number | null; match_type: string | null; red_teams: string[] | null; blue_teams: string[] | null; scheduled_at: string | null; status: string; red_score: number | null; blue_score: number | null };
 
+// Same "played" definition as the matches page: "played", or the older "complete" status.
 const isDone = (match: { status?: string | null }) => match.status === "played" || match.status === "complete";
 
 function Ring({ percent, tone, children }: { percent: number; tone?: "live" | "warn"; children: React.ReactNode }) {
@@ -25,7 +26,8 @@ export default async function Dashboard() {
   const [{ data: organization }, { count: submissionCount }, { data: assignments }, { data: scheduleRows }, { data: eventTeams }] = viewer?.organizationId && viewer.userId
     ? await Promise.all([
       supabase.from("organizations").select("name").eq("id", viewer.organizationId).maybeSingle(),
-      activeEvent ? supabase.from("scouting_entries").select("id", { count: "exact", head: true }).eq("event_id", activeEvent.id).eq("status", "submitted") : Promise.resolve({ count: 0 }),
+      // Match reports only (not pit, pre-scout or notes), for matches that have been played.
+      activeEvent ? supabase.from("scouting_entries").select("id,matches!inner(status)", { count: "exact", head: true }).eq("event_id", activeEvent.id).eq("status", "submitted").eq("entry_type", "match").in("matches.status", ["played", "complete"]) : Promise.resolve({ count: 0 }),
       activeEvent
         ? supabase.from("scouting_assignments").select("id,status,assignment_type,team_id,matches!inner(id,match_number,match_type,tba_match_key,event_id,status,red_teams,blue_teams,scheduled_at),teams(team_number,name)").eq("scout_user_id", viewer.userId).eq("matches.event_id", activeEvent.id).neq("status", "complete").order("created_at", { ascending: false })
         : Promise.resolve({ data: [] }),
@@ -37,7 +39,9 @@ export default async function Dashboard() {
 
   const remaps = await getEventTeamRemaps(activeEvent?.id);
   const teamNumberById = new Map<string, string>(((eventTeams ?? []) as any[]).map((row) => [row.team_id, eventTeamNumber(row.teams?.team_number, remaps)]));
-  const numberOf = (id: string) => teamNumberById.get(id) ?? "—";
+  // Assignments carry their own team, so use it when the event roster does not list that team.
+  const assignmentTeamNumber = new Map<string, number>(((assignments ?? []) as any[]).filter((assignment) => assignment.teams?.team_number != null).map((assignment) => [assignment.team_id, assignment.teams.team_number]));
+  const numberOf = (id: string) => { const fallback = assignmentTeamNumber.get(id); return teamNumberById.get(id) ?? (fallback != null ? eventTeamNumber(fallback, remaps) : "—"); };
   // Match order, not the order assignments were created, so the next one to scout is first.
   const queue = [...(assignments ?? [])].sort((a: any, b: any) => compareMatchesChronologically(a.matches ?? {}, b.matches ?? {})) as any[];
   const allianceOf = (assignment: any) => assignment.matches?.red_teams?.includes(assignment.team_id) ? "red" as const : assignment.matches?.blue_teams?.includes(assignment.team_id) ? "blue" as const : null;
@@ -80,7 +84,7 @@ export default async function Dashboard() {
     </div>;
   };
 
-  return <AppShell active="Assignments"><ScheduleOfflineCache paths={["/scout/match", "/scout/offline", "/scout/qr", ...(assignments ?? []).slice(0, 24).map((assignment: any) => `/scout/match/${assignment.matches?.id}?assignment=${assignment.id}`)]}/>
+  return <AppShell active="Home"><ScheduleOfflineCache paths={["/scout/match", "/scout/offline", "/scout/qr", ...(assignments ?? []).slice(0, 24).map((assignment: any) => `/scout/match/${assignment.matches?.id}?assignment=${assignment.id}`)]}/>
     <PageHeader eyebrow={subtitle || "HAL9000"} title={organization ? "Home" : "You’re almost ready"}>{viewer?.organizationId ? <Link className="button" href="/scout/match">Scout a match</Link> : null}</PageHeader>
     {!viewer?.organizationId ? <div className="card home-empty"><h2>Your account is set up</h2><p className="muted">An admin needs to add you to your team and give you a role. Then event data shows up here.</p><Link className="button" href="/demo">View workspace preview</Link></div> : <div className="home">
       <div className="home-top">
@@ -107,7 +111,7 @@ export default async function Dashboard() {
       </div>
 
       <div className="home-kpis">
-        <div className="card home-kpi"><Ring percent={robotsInPlayed ? ((submissionCount ?? 0) / robotsInPlayed) * 100 : 0} tone="live">{submissionCount ?? 0}</Ring><div><div className="home-kpi-title">Submissions received</div><div className="muted">{robotsInPlayed ? `${robotsInPlayed} robots in played matches` : "Active event total"}</div></div></div>
+        <div className="card home-kpi"><Ring percent={robotsInPlayed ? ((submissionCount ?? 0) / robotsInPlayed) * 100 : 0} tone="live">{submissionCount ?? 0}</Ring><div><div className="home-kpi-title">Submissions received</div><div className="muted">{robotsInPlayed ? `Match reports for ${robotsInPlayed} robots in played matches` : "Match reports in played matches"}</div></div></div>
         <div className="card home-kpi"><Ring percent={schedule.length ? (played.length / schedule.length) * 100 : 0}>{played.length}</Ring><div><div className="home-kpi-title">Matches played</div><div className="muted">{schedule.length ? `${upcoming.length} of ${schedule.length} left` : "No schedule yet"}</div></div></div>
         <div className="card home-kpi"><Ring percent={queue.length ? 100 : 0} tone="warn">{queue.length}</Ring><div><div className="home-kpi-title">Assigned to you</div><div className="muted">{next ? `Next: ${compactMatchLabel(next.matches ?? {})}` : "Nothing waiting"}</div></div></div>
       </div>

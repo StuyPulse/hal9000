@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ChevronDown, ExternalLink } from "lucide-react";
 import { ResponsiveContainer, Area, ComposedChart, Line, CartesianGrid, Tooltip, XAxis, YAxis } from "recharts";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { MatchReportSummary } from "@/components/scouting-payload";
 import { AppSelect } from "@/components/app-select";
@@ -15,7 +15,13 @@ type MetricKey = "totalFuel" | "autoFuel" | "teleopFuel" | "ferried" | "autoFerr
 const metricOptions: { key: MetricKey; label: string; color: string }[] = [{ key: "totalFuel", label: "Avg fuel", color: "#7c5cff" }, { key: "autoFuel", label: "Auto fuel", color: "#14b8a6" }, { key: "teleopFuel", label: "Teleop fuel", color: "#ec4899" }, { key: "ferried", label: "Avg ferried", color: "#64748b" }, { key: "autoFerried", label: "Auto ferried", color: "#0891b2" }, { key: "teleopFerried", label: "Teleop ferried", color: "#d946ef" }, { key: "fouls", label: "Fouls", color: "#a16207" }, { key: "defense", label: "Defense", color: "#65a30d" }, { key: "broken", label: "Broken", color: "#f97316" }];
 export type TimelineMatch = { id: string; sourceKey: string; selectedReportId: string | null; label: string; axisLabel: string; matchType: "qualification" | "playoff" | "practice" | "other"; roundOrder: number; alliance: "red" | "blue"; outcome: "win" | "loss" | "tie" | "pending"; score: string; tbaUrl?: string; reports: { id: string; payload: Record<string, unknown>; scout: string }[]; hasScout: boolean; totalFuel: number | null; autoFuel: number | null; teleopFuel: number | null; scored: number | null; ferried: number | null; fouls: number | null; defense: number | null; broken: number | null };
 const label = (outcome: TimelineMatch["outcome"]) => outcome === "win" ? "Won" : outcome === "loss" ? "Lost" : outcome === "tie" ? "Tied" : "Pending";
-const value = (number: number | null) => number === null ? "—" : number.toFixed(1);
+const value = (number: number | null) => number === null ? "—" : number.toFixed(2);
+// Whole numbers stay whole; averaged reports show two decimals.
+const fuelValue = (number: number) => Number.isInteger(number) ? String(number) : number.toFixed(2);
+// Phones may skip axis labels so they stay legible; wider screens label every match.
+const phoneQuery = "(max-width: 560px)";
+const subscribePhone = (onChange: () => void) => { const media = window.matchMedia(phoneQuery); media.addEventListener("change", onChange); return () => media.removeEventListener("change", onChange); };
+const useIsPhone = () => useSyncExternalStore(subscribePhone, () => window.matchMedia(phoneQuery).matches, () => false);
 const reportValue = (payload: Record<string, unknown>, phase: "auto" | "teleop", field: "shoot" | "ferry", fallback: "auto_fuel" | "teleop_fuel") => {
   const phasePayload = payload[phase];
   const phaseValue = phasePayload && typeof phasePayload === "object" ? (phasePayload as Record<string, unknown>)[field] : undefined;
@@ -45,6 +51,7 @@ const breakageDetails = (payload: Record<string, unknown>) => {
 
 export function TeamMatchTimeline({ matches, teamNames, organizationId, eventId, teamId, canChooseReportSource }: { matches: TimelineMatch[]; teamNames: Record<string, string>; organizationId: string; eventId: string; teamId: string; canChooseReportSource: boolean }) {
   const router = useRouter();
+  const isPhone = useIsPhone();
   const [metrics, setMetrics] = useState<MetricKey[]>(["totalFuel", "autoFuel", "teleopFuel"]);
   const [openReport, setOpenReport] = useState<string | null>(null);
   const [reportSourceByMatch, setReportSourceByMatch] = useState<Record<string, string>>(() => Object.fromEntries(matches.map((match) => [match.id, match.selectedReportId ?? "combined"])));
@@ -95,7 +102,7 @@ export function TeamMatchTimeline({ matches, teamNames, organizationId, eventId,
         <div className="st-chart"><ResponsiveContainer width="100%" height="100%"><ComposedChart data={chartData} margin={{ top: 12, right: 28, bottom: 0, left: -8 }}>
           <defs><linearGradient id="st-chart-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={primary.color} stopOpacity={0.22}/><stop offset="100%" stopColor={primary.color} stopOpacity={0.02}/></linearGradient></defs>
           <CartesianGrid vertical={false}/>
-          <XAxis dataKey="match" interval="preserveStartEnd" padding={{ left: 8, right: 8 }} tick={{ fontSize: 11 }} tickMargin={10} tickLine={false} axisLine={false}/>
+          <XAxis dataKey="match" interval={isPhone ? "preserveStartEnd" : 0} padding={{ left: 8, right: 8 }} tick={{ fontSize: 11 }} tickMargin={10} tickLine={false} axisLine={false}/>
           <YAxis tick={{ fontSize: 11 }} tickLine={false} axisLine={false} width={40} allowDecimals={false}/>
           <Tooltip cursor={{ stroke: "rgb(var(--sp-border))", strokeWidth: 1 }} contentStyle={{ background: "rgb(var(--sp-surface))", border: 0, borderRadius: 12, boxShadow: "var(--sp-shadow-float)", fontSize: 12, color: "rgb(var(--sp-text))" }} labelStyle={{ color: "rgb(var(--sp-text))", fontWeight: 650, marginBottom: 4 }} formatter={(item) => typeof item === "number" ? item.toFixed(2) : item ?? "—"}/>
           <Area type="linear" dataKey={primary.key} name={primary.label} stroke={primary.color} strokeWidth={2.5} fill="url(#st-chart-fill)" connectNulls={false} dot={brokeDot} activeDot={{ r: 5, strokeWidth: 0, fill: primary.color }} isAnimationActive={false}/>
@@ -114,7 +121,7 @@ export function TeamMatchTimeline({ matches, teamNames, organizationId, eventId,
         const reportActionLabel = isOpen ? `Hide details for ${match.label}` : `Show details for ${match.label}`;
         return <article key={match.id} className={`st-match ${match.hasScout ? "scouted" : "missing"}${isOpen ? " open" : ""}`}>
           <div className="st-match-row">
-            <span className={`st-match-chip ${match.alliance}`} title={`${match.label}, ${match.alliance} alliance`}>{match.axisLabel}</span>
+            <span className={`st-match-chip ${match.alliance}`} title={`${match.label}, ${match.alliance} alliance`}>{match.axisLabel}<span className="sr-only">{match.alliance === "red" ? ", Red alliance" : ", Blue alliance"}</span></span>
             <div className="st-match-result"><strong className={match.outcome}>{label(match.outcome)}</strong><span>{match.score === "Not played" || match.score === "Manual report" ? match.score : match.score.replace(" – ", "–")}</span></div>
             <div className="st-match-coverage">
               {match.hasScout ? <><span>Scored {value(values.scored)} · ferried {value(values.ferried)}</span>{!canChooseReportSource && match.reports.length > 1 && <span className="st-match-source">{sourceLabel}</span>}</> : <span className="st-missing">No report</span>}
@@ -122,7 +129,7 @@ export function TeamMatchTimeline({ matches, teamNames, organizationId, eventId,
             </div>
             <div className="st-match-end">
               {values.broken ? <span className="tag pending">Broke</span> : null}
-              <strong className="st-match-fuel">{match.hasScout && values.totalFuel != null ? values.totalFuel.toFixed(0) : "—"}</strong>
+              <strong className="st-match-fuel">{match.hasScout && values.totalFuel != null ? fuelValue(values.totalFuel) : "—"}</strong>
             </div>
             <div className="st-match-actions">
               {match.reports.length > 0 && <button type="button" className="st-icon-btn" aria-label={reportActionLabel} aria-expanded={isOpen} onClick={() => setOpenReport((current) => current === match.id ? null : match.id)}><span>Reports {match.reports.length}</span><ChevronDown size={15} aria-hidden="true"/></button>}

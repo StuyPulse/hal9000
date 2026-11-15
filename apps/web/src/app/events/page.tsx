@@ -34,7 +34,7 @@ export default async function EventsPage() {
         })}</div> : <div className="adm-none-block"><strong>No events yet</strong><p className="muted">Import one from TBA or create a manual event to get started.</p><a className="button" href="#import-tba-event">Import from TBA</a></div>}
       </section>
       <aside className="adm-side">
-        <section id="import-tba-event" className="card adm-form-card"><div className="adm-card-title"><h2>Import from TBA</h2><p className="muted">Adds or refreshes teams and the schedule.</p></div><TbaImportForm/></section>
+        <section id="import-tba-event" className="card adm-form-card"><div className="adm-card-title"><h2>Import from TBA</h2><p className="muted">Adds or refreshes teams and the schedule. Then set it active so scouts see it.</p></div><TbaImportForm/></section>
         <EventCreateForm/>
       </aside>
     </div>

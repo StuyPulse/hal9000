@@ -11,8 +11,10 @@ type View = "overview" | "performance" | "auton" | "teleop" | "reliability";
 type Metric = [string, string | number, string | number];
 const scout = (team: TeamData, key: keyof ScoutStats) => formatStat(team.stats[key]);
 const lowerIsBetter = new Set(["Rank", "Avg fouls", "% broken"]);
+// Counts and style metrics: neither side is "better", so no highlight.
+const neutral = new Set(["Matches", "Reports", "Defense"]);
 const numeric = (value: string | number) => { const parsed = typeof value === "number" ? value : /^-?[0-9.]+%?$/.test(value.trim()) ? Number(value.replace("%", "")) : NaN; return Number.isFinite(parsed) ? parsed : null; };
-function better(label: string, a: string | number, b: string | number): "a" | "b" | null { const x = numeric(a), y = numeric(b); if (x === null || y === null || x === y) return null; return (lowerIsBetter.has(label) ? x < y : x > y) ? "a" : "b"; }
+function better(label: string, a: string | number, b: string | number): "a" | "b" | null { if (neutral.has(label)) return null; const x = numeric(a), y = numeric(b); if (x === null || y === null || x === y) return null; return (lowerIsBetter.has(label) ? x < y : x > y) ? "a" : "b"; }
 function barWidths(a: string | number, b: string | number): [number, number] | null { const x = numeric(a), y = numeric(b); if (x === null || y === null) return null; const max = Math.max(x, y); return max > 0 ? [x / max * 100, y / max * 100] : [0, 0]; }
 
 export function CompareMetrics({ left, right }: { left: TeamData; right: TeamData }) {
@@ -35,9 +37,10 @@ export function CompareMetrics({ left, right }: { left: TeamData; right: TeamDat
       <div className="st-cmp-tabs"><div className="st-seg" role="tablist" aria-label="Comparison metric groups">{(Object.entries(groups) as [View, typeof groups[View]][]).map(([key, group]) => <button key={key} type="button" role="tab" aria-selected={view === key} onClick={() => setView(key)}>{group.label}</button>)}</div></div>
       <div className="st-cmp-table" role="table" aria-label={`${groups[view].label} comparison`}>
         <div className="st-cmp-row head" role="row"><strong role="columnheader">{teamNumberLabel(left)}</strong><span role="columnheader">Metric</span><strong role="columnheader">{teamNumberLabel(right)}</strong></div>
-        {metrics.map(([label, a, b]) => { const winner = better(String(label), a, b); const bars = barWidths(a, b); return <div className="st-cmp-row" role="row" key={String(label)}>
+        {metrics.map(([label, a, b]) => { const winner = better(String(label), a, b); const lower = lowerIsBetter.has(String(label)); // A longer bar must never mean worse, so lower-is-better rows skip the bars.
+          const bars = lower ? null : barWidths(a, b); return <div className={`st-cmp-row${neutral.has(String(label)) ? " neutral" : ""}`} role="row" key={String(label)}>
           <div className={`st-cmp-val a${winner === "a" ? " win" : ""}`} role="cell">{bars && <i style={{ width: `${bars[0]}%`, background: left.color }} aria-hidden="true"/>}<strong data-team={teamNumberLabel(left)}>{a}</strong></div>
-          <span className="st-cmp-label" role="rowheader">{label}</span>
+          <span className="st-cmp-label" role="rowheader">{label}{lower && <small>lower is better</small>}</span>
           <div className={`st-cmp-val b${winner === "b" ? " win" : ""}`} role="cell">{bars && <i style={{ width: `${bars[1]}%`, background: right.color }} aria-hidden="true"/>}<strong data-team={teamNumberLabel(right)}>{b}</strong></div>
         </div>; })}
       </div>

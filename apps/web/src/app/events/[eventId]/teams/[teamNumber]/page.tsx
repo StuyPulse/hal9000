@@ -15,7 +15,7 @@ import { TeamRobotProfile } from "./team-robot-profile";
 import { compactManualMatchLabel, compactMatchLabel, manualMatchLabel, matchLabel, matchRoundOrder } from "@/lib/match-label";
 import { getViewerContext } from "@/lib/viewer-context";
 
-type LocalMatch = { id: string; tba_match_key: string; match_number: number; match_type: string; scheduled_at: string | null; red_teams: string[]; blue_teams: string[]; red_score: number | null; blue_score: number | null };
+type LocalMatch = { id: string; tba_match_key: string; match_number: number; match_type: string; status: string | null; scheduled_at: string | null; red_teams: string[]; blue_teams: string[]; red_score: number | null; blue_score: number | null };
 
 function entryBreakdown(payload: Record<string, any> | null | undefined) {
   const autoScored = Number(payload?.auto?.shoot ?? payload?.auto_fuel ?? 0);
@@ -35,6 +35,22 @@ function averageEntryBreakdown(entries: { payload: Record<string, any> | null | 
     return { auto: result.auto + values.auto, teleop: result.teleop + values.teleop, total: result.total + values.total, scored: result.scored + values.scored, ferried: result.ferried + values.ferried, fouls: result.fouls + values.fouls, defense: result.defense + values.defense, broken: Math.max(result.broken, values.broken) };
   }, { auto: 0, teleop: 0, total: 0, scored: 0, ferried: 0, fouls: 0, defense: 0, broken: 0 });
   return { auto: totals.auto / entries.length, teleop: totals.teleop / entries.length, total: totals.total / entries.length, scored: totals.scored / entries.length, ferried: totals.ferried / entries.length, fouls: totals.fouls / entries.length, defense: totals.defense / entries.length, broken: totals.broken };
+}
+// The team's next match: not played or cancelled, practice skipped once the event has quals,
+// the one on the field first, then the earliest scheduled in the future, else none. A short grace
+// keeps a match that is running a little behind schedule from being skipped.
+// Local events without any match times fall back to the lowest unplayed match number.
+function findNextMatch(teamMatches: LocalMatch[], eventHasQuals: boolean, teamId: string, now = new Date().getTime()) {
+  const hasFinalScore = (match: LocalMatch) => typeof match.red_score === "number" && match.red_score >= 0 && typeof match.blue_score === "number" && match.blue_score >= 0;
+  const open = teamMatches.filter((match) => !["played", "complete", "cancelled"].includes(match.status ?? "") && !hasFinalScore(match) && !(eventHasQuals && match.match_type === "practice"));
+  const time = (match: LocalMatch) => match.scheduled_at ? new Date(match.scheduled_at).getTime() : NaN;
+  const onField = open.find((match) => match.status === "in_progress");
+  const lateGraceMs = 60 * 60_000;
+  const upcoming = open.filter((match) => time(match) > now - lateGraceMs).sort((first, second) => time(first) - time(second));
+  const untimed = teamMatches.some((match) => match.scheduled_at) ? [] : [...open].sort((first, second) => matchRoundOrder({ match_type: first.match_type, tba_match_key: first.tba_match_key }) - matchRoundOrder({ match_type: second.match_type, tba_match_key: second.tba_match_key }) || first.match_number - second.match_number);
+  const match = onField ?? upcoming[0] ?? untimed[0];
+  if (!match) return null;
+  return { label: compactMatchLabel(match), scheduledAt: match.scheduled_at, alliance: match.red_teams.includes(teamId) ? "red" as const : "blue" as const };
 }
 const localMatchLabel = (match: LocalMatch) => matchLabel({ match_number: match.match_number, match_type: match.match_type, tba_match_key: match.tba_match_key });
 
@@ -58,7 +74,7 @@ export default async function TeamDetail({ params }: { params: Promise<{ eventId
     (supabase as any).from("scouting_entries").select("id,match_id,entry_type,payload,status,submitted_at,created_at,matches(id,match_number,match_type,tba_match_key),author:profiles!scouting_entries_scout_user_id_fkey(display_name)").eq("event_id", event.id).eq("team_id", team.id).eq("status", "submitted").order("created_at", { ascending: false }),
     (supabase as any).from("match_report_sources").select("match_key,selected_entry_id").eq("event_id", event.id).eq("team_id", team.id),
     (supabase as any).from("pit_photos").select("storage_path").eq("event_id", event.id).eq("team_id", team.id).order("created_at", { ascending: false }),
-    (supabase as any).from("matches").select("id,tba_match_key,match_number,match_type,scheduled_at,red_teams,blue_teams,red_score,blue_score").eq("event_id", event.id).order("scheduled_at"),
+    (supabase as any).from("matches").select("id,tba_match_key,match_number,match_type,status,scheduled_at,red_teams,blue_teams,red_score,blue_score").eq("event_id", event.id).order("scheduled_at"),
   ]);
 
   const photoUrls = (await Promise.all((photos ?? []).map(async (photo: any) => {
@@ -113,7 +129,7 @@ export default async function TeamDetail({ params }: { params: Promise<{ eventId
   const displayNumber = eventTeamNumber(team.team_number, remaps);
   const brokenMatches = Math.round(stats.brokenPercent * stats.matches / 100);
   const reliability = stats.matches ? 100 - stats.brokenPercent : null;
-  const nextMatch = timeline.find((match) => match.outcome === "pending" && match.sourceKey.startsWith("scheduled:"));
+  const nextMatch = findNextMatch(teamMatches, ((localMatches ?? []) as LocalMatch[]).some((match) => match.match_type === "qualification"), team.id);
   const robotLine = [teamLink?.drivetrain_type, teamLink?.shooter_type].filter(Boolean).join(" · ");
   const kpis = [
     { label: "Fuel per match", value: stats.matches ? stats.totalFuel.toFixed(1) : "—", detail: stats.matches ? `Peak ${stats.peakFuel.toFixed(0)}` : "No match data yet" },
@@ -143,7 +159,7 @@ export default async function TeamDetail({ params }: { params: Promise<{ eventId
               {!event.is_manual && <Link className="st-chip st-chip-link" href={`https://www.thebluealliance.com/team/${team.team_number}`} target="_blank">TBA ↗</Link>}
             </div>
           </div>
-          {nextMatch && <div className="st-team-next"><span>Next match</span><strong>{nextMatch.axisLabel} · <em className={nextMatch.alliance}>{nextMatch.alliance === "red" ? "Red" : "Blue"}</em></strong></div>}
+          {nextMatch && <div className="st-team-next"><span>Next match{nextMatch.scheduledAt ? <> · <LocalDateTime value={nextMatch.scheduledAt} format="time"/></> : null}</span><strong>{nextMatch.label} · <em className={nextMatch.alliance}>{nextMatch.alliance === "red" ? "Red" : "Blue"}</em></strong></div>}
         </section>
 
         <section className="st-kpis" aria-label="Scouting averages">{kpis.map((kpi) => <div key={kpi.label} className="card st-kpi"><span className="stat-label">{kpi.label}</span><strong>{kpi.value}</strong><small className={kpi.warn ? "warn" : ""}>{kpi.detail}</small></div>)}</section>

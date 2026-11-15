@@ -87,9 +87,9 @@
   .home-sb-al.red { grid-area: red; }
   .home-sb-al.blue { grid-area: blue; }
   .home-sb-big { font-size: 52px; }
-  .home-sb-teams { gap: 5px; }
-  .home-sb-teams span { padding: 4px 7px; font-size: 13.5px; }
-  .home-sb-teams.large span { padding: 4px 7px; border-radius: 9px; font-size: 13.5px; }
+  /* Three equal columns so five-digit numbers (10600) always fit inside their half. */
+  .home-sb-teams, .home-sb-teams.large { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+  .home-sb-teams span, .home-sb-teams.large span { min-width: 0; overflow: hidden; padding: 4px 2px; border-radius: 8px; font-size: clamp(11px, 3.4vw, 13.5px); letter-spacing: -0.03em; text-align: center; text-overflow: clip; white-space: nowrap; }
   .home-later { grid-template-columns: minmax(0, 1fr); }
   .home-later-match + .home-later-match { border-top: 1px solid rgb(var(--sp-border)); border-radius: 0; }
   .home-kpis { grid-template-columns: minmax(0, 1fr); gap: 8px; }
@@ -213,4 +213,13 @@
 @media (max-width: 760px) {
   .mx-admin .manual-team-form, .mx-admin .manual-match-form { grid-template-columns: minmax(0, 1fr); }
   .mx-admin-body { padding: 0 6px 6px; }
+}
+
+/* Manual events: "Complete" sits in the row actions; score entry opens like Manage. */
+.mx-complete { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+.mx-complete .error { margin: 0; font-size: 12px; }
+.mx-score-entry .manual-score-form { margin-top: 0; }
+@media (max-width: 760px) {
+  .mx-complete { flex: 1; }
+  .mx-complete .button { width: 100%; }
 }

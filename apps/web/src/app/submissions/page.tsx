@@ -93,7 +93,7 @@ export default async function SubmissionsPage({ searchParams }: { searchParams: 
         : `${scoutingEntryTypeLabel(type)} reports`;
 
   const count = data?.length ?? 0;
-  return <AppShell active="Submissions">
+  return <AppShell active="Reports">
     <LiveRefresh tables={["scouting_entries"]} eventId={submissionEventId}/>
     <PageHeader eyebrow={selectedEvent?.name ?? "Scouting record"} title={matchId ? "Match reports." : "Submissions."}/>
     <div className="sc-stack sc-subs">

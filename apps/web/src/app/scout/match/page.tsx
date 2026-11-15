@@ -19,7 +19,7 @@ export default async function MatchScoutPage({ searchParams }: { searchParams: P
   const remaps = await getEventTeamRemaps(event?.id);
   const teams = (eventTeams ?? []).map((row: any) => ({ id: row.team_id, number: row.teams?.team_number, displayNumber: eventTeamNumber(row.teams?.team_number, remaps), name: row.teams?.name })).sort((a, b) => a.number - b.number);
 
-  return <AppShell active="Manual scouting">
+  return <AppShell active="Scout">
     <ScheduleOfflineCache path="/scout/match"/>
     <PageHeader eyebrow={event?.name ?? "No active event"} title="Pick a robot." />
     {event ? <div className="sc-pick-layout">

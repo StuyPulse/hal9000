@@ -23,6 +23,8 @@ const slots: Slot[] = [
 const drawingColors = ["#ef4444", "#38bdf8", "#facc15", "#34d399", "#a78bfa", "#fb923c"];
 const playedMatchDelayMs = 5 * 60 * 1_000;
 const round = (value: number) => value.toFixed(2);
+// Peaks are whole numbers unless reports were averaged together.
+const peak = (value: number) => Number.isInteger(value) ? String(value) : value.toFixed(2);
 const matchLabel = (match: Match) => formatMatchLabel({ match_number: match.number, match_type: match.type, tba_match_key: match.key });
 const matchLineupLabel = (match: Match, teamById: Map<string, Team>) => `${match.red.map((teamId) => teamNumberLabel(teamById.get(teamId))).join(" ")} vs ${match.blue.map((teamId) => teamNumberLabel(teamById.get(teamId))).join(" ")}`;
 const matchSearchLabel = (match: Match, teamById: Map<string, Team>) => `${matchLabel(match)} · ${matchLineupLabel(match, teamById)}${match.scheduledAt ? ` · ${new Date(match.scheduledAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : ""}`;
@@ -62,12 +64,12 @@ function AllianceOverview({ alliance, teams, eventKey }: { alliance: "red" | "bl
   return <section className={`st-alliance ${alliance}`} aria-label={title}>
     <div className="st-alliance-head"><span>{title}</span><small>{filledTeams.length}/3 teams</small></div>
     <div className="st-alliance-totals">
-      <div><span>Auto</span><strong>{autoAverage.toFixed(1)}</strong><small>peak {autoPeak.toFixed(0)}</small></div>
-      <div><span>Teleop</span><strong>{teleopAverage.toFixed(1)}</strong><small>peak {teleopPeak.toFixed(0)}</small></div>
-      <div><span>Expected fuel</span><strong>{(autoAverage + teleopAverage).toFixed(1)}</strong><small>avg scored</small></div>
+      <div><span>Auto</span><strong>{round(autoAverage)}</strong><small>peak {peak(autoPeak)}</small></div>
+      <div><span>Teleop</span><strong>{round(teleopAverage)}</strong><small>peak {peak(teleopPeak)}</small></div>
+      <div className={filledTeams.length < 3 ? "partial" : undefined}><span>Expected fuel</span><strong>{round(autoAverage + teleopAverage)}</strong><small>{filledTeams.length < 3 ? `Partial · ${filledTeams.length} of 3 robots` : "avg scored"}</small></div>
     </div>
     <ul className="st-alliance-teams">{teams.map((team, index) => team
-      ? <li key={team.id}><Link href={`/events/${eventKey}/teams/${teamNumberLabel(team)}`}><span className={`team-tag sm ${alliance}`}>{teamNumberLabel(team)}</span><span className="st-alliance-name">{team.name}</span><span className="st-alliance-stat" title={`Auto avg ${round(team.stats.autoAvgScored)} · peak ${round(team.stats.autoMaxScored)}`}><small>Auto</small>{team.stats.autoAvgScored.toFixed(1)}</span><span className="st-alliance-stat" title={`Teleop avg ${round(team.stats.teleopAvgScored)} · peak ${round(team.stats.teleopMaxScored)}`}><small>Teleop</small>{team.stats.teleopAvgScored.toFixed(1)}</span></Link></li>
+      ? <li key={team.id}><Link href={`/events/${eventKey}/teams/${teamNumberLabel(team)}`}><span className={`team-tag sm ${alliance}`}>{teamNumberLabel(team)}</span><span className="st-alliance-name">{team.name}</span><span className="st-alliance-stat"><small>Auto</small>{round(team.stats.autoAvgScored)}<small className="st-alliance-peak">peak {peak(team.stats.autoMaxScored)}</small></span><span className="st-alliance-stat"><small>Teleop</small>{round(team.stats.teleopAvgScored)}<small className="st-alliance-peak">peak {peak(team.stats.teleopMaxScored)}</small></span></Link></li>
       : <li key={`${alliance}-${index}`} className="open"><span className="team-tag sm">—</span><span className="st-alliance-name">Open slot</span><span className="st-alliance-hint">Set it in the lineup</span></li>)}</ul>
   </section>;
 }

@@ -412,3 +412,14 @@ input.sc-file-input { position: absolute !important; top: 0; left: 0; width: 1px
 .sc-entry .field input[type="range"], .sc-form .field input[type="range"] { min-height: 0; height: 36px; padding: 0; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; }
 .sc-entry fieldset.field { background: transparent; box-shadow: none; }
 .sc-entry .pit-traversal legend { padding: 0; }
+
+/* The offline banner floats; keep it above the sticky Submit bar so it never covers Submit. */
+body:has(.sc-action-dock) .offline-banner { bottom: 96px; }
+@media (max-width: 900px) {
+  body:has(.sc-action-dock) .offline-banner { bottom: calc(172px + env(safe-area-inset-bottom)); }
+  /* Scouts tap these in the stands: keep every one at least 44px tall. */
+  .sc-modes > *, .sc-jump > a, .sc-pick-reset, .sc-chip-button, .sc-seg > button, .sc-seg > a, .sc-text-button,
+  .sc-row-actions .submission-delete-form.compact .button, .sc-row-actions .sc-text-button, .sc-detail-actions .button,
+  .sc-entry .auto-path-colors button, .sc-entry .auto-path-tools .button { min-height: 44px; }
+  .sc-issue .sc-icon-button { width: 44px; height: 44px; }
+}

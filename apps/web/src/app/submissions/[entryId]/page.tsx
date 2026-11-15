@@ -34,7 +34,7 @@ export default async function SubmissionDetailPage({ params, searchParams }: { p
   const editHref = canEdit ? reportEditHref(entry) : null;
   const defaultSubmissionsHref = entry.entry_type === "match" ? "/submissions" : `/submissions?type=${entry.entry_type}`;
   const submissionsHref = requestedReturnTo?.startsWith("/submissions") && !requestedReturnTo.startsWith("//") ? requestedReturnTo : defaultSubmissionsHref;
-  return <AppShell active="Submissions"><PageHeader title={teamName}><Link className="button secondary" href={submissionsHref}>All submissions</Link></PageHeader>
+  return <AppShell active="Reports"><PageHeader title={teamName}><Link className="button secondary" href={submissionsHref}>All submissions</Link></PageHeader>
     <div className="sc-stack sc-detail">
       <section className="sc-panel sc-detail-head">
         <div className="sc-detail-title"><span className="stat-label">{scoutingEntryTypeLabel(entry.entry_type)} report</span><h2>{scoutingEntryLabel(entry)}</h2><p className="muted">{entry.author?.display_name ?? "Scout"} · {timestamp ? <LocalDateTime value={timestamp}/> : "Saved draft"}</p><p className="sc-subtle">Updated <LocalDateTime value={entry.updated_at}/>{entry.editor && <> · last edited by {entry.editor.display_name ?? "Scout"}</>}</p></div>

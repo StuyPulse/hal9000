@@ -73,7 +73,8 @@ export function MatchScoutPicker({ matches, teams, initialMatchId = "" }: { matc
   }), [matches, now, playedObservedAt, previouslyPlayed]);
   const timeline = useMemo(() => [...matches].sort(chronological), [matches]);
   // With nothing chosen, open on the next match to be played: that is the one a scout in the stands wants.
-  const nextMatch = orderedMatches.find((item) => item.status !== "played" && item.status !== "cancelled");
+  // A match that ended minutes ago stays first (see orderedMatches) so late reports are one tap away.
+  const nextMatch = orderedMatches.find((item) => item.status !== "cancelled" && (item.status !== "played" || !hasPlayedDelayElapsed(item))) ?? orderedMatches.find((item) => item.status !== "cancelled") ?? orderedMatches[0];
   const match = matches.find((item) => item.id === matchId) ?? nextMatch;
   const isNext = Boolean(match && match.id === nextMatch?.id);
   const position = match ? timeline.findIndex((item) => item.id === match.id) : -1;
@@ -87,7 +88,7 @@ export function MatchScoutPicker({ matches, teams, initialMatchId = "" }: { matc
   return <section className="sc-pick">
     <div className="sc-pick-head">
       <div className="sc-pick-title">
-        <span className="sc-pick-kicker">{match ? (isNext ? "Next on the field" : match.status === "played" ? "Already played" : "Scheduled match") : "Scheduled match"}</span>
+        <span className="sc-pick-kicker">{match ? (match.status === "played" ? (isNext ? "Just played" : "Already played") : isNext ? "Next on the field" : "Scheduled match") : "Scheduled match"}</span>
         <h2 title={match ? label(match) : undefined}>{match ? compactMatchLabel({ match_number: match.number, match_type: match.type, tba_match_key: match.key }) : "No matches yet"}</h2>
       </div>
       {match && <div className="sc-pick-nav">

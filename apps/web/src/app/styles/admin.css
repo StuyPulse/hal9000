@@ -38,7 +38,7 @@
 .auth-note.error { background: rgb(var(--sp-error) / 0.1); color: rgb(var(--sp-error)); }
 .auth-note.success { background: rgb(var(--sp-success) / 0.12); color: rgb(var(--sp-successText)); }
 .auth-legal { display: flex; justify-content: center; gap: 4px; font-size: 13px; color: rgb(var(--sp-textFaint)); }
-.auth-legal a { display: inline-flex; align-items: center; min-height: 32px; padding: 0 6px; color: rgb(var(--sp-textMuted)); text-decoration: none; }
+.auth-legal a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; color: rgb(var(--sp-textMuted)); text-decoration: none; }
 .auth-legal a:hover { color: rgb(var(--sp-text)); }
 .auth-legal span { display: inline-flex; align-items: center; }
 .auth-status { align-items: center; padding-top: 34px; padding-bottom: 32px; }
@@ -148,7 +148,7 @@
 
 @media (max-width: 1100px) {
   .adm-split, .adm-split.side-left { grid-template-columns: minmax(0, 1fr); }
-  .adm-side { position: static; }
+  .adm-side { position: static; order: -1; }
   .adm-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 640px) {

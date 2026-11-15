@@ -45,7 +45,7 @@ export default async function ManualMatchFormPage({ searchParams }: { searchPara
   const teamId = requestedTeamId ?? editingEntry?.team_id;
   const { data: selectedEventTeam } = event && teamId ? await supabase.from("event_teams").select("team_id,teams(team_number,name)").eq("event_id", event.id).eq("team_id", teamId).maybeSingle() : { data: null };
 
-  if (!event || !selectedEventTeam || !alliance) return <AppShell active="Manual scouting">
+  if (!event || !selectedEventTeam || !alliance) return <AppShell active="Scout">
     <PageHeader eyebrow={event?.name ?? "No active event"} title="Choose a manual report setup." />
     <section className="card"><p className="muted">Choose a team and alliance from the active event before opening a manual match report.</p><div className="section"><Link className="button" href="/scout/match#manual">Back to manual report setup</Link></div></section>
   </AppShell>;
@@ -92,7 +92,7 @@ export default async function ManualMatchFormPage({ searchParams }: { searchPara
   const submittedEntryIds = ownSlotEntries.filter((entry) => entry.status !== "draft").map((entry) => entry.id);
   const returnTo = requestedReturnTo?.startsWith("/") && !requestedReturnTo.startsWith("//") ? requestedReturnTo : undefined;
   if (!viewer?.organizationId) notFound();
-  return <AppShell active="Manual scouting">
+  return <AppShell active="Scout">
     <PageHeader eyebrow={`${manualMatchLabel({ stage, label })} · ${alliance} alliance`} title={`${team ? eventTeamNumber(team.team_number, remaps) : "—"} · ${team?.name}`} />
     <RebuiltMatchForm eventId={event.id} organizationId={viewer.organizationId} scoutUserId={viewer.userId} matchId={scheduledMatch?.id} teamId={selectedEventTeam.team_id} alliance={alliance} otherTeams={otherTeams} manualMatch={{ stage, label, alliance }} manualTeams={(eventTeams ?? []).map((row: any) => ({ id: row.team_id, number: row.teams?.team_number ?? 0, displayNumber: eventTeamNumber(row.teams?.team_number ?? 0, remaps), name: row.teams?.name ?? "Unknown team" })).filter((team) => team.number > 0)} editingEntryId={editingEntry?.id} draftEntryId={draftEntry?.id} submittedEntryIds={submittedEntryIds} initialPayload={editingEntry?.payload ?? draftEntry?.payload ?? {}} returnTo={returnTo}/>
   </AppShell>;
