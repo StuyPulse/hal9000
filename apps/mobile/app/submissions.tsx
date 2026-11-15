@@ -11,8 +11,8 @@ import {matchLabel,manualMatchLabel} from '../src/features/stats';
 import type {NativeEntry} from '../src/core/types';
 export default function Submissions(){
  const {viewer,bundle,records,events,selectEvent,theme}=useApp(),router=useRouter();
- const params=useLocalSearchParams<{match?:string;team?:string;type?:string}>();
- const [type,setType]=useState(params.type??'match'),[scope,setScope]=useState<'all'|'mine'>('all'),[teamId,setTeamId]=useState<string|null>(params.team??null),[scoutId,setScoutId]=useState<string|null>(null),[matchId,setMatchId]=useState<string|null>(params.match??null),[busy,setBusy]=useState(false),[open,setOpen]=useState<'event'|'team'|'scout'|null>(null);
+ const params=useLocalSearchParams<{match?:string;team?:string;type?:string;scope?:string}>();
+ const [type,setType]=useState(params.type??'match'),[scope,setScope]=useState<'all'|'mine'>(params.scope==='mine'?'mine':'all'),[teamId,setTeamId]=useState<string|null>(params.team??null),[scoutId,setScoutId]=useState<string|null>(null),[matchId,setMatchId]=useState<string|null>(params.match??null),[busy,setBusy]=useState(false),[open,setOpen]=useState<'event'|'team'|'scout'|null>(null);
  useEffect(()=>{setTeamId(params.team??null);setMatchId(params.match??null);setType(params.type??'match')},[params.team,params.match,params.type]);
  if(!bundle||!viewer)return <Screen><Label theme={theme}>Download an event to review reports.</Label></Screen>;
  const authors=[...new Set(eventEntries(bundle,records,{includeWorking:true}).map(e=>e.scout_user_id))];

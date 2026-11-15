@@ -62,7 +62,7 @@ export default function ShareQr(){
    <Text accessibilityRole="header" style={{color:theme.success,fontSize:40,fontFamily:DISPLAY}}>Shared</Text>
    <Label theme={theme} muted>{transfer.reports.length===1?'It still uploads':'They still upload'} from this phone when you're online.</Label>
   </>:<>{side?null:heading}<View style={{flexDirection:side?'row':'column',gap:side?16:12,alignItems:side?'flex-start':'stretch'}}>
-   <View accessible accessibilityRole="image" accessibilityLabel={`Animated QR code for ${transfer.reports.length} reports, transfer code ${transfer.encoder.code}`} style={{alignItems:'center',padding:12,backgroundColor:'#fff',borderRadius:16}}>
+   <View accessible accessibilityRole="image" accessibilityLabel={`Animated QR code for ${transfer.reports.length} report${transfer.reports.length===1?'':'s'}, transfer code ${transfer.encoder.code}`} style={{alignItems:'center',padding:12,backgroundColor:'#fff',borderRadius:16}}>
     <QRCode value={transfer.encoder.frame(seq)} size={size-24} ecl="M" backgroundColor="#fff" color="#000"/>
    </View>
    <View style={{gap:12,width:side?contentWidth-size-16:undefined}}>

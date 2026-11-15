@@ -40,7 +40,7 @@ export function AppProvider({children}:{children:React.ReactNode}){
  const writeChain=useRef(Promise.resolve()),syncLock=useRef(false),syncAgain=useRef(false),scopeRef=useRef<string|null>(null);
  const autosaveTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const [workspaceMode,setWorkspaceMode]=useState<WorkspaceMode>('active'),[membershipPending,setMembershipPending]=useState(false);
- const modeRef=useRef<WorkspaceMode>('active'),eventRef=useRef<string|undefined>(undefined),eventEpoch=useRef(0),connectionRef=useRef(true),refreshLock=useRef(false);
+ const modeRef=useRef<WorkspaceMode>('active'),eventRef=useRef<string|undefined>(undefined),eventEpoch=useRef(0),connectionRef=useRef(true),refreshLock=useRef<{scope:string;promise:Promise<void>}|null>(null);
  connectionRef.current=online;
  const scope=viewer?scopedIdentity(viewer.userId,viewer.organizationId,viewer.demo):null;
  scopeRef.current=scope;
@@ -63,8 +63,14 @@ export function AppProvider({children}:{children:React.ReactNode}){
   if(v.demo){const b={...(cached??demoBundle()),profiles:{...cached?.profiles,[v.userId]:v.displayName}};await saveBundle(b);if(scopeRef.current===s)setEvents([b.event]);}
  },[saveBundle]);
  const refreshOnline=useCallback(async(v:Viewer)=>{
-  if(v.demo||!connectionRef.current||refreshLock.current)return;
-  refreshLock.current=true;const epoch=eventEpoch.current;
+  if(v.demo||!connectionRef.current)return;
+  // One refresh per account at a time. A stalled refresh for an account that has since
+  // signed out must not block the next account's first download, so the lock is per account.
+  const lockScope=scopedIdentity(v.userId,v.organizationId);
+  if(refreshLock.current?.scope===lockScope)return refreshLock.current.promise;
+  let release:()=>void=()=>undefined;
+  const promise=new Promise<void>(resolve=>{release=resolve});
+  refreshLock.current={scope:lockScope,promise};const epoch=eventEpoch.current;
   try{
    const fresh=await loadViewer(v.organizationId);if(fresh.userId!==v.userId||fresh.organizationId!==v.organizationId)throw Error('Your online account or organization changed. Sign in to that workspace before syncing.');
    const s=scopedIdentity(v.userId,v.organizationId);if(scopeRef.current!==s)return;
@@ -90,7 +96,7 @@ export function AppProvider({children}:{children:React.ReactNode}){
    scopeRef.current=null;eventEpoch.current++;setMembershipPending(true);setViewer(null);setBundle(null);setRecords([]);setPhotos([]);setEvents([]);setSyncing(false);
    await removeCachedViewer(v.userId,v.organizationId);
   }throw e;}
-  finally{refreshLock.current=false;}
+  finally{if(refreshLock.current?.promise===promise)refreshLock.current=null;release();}
  },[saveBundle]);
  const backgroundRefresh=useRef<(v:Viewer)=>Promise<void>>(refreshOnline);backgroundRefresh.current=refreshOnline;
  useEffect(()=>{

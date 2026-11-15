@@ -1,5 +1,5 @@
-import React, { useContext, useState } from 'react';
-import { KeyboardAvoidingView, Platform, RefreshControl, View, Pressable, ActivityIndicator } from 'react-native';
+import React, { useContext, useEffect, useState } from 'react';
+import { Keyboard, KeyboardAvoidingView, Platform, RefreshControl, View, Pressable, ActivityIndicator } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { HeaderHeightContext } from 'expo-router/react-navigation';
 import { Text } from './AppText';
@@ -15,6 +15,13 @@ export function Screen({ children, scroll = true, scrollEnabled = true, scrollRe
 }) {
   const { theme, viewer, error, dismissError, refresh, online } = useApp();
   const [pulling, setPulling] = useState(false);
+  // While typing, the pinned action bar steps aside so it never covers the field being typed in.
+  const [typing, setTyping] = useState(false);
+  useEffect(() => {
+    const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => setTyping(true));
+    const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setTyping(false));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
   const insets = useSafeAreaInsets();
   const headerHeight = useContext(HeaderHeightContext) ?? 0;
   const { gutter, maxWidth, compactHeight, inlineActions, safeWidth } = useLayout();
@@ -23,7 +30,7 @@ export function Screen({ children, scroll = true, scrollEnabled = true, scrollRe
   // On short windows the action scrolls too, rather than consuming the form's height.
   const inlineFooter = inlineActions && scroll && !pinFooter;
   const practiceNotice=viewer?.demo?<Text style={{alignSelf:'center',backgroundColor:theme.panel,color:theme.warning,fontSize:12,fontWeight:'700',overflow:'hidden',borderRadius:10,paddingHorizontal:10,paddingVertical:compactHeight?2:4}}>Practice mode</Text>:null;
-  const action = footer ? <View style={{ paddingHorizontal: gutter, paddingTop: compactHeight ? 6 : 12, paddingBottom: footerInset ? Math.max(compactHeight ? 6 : 12, insets.bottom) : compactHeight ? 6 : 12, gap: 8, backgroundColor: theme.bg }}><View style={{ ...column, width: Math.max(0, column.width - gutter * 2), gap: 8 }}>{footer}</View></View> : null;
+  const action = footer && !typing ? <View style={{ paddingHorizontal: gutter, paddingTop: compactHeight ? 6 : 12, paddingBottom: footerInset ? Math.max(compactHeight ? 6 : 12, insets.bottom) : compactHeight ? 6 : 12, gap: 8, backgroundColor: theme.bg }}><View style={{ ...column, width: Math.max(0, column.width - gutter * 2), gap: 8 }}>{footer}</View></View> : null;
   return <KeyboardAvoidingView style={{ flex: 1, backgroundColor: theme.bg }} behavior="padding" keyboardVerticalOffset={headerHeight}>
     <View style={{ flex: 1, minHeight: 0, paddingLeft: insets.left, paddingRight: insets.right, paddingTop: topInset ? insets.top : 0 }}>
       {!scroll?practiceNotice:null}

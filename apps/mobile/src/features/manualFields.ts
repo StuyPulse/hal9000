@@ -5,7 +5,7 @@ import type { Payload } from '../core/types';
 
 export type ManualKind = 'pit' | 'pre_scout';
 export const MANUAL_FORM_VERSION = 2;
-export const MANUAL_TITLES: Record<ManualKind, string> = { pit: 'Pit scouting', pre_scout: 'Pre scouting' };
+export const MANUAL_TITLES: Record<ManualKind, string> = { pit: 'Pit scouting', pre_scout: 'Pre-scouting' };
 
 export type TextField = { id: string; label: string; placeholder: string; helper?: string };
 

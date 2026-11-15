@@ -1,6 +1,6 @@
 import {friendlyError} from '../core/friendly-error';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Image, View, type ImageSourcePropType } from 'react-native';
+import { BackHandler, Image, View, type ImageSourcePropType } from 'react-native';
 import { Text } from '../components/AppText';
 import { useRouter } from 'expo-router';
 import {PhotoSubmissionQueue} from '../components/PhotoSubmissionQueue';
@@ -140,6 +140,13 @@ export function ManualScoutingScreen({ kind, entryId, fieldArt }: { kind: Manual
     for (const photo of app.photos) if (photo.event_id === eventId) photographed.add(photo.team_id);
     return photographed;
   }, [bundle?.photos, app.photos, eventId]);
+
+  // Android Back on the review step returns to editing, like the "Back to edit" button.
+  useEffect(() => {
+    if (step !== 'review') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { setStep('form'); return true; });
+    return () => sub.remove();
+  }, [step]);
 
   const missingEntry = Boolean(entryId) && !loadedEntry.current && !records.some((item) => item.entry.id === entryId);
   if (bundle && viewer && missingEntry) {
@@ -312,7 +319,7 @@ export function ManualScoutingScreen({ kind, entryId, fieldArt }: { kind: Manual
                 <Stepper theme={theme} label={HOPPER_CAPACITY.label} unit="fuel" min={HOPPER_CAPACITY.min} max={HOPPER_CAPACITY.max} step={HOPPER_CAPACITY.step} value={Number(fields.hopper_capacity ?? 0)} emptyWhenZero onChange={(value) => setField('hopper_capacity', String(value))} />
                 <Text style={{ color: theme.text, fontWeight: '600' }}>Traversal</Text>
                 <Text style={{ color: theme.muted, fontSize: 13 }}>Select every route the robot can use.</Text>
-                <View style={{ flexDirection: 'row', gap: 8 }}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                   {TRAVERSAL_OPTIONS.map((option) => <Choice key={option.value} theme={theme} label={`${option.label} · ${option.hint}`} selected={traversal.includes(option.value)} onPress={() => setField('traversal', toggleTraversal(fields.traversal, option.value))} />)}
                 </View>
               </Section>

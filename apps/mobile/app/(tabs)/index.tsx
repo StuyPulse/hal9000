@@ -99,7 +99,7 @@ export default function Home(){
      {progress('Pre-scouting',data.pre,bundle.teams.length,()=>router.push('/pre-scout'))}
     </List>
     <List theme={theme}>
-     <ListRow theme={theme} title="Your submitted reports" tail={<Text style={{color:theme.text,fontSize:20,fontFamily:DISPLAY_BOLD}}>{data.submittedAll}</Text>} onPress={()=>router.push({pathname:'/submissions',params:{}})}/>
+     <ListRow theme={theme} title="Your submitted reports" tail={<Text style={{color:theme.text,fontSize:20,fontFamily:DISPLAY_BOLD}}>{data.submittedAll}</Text>} onPress={()=>router.push({pathname:'/submissions',params:{scope:'mine',type:'match'}})}/>
      {data.drafts?<ListRow theme={theme} title={`${data.drafts} unfinished draft${data.drafts===1?'':'s'}`} onPress={()=>router.push('/outbox')}/>:null}
     </List>
    </View>

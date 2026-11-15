@@ -75,11 +75,11 @@ export function AutoPathCanvas({ theme, value, onChange, onDrawingChange, fieldA
   return (
     <View style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        {PATH_COLORS.map((pen) => (
-          <Pressable key={pen.value} accessibilityRole="button" accessibilityLabel={`${pen.name} pen`} accessibilityState={{ selected: color === pen.value }} onPress={() => setColor(pen.value)}
-            style={{ flex: 1, minHeight: 48, borderRadius: 12, borderWidth: color === pen.value ? 2 : 1, borderColor: color === pen.value ? theme.tint : theme.line, backgroundColor: color === pen.value ? theme.selection : theme.surface, alignItems: 'center', justifyContent: 'center', gap: 2 }}>
-            <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: pen.value, borderWidth: 1, borderColor: theme.line }} />
-            <Text style={{ color: theme.text, fontSize: 12, fontWeight: '600' }}>{pen.name}</Text>
+        {PATH_COLORS.map(({ name, value: hex }) => (
+          <Pressable key={hex} accessibilityRole="button" accessibilityLabel={`${name} pen`} accessibilityState={{ selected: color === hex }} onPress={() => setColor(hex)}
+            style={{ flex: 1, minHeight: 48, borderRadius: 12, borderWidth: color === hex ? 2 : 1, borderColor: color === hex ? theme.tint : theme.line, backgroundColor: color === hex ? theme.selection : theme.surface, alignItems: 'center', justifyContent: 'center', gap: 2 }}>
+            <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: hex, borderWidth: 1, borderColor: theme.line }} />
+            <Text style={{ color: theme.text, fontSize: 12, fontWeight: '600' }}>{name}</Text>
           </Pressable>
         ))}
       </View>

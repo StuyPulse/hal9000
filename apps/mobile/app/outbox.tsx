@@ -23,7 +23,8 @@ export default function Outbox(){
  const pendingPhotos=photos.filter(p=>p.status!=='synced').length;
  const teamNumber=(id:string)=>bundle?.teams.find(t=>t.id===id)?.displayNumber??'?';
  const kind=(t:string)=>t==='pre_scout'?'Pre-scout':t==='pit'?'Pit':'Match';
- const cloud=(bundle?.entries??[]).filter(e=>!local.some(r=>r.entry.id===e.id)).slice().reverse();
+ // A personal outbox: only this account's reports, not teammates'.
+ const cloud=(bundle?.entries??[]).filter(e=>e.scout_user_id===viewer?.userId&&!local.some(r=>r.entry.id===e.id)).slice().reverse();
  const open=(id:string)=>router.push({pathname:'/submission/[id]',params:{id}});
  const shareable=viewer&&bundle?qrCandidates(records,viewer,bundle.event.id).length:0;
  const pending=waiting+pendingPhotos;
@@ -42,7 +43,7 @@ export default function Outbox(){
   {local.length?<>
    <GroupLabel theme={theme}>On this phone</GroupLabel>
    <List theme={theme}>{local.map(r=>{const state=r.entry.status==='draft'?'draft':deliveryState(r);return <ListRow key={r.entry.id} theme={theme} title={kind(r.entry.entry_type)} detail={r.status==='failed'?r.error:r.note??r.error} lead={<TeamTag label={teamNumber(r.entry.team_id)} size="md" theme={theme}/>} tail={<Status label={state==='draft'?'Draft':deliveryLabel[state]} tone={tones[state]} theme={theme}/>} onPress={()=>open(r.entry.id)}/>})}</List>
-   <Pressable accessibilityRole="button" accessibilityLabel={`Export a backup of ${local.length} reports`} onPress={()=>void Share.share({message:JSON.stringify({exportedAt:new Date().toISOString(),event:bundle?.event.name,reports:local.map(r=>({entry:r.entry,revision:r.revision,status:r.status}))},null,2),title:'HAL9000 reports backup'}).catch(()=>undefined)} style={{alignSelf:'flex-start',minHeight:44,justifyContent:'center'}}><Text style={{color:theme.text,fontWeight:'700',fontSize:15,textDecorationLine:'underline'}}>Export backup</Text></Pressable>
+   <Pressable accessibilityRole="button" accessibilityLabel={`Export a backup of ${local.length} report${local.length===1?'':'s'}`} onPress={()=>void Share.share({message:JSON.stringify({exportedAt:new Date().toISOString(),event:bundle?.event.name,reports:local.map(r=>({entry:r.entry,revision:r.revision,status:r.status}))},null,2),title:'HAL9000 reports backup'}).catch(()=>undefined)} style={{alignSelf:'flex-start',minHeight:44,justifyContent:'center'}}><Text style={{color:theme.text,fontWeight:'700',fontSize:15,textDecorationLine:'underline'}}>Export backup</Text></Pressable>
   </>:<Label theme={theme} muted>No reports on this phone yet.</Label>}
   {cloud.length?<>
    <GroupLabel theme={theme}>From the cloud</GroupLabel>

@@ -37,7 +37,7 @@ export function officialClimb(matches: OfficialMatch[], teamId: string) {
 /** TBA rankings + OPRs for an event, fetched together. `apiError` is empty on success. */
 export async function fetchTbaRankings(eventKey: string, remaps: TbaTeamRemaps = {}) {
   let rankings: TbaRanking[] = []; let sortInfo: TbaSortInfo[] = []; let oprs: Record<string, number> = {}; let apiError = "";
-  if (!process.env.TBA_AUTH_KEY) return { rankings, sortInfo, oprs, apiError: "TBA_AUTH_KEY is unavailable to this deployment." };
+  if (!process.env.TBA_AUTH_KEY) return { rankings, sortInfo, oprs, apiError: "Live rankings and OPR from The Blue Alliance are not available right now." };
   try {
     const headers = { "X-TBA-Auth-Key": process.env.TBA_AUTH_KEY };
     const base = `https://www.thebluealliance.com/api/v3/event/${eventKey}`;
