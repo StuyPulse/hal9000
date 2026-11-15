@@ -24,7 +24,7 @@ import {cacheEventPhotos} from './photo-cache';
 import {overlayPendingPicklist,flushPendingPicklist} from './picklist-sync';
 import {rememberConfirmedReport} from './report-overlay';
 import {normalizeGoogleDocumentUrl,GOOGLE_DOCUMENT_ERROR} from './document-link';
-import {friendlyError} from './friendly-error';
+import {friendlyError,isConnectionError} from './friendly-error';
 import {chooseWorkspaceEvent,openDownloadedEvent,type WorkspaceMode} from './workspace-cache-model';
 import type {FeatureContext,Viewer,EventBundle,Event,LocalSubmission,LocalPhoto,Payload,EntryKind,Palette,PicklistRanking,NativeEntry} from './types';
 
@@ -398,5 +398,5 @@ export function AppProvider({children}:{children:React.ReactNode}){
   await saveBundle({...bundle,robotProfiles:{...bundle.robotProfiles,[teamId]:next}});
  };
 
- return <Context.Provider value={{ready,membershipPending,viewer,bundle,events,records,photos,theme,online,syncing,error,appearance,setAppearance:v=>{setAppearanceState(v);void putValue('device','meta','appearance',v)},signIn,signUp,completeExternalSignIn,startDemo:()=>activate(DEMO_VIEWER),signOut,selectEvent,dismissError:()=>setError(null),createDraft,saveDraft,claimReport,deleteReport,saveManualIdentity,updatePractice,sync,refresh,addPhoto,receiveEntry,receiveEntries,markQrShared,deleteLocalDraft,savePicklistRanking,discardPendingPicklist,savePicklistRankings,saveGlobalDocument,saveStrategyDrawing,savePicklistMeta,deletePicklistMeta,saveRobotProfile,saveReportSource}}>{children}</Context.Provider>
+ return <Context.Provider value={{ready,membershipPending,viewer,bundle,events,records,photos,theme,online,syncing,error:online&&isConnectionError(error)?null:error,appearance,setAppearance:v=>{setAppearanceState(v);void putValue('device','meta','appearance',v)},signIn,signUp,completeExternalSignIn,startDemo:()=>activate(DEMO_VIEWER),signOut,selectEvent,dismissError:()=>setError(null),createDraft,saveDraft,claimReport,deleteReport,saveManualIdentity,updatePractice,sync,refresh,addPhoto,receiveEntry,receiveEntries,markQrShared,deleteLocalDraft,savePicklistRanking,discardPendingPicklist,savePicklistRankings,saveGlobalDocument,saveStrategyDrawing,savePicklistMeta,deletePicklistMeta,saveRobotProfile,saveReportSource}}>{children}</Context.Provider>
 }

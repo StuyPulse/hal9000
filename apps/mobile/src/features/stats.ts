@@ -169,6 +169,20 @@ export function matchLabel({ match_number, match_type, tba_match_key }: MatchLab
   return `Playoff Match ${number}`;
 }
 
+/** Compact label for chips and QR cards: Q12, P3, QF2-1, SF4, F2. Playoffs read their TBA key, not the bare match number. */
+export function shortMatchLabel({ match_number, match_type, tba_match_key }: MatchLabelInput) {
+  const key = tba_match_key ?? '';
+  let found: RegExpMatchArray | null;
+  if ((found = key.match(/_qm(\d+)$/))) return `Q${found[1]}`;
+  if ((found = key.match(/_pm(\d+)$/))) return `P${found[1]}`;
+  if ((found = key.match(/_qf(\d+)m(\d+)$/))) return `QF${found[1]}-${found[2]}`;
+  if ((found = key.match(/_sf(\d+)m(\d+)$/))) return found[2] === '1' ? `SF${found[1]}` : `SF${found[1]}-${found[2]}`;
+  if ((found = key.match(/_f(\d+)m(\d+)$/))) return `F${found[2]}`;
+  if ((found = key.match(/_ef(\d+)m(\d+)$/))) return `TB${found[2]}`;
+  const number = match_number ?? '?';
+  return match_type === 'qualification' ? `Q${number}` : match_type === 'practice' ? `P${number}` : `M${number}`;
+}
+
 const manualStageNames: Record<string, string> = { qualification: 'Qualification', practice: 'Practice', quarterfinal: 'Quarterfinal', semifinal: 'Semifinal', final: 'Final' };
 export function manualMatchLabel(manual: Record<string, unknown>) {
   const rawStage = typeof manual.stage === 'string' ? manual.stage.trim() : '';

@@ -7,6 +7,7 @@ import {activateKeepAwakeAsync,deactivateKeepAwake} from 'expo-keep-awake';
 import {DEFAULT_BLOCK_SIZE,EASY_SCAN_BLOCK_SIZE} from '@wildcard/shared/src/fountain-qr';
 import {Text} from '../src/components/AppText';
 import {Screen} from '../src/components/Screen';
+import {shortMatchLabel} from '../src/features/stats';
 import {useLayout} from '../src/components/layout';
 import {Button,DISPLAY,DISPLAY_BOLD,Label,TeamTag} from '../src/components/ui';
 import {useApp} from '../src/core/context';
@@ -29,7 +30,7 @@ export default function ShareQr(){
  // A sleeping screen would silently end the transfer in the scout's hand.
  useEffect(()=>{if(!transfer||!focused)return;void activateKeepAwakeAsync('qr-share').catch(()=>undefined);return()=>{void deactivateKeepAwake('qr-share').catch(()=>undefined)}},[transfer,focused]);
  const team=(id:string)=>bundle?.teams.find(t=>t.id===id)?.displayNumber??'Team';
- const match=(id:string|null)=>{const m=bundle?.matches.find(item=>item.id===id);return m?`${m.match_type==='qualification'?'Q':m.match_type==='practice'?'P':'E'}${m.match_number}`:null};
+ const match=(id:string|null)=>{const m=bundle?.matches.find(item=>item.id===id);return m?shortMatchLabel(m):null};
  const chosen=candidates.filter(r=>!excluded.has(r.entry.id));
  const start=async(blockSize=easy?EASY_SCAN_BLOCK_SIZE:DEFAULT_BLOCK_SIZE)=>{
   if(!viewer||busy||!chosen.length)return;

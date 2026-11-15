@@ -1,6 +1,6 @@
 import {friendlyError} from '../../src/core/friendly-error';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import { Image, PanResponder, Pressable, View } from 'react-native';
+import { AppState, Image, PanResponder, Pressable, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Text, TextInput } from '../../src/components/AppText';
 import {useLocalSearchParams,useRouter} from 'expo-router';
@@ -28,15 +28,17 @@ const spots=[
 const tick=()=>void Haptics.selectionAsync().catch(()=>undefined);
 
 /** Tap the tile to add one, slide across it to add or take back many, or type an exact count. */
-function Counter({label,value,onStep,theme,fill}:{label:string;value:number;onStep:(delta:number)=>void;theme:Palette;fill:string}){
+function Counter({label,value,onStep,onSet,theme,fill}:{label:string;value:number;onStep:(delta:number)=>void;onSet:(value:number)=>void;theme:Palette;fill:string}){
  const {largeText}=useLayout();
  const [preview,setPreview]=useState<number|null>(null),[held,setHeld]=useState(false),[typing,setTyping]=useState(false),[draft,setDraft]=useState('');
  // Taps can outrun a render, so the parent applies each step to its latest payload.
- const latest=useRef({value,onStep});latest.current={value,onStep};
+ const latest=useRef({value,onStep,onSet});latest.current={value,onStep,onSet};
  const pending=useRef(0);
  const step=(delta:number)=>{tick();onStep(delta)};
  const responder=useMemo(()=>PanResponder.create({
   onStartShouldSetPanResponder:()=>true,
+  // Android: let the page's scroll view take the touch back when the finger moves up or down.
+  onShouldBlockNativeResponder:()=>false,
   onMoveShouldSetPanResponder:(_,g)=>Math.abs(g.dx)>Math.abs(g.dy),
   // Let the page scroll unless the finger is already sliding sideways.
   onPanResponderTerminationRequest:(_,g)=>Math.abs(g.dx)<SLIDE_START,
@@ -45,7 +47,9 @@ function Counter({label,value,onStep,theme,fill}:{label:string;value:number;onSt
   onPanResponderRelease:(_,g)=>{const d=pending.current;pending.current=0;setHeld(false);setPreview(null);if(Math.abs(g.dx)<SLIDE_START&&Math.abs(g.dy)<SLIDE_START){tick();latest.current.onStep(1)}else if(d)latest.current.onStep(d)},
   onPanResponderTerminate:()=>{pending.current=0;setHeld(false);setPreview(null)},
  }),[]);
- const commit=()=>{setTyping(false);if(/^\d+$/.test(draft)){const n=Math.min(100000,Number(draft));if(n!==latest.current.value)latest.current.onStep(n-latest.current.value)}};
+ // Typed counts apply on every keystroke, so leaving with the Android back button never loses one.
+ const typed=(text:string)=>{const digits=text.replace(/\D/g,'');setDraft(digits);if(digits)latest.current.onSet(Math.min(100000,Number(digits)))};
+ const commit=()=>setTyping(false);
  const shown=value+(preview??0);
  const small=(delta:number)=><Pressable key={delta} accessibilityRole="button" accessibilityLabel={(delta>0?'Add ':'Take back ')+Math.abs(delta)+' '+label} disabled={delta<0&&value===0} onPress={()=>step(delta)} style={({pressed})=>({flex:1,minHeight:50,borderRadius:12,alignItems:'center',justifyContent:'center',backgroundColor:pressed?theme.line:theme.panel,opacity:delta<0&&value===0?.4:1})}><Text style={{color:theme.text,fontSize:22,fontFamily:DISPLAY_BOLD}}>{delta>0?'+':'−'}{Math.abs(delta)}</Text></Pressable>;
  return <View style={{gap:8}}>
@@ -57,7 +61,7 @@ function Counter({label,value,onStep,theme,fill}:{label:string;value:number;onSt
    <Text maxFontSizeMultiplier={1.2} style={{color:'#fff',fontSize:68,lineHeight:72,fontFamily:DISPLAY,fontVariant:['tabular-nums'],includeFontPadding:false}}>{shown}</Text>
   </View>
   {typing?<View style={{flexDirection:'row',gap:8}}>
-   <TextInput autoFocus accessibilityLabel={`Type ${label} count`} keyboardType="number-pad" returnKeyType="done" selectTextOnFocus value={draft} onChangeText={v=>setDraft(v.replace(/\D/g,''))} onSubmitEditing={commit} onBlur={commit} style={{flex:3,minHeight:50,borderRadius:12,borderWidth:2,borderColor:theme.text,backgroundColor:theme.surface,color:theme.text,fontSize:26,fontFamily:DISPLAY_BOLD,textAlign:'center'}}/>
+   <TextInput autoFocus accessibilityLabel={`Type ${label} count`} keyboardType="number-pad" returnKeyType="done" selectTextOnFocus value={draft} onChangeText={typed} onSubmitEditing={commit} onBlur={commit} style={{flex:3,minHeight:50,borderRadius:12,borderWidth:2,borderColor:theme.text,backgroundColor:theme.surface,color:theme.text,fontSize:26,fontFamily:DISPLAY_BOLD,textAlign:'center'}}/>
    <Pressable accessibilityRole="button" accessibilityLabel={`Save ${label} count`} onPress={commit} style={{flex:1,minHeight:50,borderRadius:12,alignItems:'center',justifyContent:'center',backgroundColor:theme.tint}}><Text style={{color:theme.onTint,fontSize:16,fontWeight:'800'}}>Done</Text></Pressable>
   </View>:<View style={{flexDirection:'row',gap:8}}>{small(-1)}{small(5)}{small(10)}
    <Pressable accessibilityRole="button" accessibilityLabel={`Type a number for ${label}`} onPress={()=>{setDraft(value?String(value):'');setTyping(true)}} style={({pressed})=>({flex:1,minHeight:50,borderRadius:12,alignItems:'center',justifyContent:'center',backgroundColor:pressed?theme.line:theme.panel})}><Text style={{color:theme.text,fontSize:22,fontFamily:DISPLAY_BOLD}}>123</Text></Pressable>
@@ -72,19 +76,24 @@ export default function MatchCapture(){
  const field=fieldSize(contentWidth,height);
  const record=records.find(r=>r.entry.id===id);
  const [payload,setPayload]=useState<Payload|null>(null),[mirror,setMirror]=useState(false),[saving,setSaving]=useState(false),[submitting,setSubmitting]=useState(false),[error,setError]=useState(''),[reseeded,setReseeded]=useState(false);
- const latest=useRef<Payload|null>(null),loaded=useRef<string|null>(null),reseeding=useRef(false),saveVersion=useRef(0),breakageY=useRef(0),scroll=useRef<{scrollTo:(o:{y:number;animated:boolean})=>void}>(null);
+ const saveTimer=useRef<ReturnType<typeof setTimeout>|null>(null),flushRef=useRef<()=>void>(()=>undefined);
+ const latest=useRef<Payload|null>(null),loaded=useRef<string|null>(null),reseeding=useRef(false),saveVersion=useRef(0),breakageY=useRef(0),scroll=useRef<{scrollTo:(o:{y:number;animated:boolean})=>void;scrollToEnd:(o:{animated:boolean})=>void}>(null);
  // A fully uploaded copy older than the server is reseeded before the form opens. Never
  // once editing has started: that would put the server's base under the screen's older values.
  const stale=!reseeded&&loaded.current!==id&&staleAcknowledgedCopy(record,bundle?.entries.find(e=>e.id===id));
  useEffect(()=>{if(!stale||reseeding.current)return;reseeding.current=true;void claimReport(id).catch(()=>undefined).finally(()=>{reseeding.current=false;setReseeded(true)})},[stale,id]);
  useEffect(()=>{if(record&&!stale&&loaded.current!==id){loaded.current=id;const p={...record.entry.payload,breakage_issues:initialBreakageIssues(record.entry.payload),defense_level:record.entry.payload.defense_level??5};latest.current=p;setPayload(p)}},[id,record,stale]);
+ // Every edit shows at once; the device copy is written a moment later so quick taps and typing never wait on storage.
+ useEffect(()=>{const sub=AppState.addEventListener('change',state=>{if(state!=='active')flushRef.current()});return()=>{sub.remove();flushRef.current()}},[]);
  if(!record||!payload||!bundle)return <Screen><Label theme={theme} muted>Loading…</Label></Screen>;
  if(!canEditReport(viewer,record.entry,record))return <Screen><Label theme={theme}>Your role can only view this report.</Label><Button title="View report" theme={theme} onPress={()=>router.replace({pathname:'/submission/[id]',params:{id}})}/></Screen>;
  const team=bundle.teams.find(t=>t.id===record.entry.team_id),match=bundle.matches.find(m=>m.id===record.entry.match_id);
  const metadata=payload.manual_match as {stage:string;label:string|null;alliance:'red'|'blue'}|null;
  const alliance:'red'|'blue'=metadata?.alliance??(match?.red_teams.includes(record.entry.team_id)?'red':'blue');
  const noShow=payload.no_show===true,editing=record.entry.status==='submitted',broke=payload.robot_broke===true;
- const change=(next:Payload)=>{latest.current=next;setPayload(next);setSaving(true);setError('');const token=++saveVersion.current;void saveDraft(id,next).then(()=>{if(token===saveVersion.current)setSaving(false)}).catch(e=>{if(token===saveVersion.current){setSaving(false);setError(friendlyError(e))}})};
+ const persist=()=>{if(saveTimer.current)clearTimeout(saveTimer.current);saveTimer.current=null;const next=latest.current;if(!next)return;const token=++saveVersion.current;void saveDraft(id,next).then(()=>{if(token===saveVersion.current)setSaving(false)}).catch(e=>{if(token===saveVersion.current){setSaving(false);setError(friendlyError(e))}})};
+ flushRef.current=()=>{if(saveTimer.current)persist()};
+ const change=(next:Payload)=>{latest.current=next;setPayload(next);setSaving(true);setError('');if(saveTimer.current)clearTimeout(saveTimer.current);saveTimer.current=setTimeout(persist,400)};
  const set=(key:string,value:unknown)=>change({...latest.current!,[key]:value});
  const clamp=(n:number)=>Math.max(0,Math.min(100000,n));
  const score=(period:'auto'|'teleop',key:'shoot'|'ferry',delta:number)=>{const old=latest.current![period] as Record<string,number>;change({...latest.current!,[period]:{...old,[key]:clamp((old?.[key]??0)+delta)}})};
@@ -94,22 +103,22 @@ export default function MatchCapture(){
  // A robot can break at any moment, so this stays in the footer and jumps to the details.
  const reportBreak=()=>{if(!broke){void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(()=>undefined);toggleBroke(true)}setTimeout(()=>scroll.current?.scrollTo({y:Math.max(0,breakageY.current-12),animated:true}),50)};
  // Background autosave must never block Submit: the final save writes the latest values anyway.
- const submit=async()=>{if(submitting)return;setSubmitting(true);try{await saveDraft(id,normalizeRebuilt(latest.current!),true);void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(()=>undefined);router.replace({pathname:'/submission/[id]',params:{id}})}catch(e){setError(friendlyError(e))}finally{setSubmitting(false)}};
+ const submit=async()=>{if(submitting)return;setSubmitting(true);if(saveTimer.current)clearTimeout(saveTimer.current);saveTimer.current=null;try{await saveDraft(id,normalizeRebuilt(latest.current!),true);setSaving(false);void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(()=>undefined);if(editing&&router.canGoBack())router.back();else router.replace({pathname:'/submission/[id]',params:{id}})}catch(e){setError(friendlyError(e))}finally{setSubmitting(false)}};
  const fill=ALLIANCE_FILL[alliance];
  // Exact column widths: flexible ones keep their stacked width when the phone turns to landscape.
  const half=wide?Math.floor((contentWidth-20)/2):contentWidth;
  const heading=(text:string)=><Text accessibilityRole="header" style={{color:theme.text,fontSize:26,fontFamily:DISPLAY_BOLD,marginTop:14}}>{text}</Text>;
- const period=(key:'auto'|'teleop')=>{const sc=payload[key] as {shoot:number;ferry:number};return <View style={{gap:12}}>{heading(key==='auto'?'Auto':'Teleop')}{(['shoot','ferry'] as const).map(k=><Counter key={k} label={k==='shoot'?'Scored':'Ferried'} value={sc[k]??0} fill={fill} theme={theme} onStep={d=>score(key,k,d)}/>)}{key==='teleop'?<Counter label="Fouls" value={Number(payload.fouls??0)} fill={theme.graphite} theme={theme} onStep={d=>set('fouls',clamp(Number(latest.current!.fouls??0)+d))}/>:null}</View>};
+ const period=(key:'auto'|'teleop')=>{const sc=payload[key] as {shoot:number;ferry:number};return <View style={{gap:12}}>{heading(key==='auto'?'Auto':'Teleop')}{(['shoot','ferry'] as const).map(k=><Counter key={k} label={k==='shoot'?'Scored':'Ferried'} value={sc[k]??0} fill={fill} theme={theme} onStep={d=>score(key,k,d)} onSet={n=>score(key,k,n-(((latest.current![key] as Record<string,number>)?.[k])??0))}/>)}{key==='teleop'?<Counter label="Fouls" value={Number(payload.fouls??0)} fill={theme.graphite} theme={theme} onStep={d=>set('fouls',clamp(Number(latest.current!.fouls??0)+d))} onSet={n=>set('fouls',clamp(n))}/>:null}</View>};
  const footer=<>{error?<Text accessibilityRole="alert" style={{color:theme.danger}}>{error}</Text>:null}<View style={{flexDirection:'row',gap:8}}>
-  {!noShow?<Pressable accessibilityRole="button" accessibilityLabel={broke?'Robot broke. Go to breakage details':'Robot broke'} onPress={reportBreak} style={({pressed})=>({flex:1,minHeight:compactHeight?46:54,borderRadius:14,alignItems:'center',justifyContent:'center',borderWidth:2,borderColor:theme.warning,backgroundColor:broke?theme.warning:pressed?theme.panel:'transparent'})}><Text style={{color:broke?theme.bg:theme.warning,fontSize:16,fontWeight:'800'}}>{broke?'Broke ✓':'Robot broke'}</Text></Pressable>:null}
+  {!noShow?<Pressable accessibilityRole="button" accessibilityLabel={broke?'Robot broke. Go to breakage details':'Robot broke'} onPress={reportBreak} style={({pressed})=>({flex:1,minHeight:compactHeight?46:54,borderRadius:14,alignItems:'center',justifyContent:'center',borderWidth:2,borderColor:theme.warning,backgroundColor:broke?theme.warning:pressed?theme.panel:'transparent'})}><Text maxFontSizeMultiplier={1.4} style={{color:broke?theme.bg:theme.warning,fontSize:16,fontWeight:'800'}}>{broke?'Broke ✓':'Robot broke'}</Text></Pressable>:null}
   <Button title={submitting?'Saving…':editing?'Save changes':'Submit report'} theme={theme} disabled={submitting} onPress={()=>void submit()} style={{flex:1.6,minHeight:compactHeight?46:54,paddingVertical:compactHeight?8:14}}/>
  </View></>;
  return <Screen scrollRef={scroll} footerInset pinFooter footer={footer}>
   <View style={{flexDirection:'row',alignItems:'center',gap:14}}>
    <TeamTag label={team?.displayNumber??'?'} alliance={alliance} size="lg" theme={theme}/>
    <View style={{flex:1,minWidth:0}}>
-    <Text numberOfLines={1} style={{color:theme.text,fontSize:24,fontFamily:DISPLAY_BOLD}}>{metadata?manualMatchLabel(metadata):match?matchLabel(match):'Match'}</Text>
-    <Text numberOfLines={1} style={{color:alliance==='red'?theme.red:theme.blue,fontSize:14,fontWeight:'700'}}>{alliance==='red'?'Red':'Blue'} alliance{editing?' · editing':''}</Text>
+    <Text numberOfLines={2} maxFontSizeMultiplier={1.5} style={{color:theme.text,fontSize:24,fontFamily:DISPLAY_BOLD}}>{metadata?manualMatchLabel(metadata):match?matchLabel(match):'Match'}</Text>
+    <Text numberOfLines={1} maxFontSizeMultiplier={1.5} style={{color:alliance==='red'?theme.red:theme.blue,fontSize:14,fontWeight:'700'}}>{alliance==='red'?'Red':'Blue'} alliance{editing?' · editing':''}</Text>
    </View>
    <Status label={saving?'Saving':error?'Not saved':'Saved'} tone={saving?'quiet':error?'bad':'ok'} theme={theme}/>
   </View>
@@ -124,7 +133,7 @@ export default function MatchCapture(){
   {!noShow&&<>
    <View style={{...field,maxWidth:'100%',alignSelf:'center',backgroundColor:'#fff',borderRadius:14,overflow:'hidden'}}>
     <Image source={require('../../assets/2026-field-map.png')} accessibilityLabel={alliance+' alliance field'} style={{position:'absolute',width:'100%',height:'100%',resizeMode:'stretch',transform:[{rotate:alliance==='blue'?'180deg':'0deg'},{scaleX:mirror?-1:1}]}}/>
-    {spots.map((spot,index)=>{const on=payload.starting_spot===spot.id;return <View key={spot.id} pointerEvents="none" style={{position:'absolute',left:((mirror?spot.mx:spot.x)+'%') as `${number}%`,top:((mirror?spot.my:spot.y)+'%') as `${number}%`,width:24,height:24,transform:[{translateX:-12},{translateY:-12}],borderRadius:12,backgroundColor:on?fill:'#fff',borderWidth:2,borderColor:on?'#fff':fill,justifyContent:'center'}}><Text style={{color:on?'#fff':'#14171c',fontSize:12,textAlign:'center',fontWeight:'800'}}>{index+1}</Text></View>})}
+    {spots.map((spot,index)=>{const on=payload.starting_spot===spot.id;return <View key={spot.id} pointerEvents="none" style={{position:'absolute',left:((mirror?spot.mx:spot.x)+'%') as `${number}%`,top:((mirror?spot.my:spot.y)+'%') as `${number}%`,width:24,height:24,transform:[{translateX:-12},{translateY:-12}],borderRadius:12,backgroundColor:on?fill:'#fff',borderWidth:2,borderColor:on?'#fff':fill,justifyContent:'center'}}><Text maxFontSizeMultiplier={1} style={{color:on?'#fff':'#14171c',fontSize:12,textAlign:'center',fontWeight:'800'}}>{index+1}</Text></View>})}
    </View>
    <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{spots.map((spot,index)=><View key={spot.id} style={{width:'48%',flexGrow:1}}><Choice label={`${index+1}  ${spot.label}`} selected={payload.starting_spot===spot.id} theme={theme} onPress={()=>set('starting_spot',payload.starting_spot===spot.id?null:spot.id)}/></View>)}</View>
 
@@ -151,6 +160,6 @@ export default function MatchCapture(){
     <Label theme={theme} muted>Who they defended, up to 3</Label><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{bundle.teams.filter(t=>t.id!==team?.id&&(!match||(match.red_teams.includes(team?.id??'')?match.blue_teams:match.red_teams).includes(t.id))).map(t=><Choice key={t.id} label={t.displayNumber} selected={(payload.defended_teams as string[]??[]).includes(t.id)} theme={theme} onPress={()=>{const old=payload.defended_teams as string[]??[];if(!old.includes(t.id)&&old.length>=3)return;set('defended_teams',old.includes(t.id)?old.filter(v=>v!==t.id):[...old,t.id])}}/>)}</View>
    </>}
   </>}
-  <Input label="Comments" theme={theme} multiline value={String(payload.comments??'')} onChangeText={v=>set('comments',v)} placeholder="Anything the numbers won't show"/>
+  <Input label="Comments" theme={theme} onFocus={()=>setTimeout(()=>scroll.current?.scrollToEnd({animated:true}),300)} multiline value={String(payload.comments??'')} onChangeText={v=>set('comments',v)} placeholder="Anything the numbers won't show"/>
  </Screen>;
 }

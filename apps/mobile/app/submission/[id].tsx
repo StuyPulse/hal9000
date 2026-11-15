@@ -6,6 +6,7 @@ import {useLocalSearchParams,useRouter} from 'expo-router';
 import QRCode from 'react-native-qrcode-svg';
 import * as Crypto from 'expo-crypto';
 import {useApp} from '../../src/core/context';
+import {useLayout} from '../../src/components/layout';
 import {Screen} from '../../src/components/Screen';
 import {Button,Card,DISPLAY_BOLD,Label,Section,Status,TeamTag} from '../../src/components/ui';
 import {reportGroups,qrSize} from '../../src/features/reportDetail';
@@ -18,6 +19,7 @@ import {openAssignments} from '../../src/core/assignments';
 import {staleAcknowledgedCopy} from '../../src/core/sync-model';
 export default function Submission(){
  const {id}=useLocalSearchParams<{id:string}>();
+ const {largeText}=useLayout();
  const {bundle,records,theme,viewer,deleteLocalDraft,claimReport,deleteReport,createDraft,sync,syncing,online}=useApp();
  const router=useRouter();
  const local=records.find(r=>r.entry.id===id),server=bundle?.entries.find(e=>e.id===id);
@@ -57,7 +59,7 @@ export default function Submission(){
   {local&&entry.status==='submitted'&&local.status!=='synced'&&!viewer?.demo&&<Button title={syncing?'Syncing…':online?'Sync now':'Sync when online'} icon="sync" secondary theme={theme} disabled={syncing||!online} onPress={()=>void sync()}/>}
   {canEditReport(viewer,entry,local)&&<Button title={opening&&!nextAssignment?'Opening…':'Edit report'} secondary={Boolean(nextAssignment)} disabled={opening} theme={theme} onPress={()=>void edit()}/>}
   {entry.status==='submitted'&&Boolean(entry.payload.manual_match)&&viewer&&local?.origin!=='relay'&&(['admin','developer'].includes(viewer.role)||entry.scout_user_id===viewer.userId)&&<Button title="Correct match details" secondary theme={theme} onPress={()=>router.push({pathname:'/edit-manual',params:{id}})}/>}
-  {reportGroups(entry.entry_type,entry.payload,id=>teamOf(id)?.displayNumber??'Unknown team').map(group=><Section key={group.title} title={group.title} theme={theme}><Card theme={theme}>{group.rows.map(row=><View key={row.label} style={{flexDirection:'row',justifyContent:'space-between',gap:12}}><Text style={{color:theme.muted,fontSize:15,flexShrink:1}}>{row.label}</Text><Text selectable style={{color:theme.text,fontSize:15,fontWeight:'700',flex:1,textAlign:'right',fontVariant:['tabular-nums']}}>{row.value}</Text></View>)}</Card></Section>)}
+  {reportGroups(entry.entry_type,entry.payload,id=>teamOf(id)?.displayNumber??'Unknown team').map(group=><Section key={group.title} title={group.title} theme={theme}><Card theme={theme}>{group.rows.map(row=><View key={row.label} style={{flexDirection:largeText?'column':'row',justifyContent:'space-between',gap:largeText?2:12}}><Text style={{color:theme.muted,fontSize:15,flexShrink:1}}>{row.label}</Text><Text selectable style={{color:theme.text,fontSize:15,fontWeight:'700',flex:largeText?0:1,textAlign:largeText?'left':'right',fontVariant:['tabular-nums']}}>{row.value}</Text></View>)}</Card></Section>)}
   {entry.entry_type==='pit'&&typeof entry.payload.auto_routines_drawing==='string'&&entry.payload.auto_routines_drawing.includes('<svg')&&<Section title="Autonomous routes" theme={theme}><View style={{aspectRatio:1380/674,backgroundColor:'#fff',borderRadius:12,overflow:'hidden'}}><SvgXml xml={entry.payload.auto_routines_drawing} width="100%" height="100%"/></View></Section>}
   {local&&entry.status==='submitted'&&!local.reviewRequired&&local.status!=='synced'&&<Section title="Send without Wi-Fi" theme={theme}>
    <Button title="Share by QR" icon="qr" theme={theme} onPress={()=>router.push('/share-qr')}/>
@@ -72,7 +74,7 @@ export default function Submission(){
   </Section>}
   <Section title="Details" theme={theme}>
    <Card theme={theme}>
-    {[['By',bundle?.profiles?.[entry.scout_user_id]??'Scout'],['Submitted',entry.submitted_at?new Date(entry.submitted_at).toLocaleString():'Not yet'],entry.updated_at?['Updated',new Date(entry.updated_at).toLocaleString()+((entry as typeof entry&{last_edited_by?:string}).last_edited_by?' by '+(bundle?.profiles?.[(entry as typeof entry&{last_edited_by:string}).last_edited_by]??'Scout'):'')]:null,local?['Revision',`${local.revision} (cloud has ${local.acknowledgedRevision??'none'})`]:null,['ID',entry.id]].filter((r):r is string[]=>Boolean(r)).map(([label,value])=><View key={label} style={{flexDirection:'row',justifyContent:'space-between',gap:12}}><Text style={{color:theme.muted,fontSize:14}}>{label}</Text><Text selectable style={{color:theme.text,fontSize:14,flex:1,textAlign:'right'}}>{value}</Text></View>)}
+    {[['By',bundle?.profiles?.[entry.scout_user_id]??'Scout'],['Submitted',entry.submitted_at?new Date(entry.submitted_at).toLocaleString():'Not yet'],entry.updated_at?['Updated',new Date(entry.updated_at).toLocaleString()+((entry as typeof entry&{last_edited_by?:string}).last_edited_by?' by '+(bundle?.profiles?.[(entry as typeof entry&{last_edited_by:string}).last_edited_by]??'Scout'):'')]:null,local?['Revision',`${local.revision} (cloud has ${local.acknowledgedRevision??'none'})`]:null,['ID',entry.id]].filter((r):r is string[]=>Boolean(r)).map(([label,value])=><View key={label} style={{flexDirection:largeText?'column':'row',justifyContent:'space-between',gap:largeText?2:12}}><Text style={{color:theme.muted,fontSize:14}}>{label}</Text><Text selectable style={{color:theme.text,fontSize:14,flex:largeText?0:1,textAlign:largeText?'left':'right'}}>{value}</Text></View>)}
    </Card>
    <Button title={showRaw?'Hide raw data':'Show raw data'} secondary theme={theme} onPress={()=>setShowRaw(!showRaw)}/>
    {showRaw&&<Card theme={theme}><Text selectable style={{color:theme.muted,fontSize:12,fontFamily:Platform.select({ios:'Courier',default:'monospace'})}}>{JSON.stringify(entry.payload,null,2)}</Text></Card>}

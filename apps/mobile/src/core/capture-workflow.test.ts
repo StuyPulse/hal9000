@@ -32,7 +32,7 @@ test('comment-only edit retains legacy reliability issues and timestamp',()=>{
 });
 test('blank issues do not assert intake failure and timestamps mirror website normalization',()=>{
  assert.deepEqual(normalizeRebuilt({robot_broke:true,breakage_issues:[{issue:null,timestamp:''}]}).breakage_issues,[]);
- assert.equal(normalizeMatchTimestamp('1:9'),'1:09');assert.equal(normalizeMatchTimestamp('1:99'),'1:59');assert.equal(normalizeMatchTimestamp(''),'');
+ assert.equal(normalizeMatchTimestamp('1:9'),'1:09');assert.equal(normalizeMatchTimestamp('1:99'),'1:59');assert.equal(normalizeMatchTimestamp(''),'');assert.equal(normalizeMatchTimestamp('120'),'1:20');assert.equal(normalizeMatchTimestamp('45'),'0:45');assert.equal(normalizeMatchTimestamp('90'),'1:30');assert.equal(normalizeMatchTimestamp('5'),'0:05');assert.equal(normalizeMatchTimestamp('2:30'),'2:30');
 });
 test('website playoff labels are valid and missing numbered-stage label is not',()=>{
  for(const label of ['2–1','2-1','3','0','0001'])assert.equal(manualMatchMetadataSchema.safeParse({stage:'Semifinal',label,alliance:'red'}).success,true);

@@ -24,7 +24,7 @@ export function Screen({ children, scroll = true, scrollEnabled = true, scrollRe
   const inlineFooter = inlineActions && scroll && !pinFooter;
   const practiceNotice=viewer?.demo?<Text style={{alignSelf:'center',backgroundColor:theme.panel,color:theme.warning,fontSize:12,fontWeight:'700',overflow:'hidden',borderRadius:10,paddingHorizontal:10,paddingVertical:compactHeight?2:4}}>Practice mode</Text>:null;
   const action = footer ? <View style={{ paddingHorizontal: gutter, paddingTop: compactHeight ? 6 : 12, paddingBottom: footerInset ? Math.max(compactHeight ? 6 : 12, insets.bottom) : compactHeight ? 6 : 12, gap: 8, backgroundColor: theme.bg }}><View style={{ ...column, width: Math.max(0, column.width - gutter * 2), gap: 8 }}>{footer}</View></View> : null;
-  return <KeyboardAvoidingView style={{ flex: 1, backgroundColor: theme.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={headerHeight}>
+  return <KeyboardAvoidingView style={{ flex: 1, backgroundColor: theme.bg }} behavior="padding" keyboardVerticalOffset={headerHeight}>
     <View style={{ flex: 1, minHeight: 0, paddingLeft: insets.left, paddingRight: insets.right, paddingTop: topInset ? insets.top : 0 }}>
       {!scroll?practiceNotice:null}
       {error && <Pressable accessibilityRole="button" accessibilityLabel={`${error} Dismiss notice`} onPress={dismissError} style={{ backgroundColor: theme.panel, padding: 12, minHeight: 48 }}><Text accessibilityLiveRegion="polite" style={{ color: theme.danger }}>{error}</Text></Pressable>}

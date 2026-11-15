@@ -23,10 +23,11 @@ type Finished = { code: string; saved: number; alreadyHere: number; rejected: { 
 export default function Scanner() {
   const { viewer, bundle, theme, receiveEntry, receiveEntries, records, sync, online } = useApp();
   const { wide, compactHeight, height, contentWidth } = useLayout();
-  const [permission, requestPermission] = useCameraPermissions();
+  const [permission, requestPermission, getPermission] = useCameraPermissions();
   const focused = useIsFocused();
   const [appActive, setAppActive] = useState(AppState.currentState === 'active');
-  useEffect(() => { const listener = AppState.addEventListener('change', state => setAppActive(state === 'active')); return () => listener.remove(); }, []);
+  // Re-read the camera permission on return, so allowing it in Settings takes effect without reopening the screen.
+  useEffect(() => { const listener = AppState.addEventListener('change', state => { setAppActive(state === 'active'); if (state === 'active') void getPermission().catch(() => undefined); }); return () => listener.remove(); }, [getPermission]);
   const [progress, setProgress] = useState('Point at a scout\'s code');
   const [torch, setTorch] = useState(false);
   const [paused, setPaused] = useState(false);

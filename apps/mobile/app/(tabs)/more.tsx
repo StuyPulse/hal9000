@@ -24,7 +24,7 @@ export default function More(){
  const row=([label,path,icon]:Route)=><ListRow key={path} theme={theme} title={label} lead={<AppIcon name={icon} color={theme.muted} size={20}/>} onPress={()=>router.push(path as never)}/>;
  return <Screen>
   <List theme={theme}>
-   <ListRow theme={theme} title={viewer?.displayName??'Signed in'} detail={viewer?.role?`${viewer.role[0].toUpperCase()+viewer.role.slice(1)} · Settings`:'Settings'} lead={<View style={{width:40,height:40,borderRadius:20,backgroundColor:theme.graphite,alignItems:'center',justifyContent:'center'}}><Text style={{color:'#fff',fontSize:17,fontWeight:'800'}}>{(viewer?.displayName??'?').trim()[0]?.toUpperCase()}</Text></View>} accessibilityLabel="Settings" onPress={()=>router.push('/settings')}/>
+   <ListRow theme={theme} title={viewer?.displayName??'Signed in'} detail={viewer?.role?`${viewer.role[0].toUpperCase()+viewer.role.slice(1)} · Settings`:'Settings'} lead={<View style={{width:40,height:40,borderRadius:20,backgroundColor:theme.graphite,alignItems:'center',justifyContent:'center'}}><Text maxFontSizeMultiplier={1.2} style={{color:'#fff',fontSize:17,fontWeight:'800'}}>{(viewer?.displayName??'?').trim()[0]?.toUpperCase()}</Text></View>} accessibilityLabel="Settings" onPress={()=>router.push('/settings')}/>
   </List>
   {groups.filter(g=>!g.roles||g.roles.includes(viewer?.role??'')).map(group=>({...group,routes:group.routes.filter(([,,,show])=>!show||show(viewer))})).filter(group=>group.routes.length).map(group=><View key={group.title} style={{gap:8}}>
    <GroupLabel theme={theme}>{group.title}</GroupLabel>

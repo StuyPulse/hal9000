@@ -8,12 +8,10 @@ import {useApp} from '../../src/core/context';
 import {Screen} from '../../src/components/Screen';
 import {ALLIANCE_FILL,Button,DISPLAY,DISPLAY_BOLD,GroupLabel,Label,List,ListRow,Status,TeamTag} from '../../src/components/ui';
 import {eventEntries} from '../../src/core/report-overlay';
-import {compareMatches,matchLabel} from '../../src/features/stats';
+import {compareMatches,matchLabel,shortMatchLabel} from '../../src/features/stats';
 import {openAssignments} from '../../src/core/assignments';
 import {toSendCount} from '../../src/core/sync-model';
-import type {Match} from '../../src/core/types';
 
-const short=(m:Match)=>`${m.match_type==='qualification'?'Q':m.match_type==='practice'?'P':'E'}${m.match_number}`;
 
 export default function Home(){
  const {wide,contentWidth,compactHeight}=useLayout();
@@ -33,8 +31,9 @@ export default function Home(){
    mineMatches:new Set(bundle.assignments.map(a=>a.match_id)),
    toSend:toSendCount(records,bundle.event.id,viewer.role),
    drafts:mine.filter(r=>r.entry.status==='draft').length,
-   submitted:mine.filter(r=>r.entry.status==='submitted'&&r.entry.entry_type==='match').length,
-   submittedAll:mine.filter(r=>r.entry.status==='submitted').length,
+   // Count this scout's reports already in the cloud too, not only the copies still on this phone.
+   submitted:all.filter(e=>e.scout_user_id===viewer.userId&&e.entry_type==='match').length,
+   submittedAll:all.filter(e=>e.scout_user_id===viewer.userId).length,
    pit:covered('pit'),pre:covered('pre_scout'),
    recent:[...mine].sort((a,b)=>b.changedAt.localeCompare(a.changedAt)).slice(0,3),
   };
@@ -69,8 +68,8 @@ export default function Home(){
   </View>
 
   {data.matches.length?<ScrollView horizontal showsHorizontalScrollIndicator={false} style={{flexGrow:0,marginHorizontal:-4}} contentContainerStyle={{gap:6,paddingHorizontal:4}} contentOffset={{x:Math.max(0,data.matches.indexOf(data.onField!)-1)*62,y:0}}>
-   {data.matches.map(m=>{const now=m===data.onField,played=m.status==='played',mine=data.mineMatches.has(m.id);return <Pressable key={m.id} accessibilityRole="button" accessibilityLabel={`${matchLabel(m)}${now?', next on the field':''}${mine?', you scout this match':''}`} onPress={()=>router.push({pathname:'/(tabs)/schedule',params:{match:m.id}})} style={{width:56,height:56,borderRadius:14,alignItems:'center',justifyContent:'center',backgroundColor:now?theme.text:theme.surface,opacity:played?.45:1}}>
-    <Text style={{color:now?theme.bg:theme.text,fontSize:22,fontFamily:DISPLAY_BOLD}}>{short(m)}</Text>
+   {data.matches.map(m=>{const now=m===data.onField,played=m.status==='played',mine=data.mineMatches.has(m.id);return <Pressable key={m.id} accessibilityRole="button" accessibilityLabel={`${matchLabel(m)}${now?', next on the field':''}${mine?', you scout this match':''}`} onPress={()=>router.push({pathname:'/(tabs)/schedule',params:{match:m.id}})} style={{minWidth:56,height:56,paddingHorizontal:10,borderRadius:14,alignItems:'center',justifyContent:'center',backgroundColor:now?theme.text:theme.surface,opacity:played?.45:1}}>
+    <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={{color:now?theme.bg:theme.text,fontSize:22,fontFamily:DISPLAY_BOLD}}>{shortMatchLabel(m)}</Text>
     {mine?<View style={{position:'absolute',bottom:7,width:16,height:3,borderRadius:2,backgroundColor:now?theme.bg:theme.text}}/>:null}
    </Pressable>})}
   </ScrollView>:null}

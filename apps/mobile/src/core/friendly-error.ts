@@ -32,3 +32,8 @@ export function friendlyError(error: unknown, fallback = GENERIC_ERROR): string 
   if (TECHNICAL.test(text) || text.length > 180) return fallback;
   return text;
 }
+
+/** A "can't reach the network" message, which stops being true once the phone is back online. */
+export function isConnectionError(message: string | null | undefined): boolean {
+  return Boolean(message) && /^No connection\.|network request failed|failed to fetch|fetch failed|networkerror|internet connection appears|network is unreachable|could not connect/i.test(message!);
+}

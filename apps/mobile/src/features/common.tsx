@@ -87,7 +87,7 @@ export function TeamPicker({ theme, teams, value, onChange, markedIds = [], mark
   const selected = sorted.find((team) => team.id === value);
   const results = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return sorted.filter((team) => !needle || `${team.number} ${team.displayNumber} ${team.name}`.toLowerCase().includes(needle)).slice(0, 8);
+    return sorted.filter((team) => !needle || `${team.number} ${team.displayNumber} ${team.name}`.toLowerCase().includes(needle));
   }, [query, sorted]);
   return (
     <View style={{ gap: 8 }}>
