@@ -1,5 +1,7 @@
 "use client";
 
+import { useTeamFilter } from "./team-filter";
+
 import { TeamTag } from "@/components/team-tag";
 import { teamNumberLabel } from "@/lib/tba-team-identity";
 
@@ -54,7 +56,7 @@ const overviewSections = [
 
 export function SummaryTable({ eventKey, rows, sort, dir }: { eventKey: string; rows: Row[]; sort: string; dir: string }) {
   const [group, setGroup] = useState("overview");
-  const [teamFilter, setTeamFilter] = useState("");
+  const [teamFilter, setTeamFilter] = useTeamFilter();
   const [sortKey, setSortKey] = useState(sortOptions.some((option) => option.key === sort) ? sort : "rank");
   const [direction, setDirection] = useState<"asc" | "desc">(dir === "desc" ? "desc" : "asc");
   const [mobileView, setMobileView] = useState<"cards" | "table">("cards");

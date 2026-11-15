@@ -28,6 +28,7 @@ export function Sidebar({ active, canManage, canManageEmailAccess, eventHref, ev
   const collapsed = useSyncExternalStore(subscribeCollapse, readCollapsed, () => false);
   const toggleCollapsed = () => {
     try { window.localStorage.setItem(COLLAPSE_KEY, collapsed ? "0" : "1"); } catch {}
+    if (collapsed) delete document.documentElement.dataset.sidebar; else document.documentElement.dataset.sidebar = "collapsed";
     collapseListeners.forEach((listener) => listener());
   };
   const desktopNavRef = useRef<HTMLElement>(null);

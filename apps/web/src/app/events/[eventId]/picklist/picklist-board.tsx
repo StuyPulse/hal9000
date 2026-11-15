@@ -56,6 +56,13 @@ export function PicklistBoard({ organizationId, eventId, eventKey, userId, canEd
   const [newTagName, setNewTagName] = useState("");
   const newTagColor = useMutableValue("#60a5fa");
   const [managerOpen, setManagerOpen] = useState<"tiers" | "tags" | null>(null);
+  // Escape closes the tier and tag manager, like the other popovers.
+  useEffect(() => {
+    if (!managerOpen) return;
+    const close = (event: KeyboardEvent) => { if (event.key === "Escape") setManagerOpen(null); };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [managerOpen]);
   const [activeTagIds, setActiveTagIds] = useState<string[]>([]);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dropTargetId, setDropTargetId] = useState<string | null>(null);
@@ -292,6 +299,8 @@ export function PicklistBoard({ organizationId, eventId, eventKey, userId, canEd
   async function restoreRevision(revision: Revision) {
     if (!canEdit) return;
     if (!revisions.some((item) => item.id === revision.id)) return;
+    // One click rewrites the shared picklist for everyone, so ask first.
+    if (!window.confirm(`Restore the picklist to the ${new Date(revision.createdAt).toLocaleString()} version? This changes the shared picklist for everyone. You can restore a newer version afterwards.`)) return;
     setRestoringRevisionId(revision.id);
     const fresh = await loadBoardSince(revision.createdAt);
     if (!fresh) { setRestoringRevisionId(null); setNotice("Could not load the latest picklist. Try again."); return; }

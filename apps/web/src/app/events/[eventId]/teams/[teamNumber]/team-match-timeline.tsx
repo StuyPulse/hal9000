@@ -93,7 +93,7 @@ export function TeamMatchTimeline({ matches, teamNames, organizationId, eventId,
   return <>
     <section className="card st-chart-card">
       <div className="st-card-head">
-        <div><h2>Match timeline</h2><p className="st-sub">{scoutedCount} of {visibleMatches.length} matches scouted</p></div>
+        <div><h2>Match timeline</h2><p className="st-sub">{scoutedCount} of {visibleMatches.length} {visibleMatches.length === 1 ? "match" : "matches"} scouted</p></div>
         <AppSelect className="st-scope" value={matchScope} onValueChange={(value) => { setMatchScope(value as "all" | "competitive" | "practice"); setOpenReport(null); }} ariaLabel="Match timeline scope" options={[{ value: "all", label: "All matches" }, { value: "competitive", label: "Quals + playoffs" }, { value: "practice", label: "Practice" }]}/>
       </div>
       {sourceError && <p className="error" role="alert">{sourceError}</p>}

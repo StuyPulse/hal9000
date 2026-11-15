@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRef, useState } from "react";
+import { matchesTeamFilter, useTeamFilter } from "./team-filter";
 
 type PreScoutRow = {
   id: string;
@@ -21,14 +22,17 @@ const columns = [
   ["traversal", "Traversal", 220], ["averagePieces", "Average fuel", 120], ["withThem", "With them", 260], ["againstThem", "Against them", 260],
 ] as const;
 
-export function PreScoutTable({ rows }: { rows: PreScoutRow[] }) {
+export function PreScoutTable({ rows: allRows }: { rows: PreScoutRow[] }) {
+  const [teamFilter] = useTeamFilter();
+  const rows = teamFilter.trim() ? allRows.filter((row) => matchesTeamFilter(teamFilter, row.teamNumber, row.teamName)) : allRows;
   const scrollRef = useRef<HTMLDivElement>(null);
   const [scrollLeft, setScrollLeft] = useState(0);
   const colgroup = <colgroup>{columns.map(([key, , width]) => <col key={key} style={{ width }}/>)}</colgroup>;
   const header = <tr>{columns.map(([key, label]) => <th key={key}>{label}</th>)}</tr>;
 
-  const hasReports = rows.some((row) => [row.autos, row.activeShift, row.inactiveShift, row.traversal, row.averagePieces, row.withThem, row.againstThem].some((value) => value !== "—"));
+  const hasReports = allRows.some((row) => [row.autos, row.activeShift, row.inactiveShift, row.traversal, row.averagePieces, row.withThem, row.againstThem].some((value) => value !== "—"));
   if (!hasReports) return <p className="st-empty">No pre-scout reports yet. <Link className="link" href="/scout/pre-scout">Start pre-scouting →</Link></p>;
+  if (!rows.length) return <p className="st-empty">No pre-scout reports for teams that match the filter.</p>;
 
   return <div className="st-table st-prescout-table show-mobile">
     <div className="st-table-head" aria-hidden="true">

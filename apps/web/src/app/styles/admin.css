@@ -316,6 +316,7 @@
 .member-role-editor .app-select { min-width: 9.5rem; }
 .member-role-editor .button { min-height: 40px; padding: 0 12px; font-size: 13px; }
 .member-role-editor .role-save-error { flex-basis: 100%; margin: 0; font-size: 12px; color: rgb(var(--sp-error)); }
+.member-role-editor .role-save-ok { flex-basis: 100%; margin: 0; font-size: 12px; color: rgb(var(--sp-successText)); }
 
 .email-access-list { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
 .email-access-list li { display: flex; align-items: center; gap: 10px; min-height: 48px; border-top: 1px solid rgb(var(--sp-border)); font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }

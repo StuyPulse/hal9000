@@ -3,9 +3,9 @@ import { eventTeamNumber } from "./tba-team-identity";
 import { revalidateTag, unstable_cache } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-type SearchEvent = { key: string; name: string; status: string };
+type SearchEvent = { key: string; name: string; status: string; startsAt: string | null; endsAt: string | null };
 type SearchTeam = { displayNumber?: string; number: number; name: string };
-type EventRow = { event_key: string; name: string; status: string };
+type EventRow = { event_key: string; name: string; status: string; starts_at: string | null; ends_at: string | null };
 type EventTeamRow = { teams: { team_number: number; name: string } | { team_number: number; name: string }[] | null };
 
 const organizationEventsTag = (organizationId: string) => `navigation-events:${organizationId}`;
@@ -16,11 +16,11 @@ function getCachedOrganizationEvents(organizationId: string) {
     const database = createAdminClient();
     const { data, error } = await database
       .from("events")
-      .select("event_key,name,status")
+      .select("event_key,name,status,starts_at,ends_at")
       .eq("organization_id", organizationId)
       .order("starts_at", { ascending: false });
     if (error) throw new Error("Could not load the event search index.");
-    return (data as EventRow[] ?? []).map((event) => ({ key: event.event_key, name: event.name, status: event.status }));
+    return (data as EventRow[] ?? []).map((event) => ({ key: event.event_key, name: event.name, status: event.status, startsAt: event.starts_at, endsAt: event.ends_at }));
   }, ["navigation-events", organizationId], { revalidate: 300, tags: [organizationEventsTag(organizationId)] })();
 }
 

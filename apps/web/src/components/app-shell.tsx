@@ -14,7 +14,7 @@ export async function AppShell({ children, active = "Dashboard" }: { children: R
   const emailAccess = viewer ? await canManageEmailAccess() : false;
   // Without an active event, event pages have nowhere to go, so their links lead to choosing one.
   const eventHref = activeEvent ? `/events/${activeEvent.event_key}` : null;
-  return <div className="shell"><LiveEventSync active={Boolean(activeEvent)}/><Sidebar active={active} canManage={canManage} canManageEmailAccess={emailAccess} eventHref={eventHref} eventName={activeEvent?.name ?? null} eventLink={canManage ? "/events#event-list" : null}/><main className="main">{children}</main></div>;
+  return <div className="shell"><a className="skip-link" href="#main-content">Skip to content</a><LiveEventSync active={Boolean(activeEvent)}/><Sidebar active={active} canManage={canManage} canManageEmailAccess={emailAccess} eventHref={eventHref} eventName={activeEvent?.name ?? null} eventLink={canManage ? "/events#event-list" : null}/><main className="main" id="main-content" tabIndex={-1}>{children}</main></div>;
 }
 
 export async function PageHeader({ eyebrow, title, children }: { eyebrow?: string; title: string; children?: React.ReactNode }) {

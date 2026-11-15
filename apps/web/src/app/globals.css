@@ -10,7 +10,7 @@
     /* One family everywhere; the old display and mono names point at it so existing rules keep working. */
     --font-manrope: var(--font-geist); --font-display: var(--font-geist); --font-dm-mono: var(--font-geist-mono);
     --sp-bg: 228 230 234; --sp-surface: 246 247 249; --sp-elevated: 234 236 240;
-    --sp-text: 12 13 16; --sp-textMuted: 86 92 105; --sp-textFaint: 149 155 170; --sp-border: 220 223 229;
+    --sp-text: 12 13 16; --sp-textMuted: 86 92 105; --sp-textFaint: 96 102 116; --sp-border: 220 223 229;
     --sp-red: 12 13 16; --sp-redHover: 38 41 48; --sp-redPressed: 0 0 0; --sp-onRed: 255 255 255;
     --sp-success: 18 183 106; --sp-successText: 10 138 79; --sp-warning: 245 158 11; --sp-warningText: 168 101 0; --sp-error: 220 38 38;
     --sp-allianceRed: 255 61 85; --sp-allianceBlue: 59 115 255; --sp-redText: 224 35 61; --sp-blueText: 31 85 230; --sp-brand: 75 85 99;

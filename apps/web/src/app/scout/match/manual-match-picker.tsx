@@ -51,7 +51,7 @@ export function ManualMatchPicker({ teams }: { teams: Team[] }) {
       <label htmlFor="manual-team-search">Team</label>
       <input id="manual-team-search" type="search" value={query} onChange={(event) => { setQuery(event.target.value); setSelectedTeamId(""); }} placeholder="Number or name" autoComplete="off" />
       <div className="sc-team-results" role="listbox" aria-label="Matching active-event teams">
-        {results.length ? results.map((team) => <button key={team.id} type="button" role="option" aria-selected={team.id === selectedTeamId} className={team.id === selectedTeamId ? "on" : ""} onClick={() => { setSelectedTeamId(team.id); setQuery(`${teamNumberLabel(team)} · ${team.name}`); }}><b>{teamNumberLabel(team)}</b><span>{team.name}</span></button>) : <p className="muted">No teams at this event match that.</p>}
+        {selectedTeamId ? null : results.length ? results.map((team) => <button key={team.id} type="button" role="option" aria-selected={team.id === selectedTeamId} className={team.id === selectedTeamId ? "on" : ""} onClick={() => { setSelectedTeamId(team.id); setQuery(`${teamNumberLabel(team)} · ${team.name}`); }}><b>{teamNumberLabel(team)}</b><span>{team.name}</span></button>) : <p className="muted">No teams at this event match that.</p>}
       </div>
       {selectedTeam && <p className="sr-only" role="status">Selected {teamNumberLabel(selectedTeam)} · {selectedTeam.name}</p>}
     </div>

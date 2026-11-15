@@ -225,3 +225,8 @@
 @media (prefers-reduced-motion: reduce) {
   .pk-chip, .pk-card, .pk-icon-button, .pk-select, .pk-stats-chevron { transition: none; }
 }
+
+/* Short windows: the tier and tag bar scrolls with the page instead of pinning a third of the screen. */
+@media (max-height: 600px) {
+  .pk-toolbar { position: static; }
+}
