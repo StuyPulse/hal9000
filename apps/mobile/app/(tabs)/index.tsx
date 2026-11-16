@@ -1,6 +1,6 @@
 import {useLayout} from '../../src/components/layout';
 import {friendlyError} from '../../src/core/friendly-error';
-import React,{useMemo,useState} from 'react';
+import React,{useMemo,useRef,useState} from 'react';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { Text } from '../../src/components/AppText';
 import {useRouter} from 'expo-router';
@@ -18,6 +18,7 @@ export default function Home(){
  const {bundle,records,theme,online,viewer,createDraft}=useApp();
  const router=useRouter();
  const [busy,setBusy]=useState(false);
+ const rail=useRef<ScrollView>(null);
  const data=useMemo(()=>{
   if(!bundle||!viewer)return null;
   const mine=records.filter(r=>r.entry.event_id===bundle.event.id&&r.origin==='own');
@@ -67,8 +68,8 @@ export default function Home(){
    </Pressable>
   </View>
 
-  {data.matches.length?<ScrollView horizontal showsHorizontalScrollIndicator={false} style={{flexGrow:0,marginHorizontal:-4}} contentContainerStyle={{gap:6,paddingHorizontal:4}} contentOffset={{x:Math.max(0,data.matches.indexOf(data.onField!)-1)*62,y:0}}>
-   {data.matches.map(m=>{const now=m===data.onField,played=m.status==='played',mine=data.mineMatches.has(m.id);return <Pressable key={m.id} accessibilityRole="button" accessibilityLabel={`${matchLabel(m)}${now?', next on the field':''}${mine?', you scout this match':''}`} onPress={()=>router.push({pathname:'/(tabs)/schedule',params:{match:m.id}})} style={{minWidth:56,height:56,paddingHorizontal:10,borderRadius:14,alignItems:'center',justifyContent:'center',backgroundColor:now?theme.text:theme.surface,opacity:played?.45:1}}>
+  {data.matches.length?<ScrollView horizontal showsHorizontalScrollIndicator={false} style={{flexGrow:0,marginHorizontal:-4}} ref={rail} contentContainerStyle={{gap:6,paddingHorizontal:4}}>
+   {data.matches.map(m=>{const now=m===data.onField,played=m.status==='played',mine=data.mineMatches.has(m.id);return <Pressable key={m.id} onLayout={now?e=>rail.current?.scrollTo({x:Math.max(0,e.nativeEvent.layout.x-70),animated:false}):undefined} accessibilityRole="button" accessibilityLabel={`${matchLabel(m)}${now?', next on the field':''}${mine?', you scout this match':''}`} onPress={()=>router.push({pathname:'/(tabs)/schedule',params:{match:m.id}})} style={{minWidth:56,height:56,paddingHorizontal:10,borderRadius:14,alignItems:'center',justifyContent:'center',backgroundColor:now?theme.text:theme.surface,opacity:played?.45:1}}>
     <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={{color:now?theme.bg:theme.text,fontSize:22,fontFamily:DISPLAY_BOLD}}>{shortMatchLabel(m)}</Text>
     {mine?<View style={{position:'absolute',bottom:7,width:16,height:3,borderRadius:2,backgroundColor:now?theme.bg:theme.text}}/>:null}
    </Pressable>})}

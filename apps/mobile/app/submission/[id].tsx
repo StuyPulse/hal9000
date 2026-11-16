@@ -1,5 +1,5 @@
 import {friendlyError} from '../../src/core/friendly-error';
-import React,{useEffect,useState} from 'react';
+import React,{useEffect,useRef,useState} from 'react';
 import { View, Alert, Share, Platform } from 'react-native';
 import { Text } from '../../src/components/AppText';
 import {useLocalSearchParams,useRouter} from 'expo-router';
@@ -26,6 +26,9 @@ export default function Submission(){
  // A fully uploaded local copy is only a cache: show a newer server version instead.
  const entry=local&&!staleAcknowledgedCopy(local,server)?local.entry:server??local?.entry;
  const [frames,setFrames]=useState<string[]>([]),[frame,setFrame]=useState(0),[qrError,setQrError]=useState(''),[opening,setOpening]=useState(false),[qrWidth,setQrWidth]=useState(0),[showRaw,setShowRaw]=useState(false),[showLegacy,setShowLegacy]=useState(false);
+ // Open every report at its top, even when it replaces the form the scout just scrolled through.
+ const scroll=useRef<{scrollTo:(o:{y:number;animated:boolean})=>void}>(null);
+ useEffect(()=>{const t=setTimeout(()=>scroll.current?.scrollTo({y:0,animated:false}),60);return()=>clearTimeout(t)},[id]);
  useEffect(()=>{
   let active=true;setFrames([]);setFrame(0);setQrError('');
   if(!local||local.entry.status!=='submitted'||local.reviewRequired)return;
@@ -44,7 +47,7 @@ export default function Submission(){
  const upcoming=entry.status==='submitted'&&viewer&&entry.scout_user_id===viewer.userId&&bundle?openAssignments(bundle,records,viewer.userId).map(a=>({a,m:bundle.matches.find(m=>m.id===a.match_id)})).find(x=>x.m):undefined;
  const nextAssignment=upcoming&&upcoming.m?upcoming:undefined;
  const startNext=async()=>{if(!nextAssignment)return;setOpening(true);try{const draft=await createDraft('match',nextAssignment.a.team_id,nextAssignment.a.match_id,nextAssignment.a.id);router.replace({pathname:'/match/[id]',params:{id:draft.entry.id}})}catch(e){Alert.alert('Could not start',friendlyError(e))}finally{setOpening(false)}};
- return <Screen>
+ return <Screen scrollRef={scroll}>
   <View style={{flexDirection:'row',alignItems:'center',gap:14}}>
    <TeamTag label={teamOf(entry.team_id)?.displayNumber??'?'} alliance={entry.entry_type==='match'?alliance:null} size="lg" theme={theme}/>
    <View style={{flex:1,minWidth:0,gap:4}}>
@@ -52,11 +55,11 @@ export default function Submission(){
     <Status label={state.label} tone={state.tone} theme={theme}/>
    </View>
   </View>
-  {local?.reviewRequired&&<Label theme={theme}>These edits aren't published yet. Open the report and save changes.</Label>}
+  {local?.reviewRequired&&<Label theme={theme}>These edits aren't published yet. Tap Edit report, then Save changes to publish them.</Label>}
   {local?.status==='failed'&&local.error?<Text selectable accessibilityRole="alert" style={{color:theme.danger}}>{local.error}</Text>:null}
   {local&&local.status!=='failed'&&(local.note??local.error)?<Label theme={theme} muted>{local.note??local.error}</Label>:null}
   {nextAssignment&&<Button title={opening?'Opening…':`Scout next: ${teamOf(nextAssignment.a.team_id)?.displayNumber} in ${matchLabel(nextAssignment.m!)}`} disabled={opening} theme={theme} onPress={()=>void startNext()}/>}
-  {local&&entry.status==='submitted'&&local.status!=='synced'&&!viewer?.demo&&<Button title={syncing?'Syncing…':online?'Sync now':'Sync when online'} icon="sync" secondary theme={theme} disabled={syncing||!online} onPress={()=>void sync()}/>}
+  {local&&entry.status==='submitted'&&local.status!=='synced'&&!local.reviewRequired&&!viewer?.demo&&<Button title={syncing?'Syncing…':online?'Sync now':'Sync when online'} icon="sync" secondary theme={theme} disabled={syncing||!online} onPress={()=>void sync()}/>}
   {canEditReport(viewer,entry,local)&&<Button title={opening&&!nextAssignment?'Opening…':'Edit report'} secondary={Boolean(nextAssignment)} disabled={opening} theme={theme} onPress={()=>void edit()}/>}
   {entry.status==='submitted'&&Boolean(entry.payload.manual_match)&&viewer&&local?.origin!=='relay'&&(['admin','developer'].includes(viewer.role)||entry.scout_user_id===viewer.userId)&&<Button title="Correct match details" secondary theme={theme} onPress={()=>router.push({pathname:'/edit-manual',params:{id}})}/>}
   {reportGroups(entry.entry_type,entry.payload,id=>teamOf(id)?.displayNumber??'Unknown team').map(group=><Section key={group.title} title={group.title} theme={theme}><Card theme={theme}>{group.rows.map(row=><View key={row.label} style={{flexDirection:largeText?'column':'row',justifyContent:'space-between',gap:largeText?2:12}}><Text style={{color:theme.muted,fontSize:15,flexShrink:1}}>{row.label}</Text><Text selectable style={{color:theme.text,fontSize:15,fontWeight:'700',flex:largeText?0:1,textAlign:largeText?'left':'right',fontVariant:['tabular-nums']}}>{row.value}</Text></View>)}</Card></Section>)}
