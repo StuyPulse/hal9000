@@ -1,6 +1,8 @@
 import type {Payload} from './types';
-export const STARTING_SPOTS=[['depot','Depot'],['depot-bump','Depot Bump'],['hub','Hub'],['outpost-bump','Outpost Bump'],['outpost','Outpost'],['depot-trench','Depot Trench'],['outpost-trench','Outpost Trench']] as const;
-export const BREAKAGE_TAGS=['Intake broke','Shooter broke','Drive issue','Electrical','Other'];
+import {REBUILT_2026} from '@wildcard/shared/src/seasons';
+// The 2026 REBUILT form. Its spots, tags and blank report come from the shared season module.
+export const STARTING_SPOTS=REBUILT_2026.startingSpots.map(spot=>[spot.id,spot.label] as const);
+export const BREAKAGE_TAGS:readonly string[]=REBUILT_2026.breakageTags;
 const count=(n:unknown)=>typeof n==='number'&&Number.isFinite(n)?Math.max(0,Math.floor(n)):0;
 export function normalizeMatchTimestamp(value:string):string {
  const trimmed=value.trim();

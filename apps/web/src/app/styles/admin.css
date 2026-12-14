@@ -368,3 +368,9 @@
   .card-head.adm-head:has(.adm-role-counts) { flex-direction: column; }
   .adm-code, .field textarea.adm-code { min-height: 300px; }
 }
+
+/* Past seasons on the events page: one collapsed group per year. */
+.adm-archive { border-top: 1px solid rgb(var(--sp-border)); }
+.adm-archive > summary { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 10px 0; cursor: pointer; font-size: 0.875rem; font-weight: 700; color: rgb(var(--sp-textMuted)); }
+.adm-archive > summary:hover { color: rgb(var(--sp-text)); }
+.adm-archive[open] > summary { color: rgb(var(--sp-text)); }

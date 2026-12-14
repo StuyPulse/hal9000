@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { seasonForForm } from "@wildcard/shared/src/seasons";
 import { validateNativeEntry, manualMatchMetadataSchema } from "@wildcard/shared/src/native-contracts";
 import { canDelete, MobileError, scopedEvent, strictPayload, type Actor, type MobileDatabase } from "./operations";
 
@@ -21,7 +22,7 @@ export async function correctManualReport(database: MobileDatabase, actor: Actor
   const existing = await database.from("scouting_entries").select("*").eq("id", input.entryId).eq("event_id", input.eventId).eq("organization_id", actor.organizationId).maybeSingle();
   if (existing.error) throw new MobileError(503, "database_unavailable", "The manual report could not be loaded.");
   const before = existing.data;
-  if (!before || before.entry_type !== "match" || before.form_version !== 4 || before.status !== "submitted" || !before.payload?.manual_match || typeof before.payload.manual_match !== "object" || Array.isArray(before.payload.manual_match)) throw new MobileError(404, "manual_report_unavailable", "This submitted manual report is unavailable.");
+  if (!before || before.entry_type !== "match" || !seasonForForm("match", before.form_version) || before.status !== "submitted" || !before.payload?.manual_match || typeof before.payload.manual_match !== "object" || Array.isArray(before.payload.manual_match)) throw new MobileError(404, "manual_report_unavailable", "This submitted manual report is unavailable.");
   if (!canDelete(actor, before)) throw new MobileError(403, "forbidden", "You can only correct your own manual reports.");
   if (before.updated_at !== input.expectedUpdatedAt) throw new MobileError(409, "conflict", "This manual report changed. Refresh before correcting it.");
   const metadata = metadataSchema.parse(input.payload.manual_match);

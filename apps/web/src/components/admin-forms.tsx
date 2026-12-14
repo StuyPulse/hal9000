@@ -6,7 +6,7 @@ import { createEvent, deleteEvent, setActiveEvent } from "@/lib/admin/events-mat
 import { importTbaEvent } from "@/lib/admin/tba-import";
 import { inviteMember, publishFormDefinition, setMemberRole } from "@/lib/admin/members-forms";
 import { type ActionState } from "@/lib/admin/shared";
-import { DEFAULT_2026_FORM } from "@wildcard/shared";
+import { CURRENT_SEASON } from "@wildcard/shared";
 import { AppSelect } from "@/components/app-select";
 import { SearchableMemberSelect } from "@/components/searchable-member-select";
 import { TeamTag } from "@/components/team-tag";
@@ -21,7 +21,7 @@ export function EventCreateForm(){const[state,action,pending]=useActionState(cre
   <button className="button secondary" disabled={pending}>{pending?"Creating…":"Create event"}</button>
   <Message state={state}/>
 </form>}
-export function FormPublisher(){const[state,action,pending]=useActionState(publishFormDefinition,initial);return <form action={action} className="adm-form-stack"><div className="field"><label htmlFor="form-schema-json">Form schema JSON</label><textarea id="form-schema-json" name="schema" className="adm-code" spellCheck={false} defaultValue={JSON.stringify(DEFAULT_2026_FORM,null,2)}/></div><div className="adm-form-actions"><button className="button" disabled={pending}>{pending?"Publishing…":"Publish new version"}</button><Message state={state}/></div></form>}
+export function FormPublisher(){const[state,action,pending]=useActionState(publishFormDefinition,initial);return <form action={action} className="adm-form-stack"><div className="field"><label htmlFor="form-schema-json">Form schema JSON</label><textarea id="form-schema-json" name="schema" className="adm-code" spellCheck={false} defaultValue={JSON.stringify(CURRENT_SEASON.defaultForm,null,2)}/></div><div className="adm-form-actions"><button className="button" disabled={pending}>{pending?"Publishing…":"Publish new version"}</button><Message state={state}/></div></form>}
 export function InviteMemberForm(){const[state,action,pending]=useActionState(inviteMember,initial);return <form action={action} className="card adm-form-card">
   <div className="adm-card-title"><h2>Invite a teammate</h2><p className="muted">They get an email to join.</p></div>
   <div className="field"><label htmlFor="invite-email">Email</label><input id="invite-email" name="email" type="email" required placeholder="scout@example.com"/></div>

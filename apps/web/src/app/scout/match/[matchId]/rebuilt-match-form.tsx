@@ -1,6 +1,7 @@
 "use client";
 
 import { teamNumberLabel } from "@/lib/tba-team-identity";
+import { REBUILT_2026 } from "@wildcard/shared/src/seasons";
 
 import { FlipHorizontal2, Plus, Trash2 } from "lucide-react";
 import { useEffect, useState, type CSSProperties } from "react";
@@ -34,16 +35,9 @@ type BodyProps = Omit<Props, "draftEntryId" | "submittedEntryIds"> & { entryId: 
 type Score = { shoot: number; ferry: number };
 type BreakageIssue = { id: string; timestamp: string; tag: string; otherIssue: string };
 
-const spots = [
-  { id: "depot", label: "Depot", allianceLayout: { x: "14.6%", y: "8.5%" }, mirrorLayout: { x: "85.3%", y: "8.5%" } },
-  { id: "depot-bump", label: "Depot Bump", allianceLayout: { x: "14.6%", y: "29.2%" }, mirrorLayout: { x: "85.3%", y: "29.6%" } },
-  { id: "hub", label: "Hub", allianceLayout: { x: "14.6%", y: "49.8%" }, mirrorLayout: { x: "85.3%", y: "50.7%" } },
-  { id: "outpost-bump", label: "Outpost Bump", allianceLayout: { x: "14.6%", y: "70.5%" }, mirrorLayout: { x: "85.3%", y: "71.7%" } },
-  { id: "outpost", label: "Outpost", allianceLayout: { x: "14.6%", y: "91.1%" }, mirrorLayout: { x: "85.3%", y: "92.8%" } },
-  { id: "depot-trench", label: "Depot Trench", allianceLayout: { x: "28%", y: "7.3%" }, mirrorLayout: { x: "72.6%", y: "7.6%" } },
-  { id: "outpost-trench", label: "Outpost Trench", allianceLayout: { x: "28%", y: "92.7%" }, mirrorLayout: { x: "72.6%", y: "92.6%" } },
-];
-const tags = ["Intake broke", "Shooter broke", "Drive issue", "Electrical", "Other"];
+// This component is the 2026 REBUILT form; its spots, tags and version come from that season.
+const spots = REBUILT_2026.startingSpots.map((spot) => ({ id: spot.id, label: spot.label, allianceLayout: { x: `${spot.x}%`, y: `${spot.y}%` }, mirrorLayout: { x: `${spot.mx}%`, y: `${spot.my}%` } }));
+const tags: readonly string[] = REBUILT_2026.breakageTags;
 const manualStageOptions = [
   { value: "qualification", label: "Qualification" },
   { value: "practice", label: "Practice" },
@@ -179,7 +173,7 @@ function MatchFormBody({ eventId, organizationId, scoutUserId, matchId, teamId, 
     const submittedAt = finalize ? new Date().toISOString() : null;
     const entry = {
       id: entryId, organization_id: organizationId, event_id: eventId, team_id: teamId, match_id: linkedMatchId,
-      assignment_id: assignmentId ?? null, scout_user_id: scoutUserId, entry_type: "match" as const, form_version: 4, payload,
+      assignment_id: assignmentId ?? null, scout_user_id: scoutUserId, entry_type: "match" as const, form_version: REBUILT_2026.formVersions.match, payload,
       status: finalize ? "submitted" as const : "draft" as const, submitted_at: submittedAt,
     };
     let navigate = false;

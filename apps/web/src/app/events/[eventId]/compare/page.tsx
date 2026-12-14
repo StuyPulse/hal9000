@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { LiveRefresh } from "@/components/live-refresh";
 import { type TeamScoutEntry, calculateScoutStats, competitiveMatchEntries, groupByTeam, selectedMatchReportEntries } from "@/lib/scouting-stats";
 import { officialFuelAverages } from "@/lib/official-fuel-stats";
+import { seasonForEvent } from "@wildcard/shared/src/seasons";
 import { CompareMetrics } from "./compare-metrics";
 import { CompareTeamPicker } from "./compare-team-picker";
 import { type TbaRanking, type TbaSortInfo, asNumber, fetchTbaRankings, officialClimb, tbaMetric } from "@/lib/tba-event-stats";
@@ -12,6 +13,7 @@ import { type TbaRanking, type TbaSortInfo, asNumber, fetchTbaRankings, official
 export default async function ComparePage({ params, searchParams }: { params: Promise<{ eventId: string }>; searchParams: Promise<{ a?: string; b?: string }> }) {
   const { eventId: eventKey } = await params; const { a, b } = await searchParams; const supabase = await createClient();
   const { data: event } = await supabase.from("events").select("id,name,event_key,is_manual").eq("event_key", eventKey).maybeSingle();
+  const season = seasonForEvent(event);
   const { data: rows } = event ? await supabase.from("event_teams").select("team_id,teams(team_number,name)").eq("event_id", event.id) : { data: [] };
   const remaps = await getEventTeamRemaps(event?.id);
   const teamRows = (rows ?? []).sort((first: any, second: any) => first.teams?.team_number - second.teams?.team_number);
@@ -43,8 +45,8 @@ export default async function ComparePage({ params, searchParams }: { params: Pr
     const reports = selectedMatchReportEntries(competitiveMatchEntries(entriesByTeam.get(row.team_id) ?? []), reportSources ?? []);
     const stats = calculateScoutStats(reports);
     const tba = tbaByTeam.get(row.teams?.team_number);
-    const officialFuel = officialFuelAverages(officialMatches ?? [], row.team_id);
-    return { number: row.teams?.team_number, displayNumber: eventTeamNumber(row.teams?.team_number, remaps), name: row.teams?.name, photoUrl: photoUrlByTeam.get(row.team_id) ?? null, color, rank: tba?.rank ?? null, record: tba?.record ? `${tba.record.wins}-${tba.record.losses}-${tba.record.ties}` : "—", opr: asNumber(oprs[`frc${row.teams?.team_number}`]), tbaTotalFuel: officialFuel?.totalFuel ?? tbaMetric(tba, sortInfo, /total.*fuel|avg.*match/i), tbaAutoFuel: officialFuel?.autoFuel ?? tbaMetric(tba, sortInfo, /auto.*fuel/i), tbaTransitionFuel: tbaMetric(tba, sortInfo, /transition.*fuel/i), tbaTeleopFuel: officialFuel?.teleopFuel ?? tbaMetric(tba, sortInfo, /teleop.*fuel/i), tbaEndgameFuel: tbaMetric(tba, sortInfo, /endgame.*fuel/i), maxFuel: stats.peakFuel, ...officialClimb(officialMatches ?? [], row.team_id), stats };
+    const officialFuel = officialFuelAverages(officialMatches ?? [], row.team_id, season);
+    return { number: row.teams?.team_number, displayNumber: eventTeamNumber(row.teams?.team_number, remaps), name: row.teams?.name, photoUrl: photoUrlByTeam.get(row.team_id) ?? null, color, rank: tba?.rank ?? null, record: tba?.record ? `${tba.record.wins}-${tba.record.losses}-${tba.record.ties}` : "—", opr: asNumber(oprs[`frc${row.teams?.team_number}`]), tbaTotalFuel: officialFuel?.totalFuel ?? tbaMetric(tba, sortInfo, season.tba.rankingColumns.total), tbaAutoFuel: officialFuel?.autoFuel ?? tbaMetric(tba, sortInfo, season.tba.rankingColumns.auto), tbaTransitionFuel: tbaMetric(tba, sortInfo, season.tba.rankingColumns.transition), tbaTeleopFuel: officialFuel?.teleopFuel ?? tbaMetric(tba, sortInfo, season.tba.rankingColumns.teleop), tbaEndgameFuel: tbaMetric(tba, sortInfo, season.tba.rankingColumns.endgame), maxFuel: stats.peakFuel, ...officialClimb(officialMatches ?? [], row.team_id, season), stats };
   };
   return <AppShell active="Data"><LiveRefresh tables={["scouting_entries", "match_report_sources", "pit_photos", "matches"]} eventId={event?.id}/><PageHeader eyebrow={event?.name ?? "Comparison"} title="Compare teams."/><CompareTeamPicker action={`/events/${eventKey}/compare`} teams={teamRows.map((row: any) => ({ id: String(row.teams?.team_number), number: row.teams?.team_number, displayNumber: eventTeamNumber(row.teams?.team_number, remaps), name: row.teams?.name ?? "Unknown team" }))} initialA={left ? String(left.teams.team_number) : a} initialB={right ? String(right.teams.team_number) : b}/>{left && right ? <CompareMetrics left={formatTeam(left, "#7c5cff")} right={formatTeam(right, "#14b8a6")}/> : <section className="card"><p className="st-empty">Pick two teams above, then press Compare.</p></section>}</AppShell>;
 }

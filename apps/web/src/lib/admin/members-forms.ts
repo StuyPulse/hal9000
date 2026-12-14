@@ -1,7 +1,7 @@
 "use server";
 import { z } from "zod";
 import { isAuthorizedEmail } from "@/lib/auth/authorized-email-server";
-import { DEFAULT_2026_FORM, formDefinitionSchema, organizationRoleSchema } from "@wildcard/shared";
+import { CURRENT_SEASON, formDefinitionSchema, organizationRoleSchema } from "@wildcard/shared";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { revalidatePath } from "next/cache";
 import { adminContext, type ActionState } from "@/lib/admin/shared";
@@ -19,7 +19,7 @@ async function publishMatchFormVersion(supabase: AdminSupabase, organizationId: 
   return archiveError?{error:`Published ${title} v${version}, but older versions could not be archived.`}:{success:`Published ${title} v${version}. Older versions were archived.`};
 }
 
-export async function publishDefaultForm(_: ActionState): Promise<ActionState> { try { const {supabase,organizationId}=await adminContext(); return await publishMatchFormVersion(supabase,organizationId,DEFAULT_2026_FORM.title,DEFAULT_2026_FORM); }catch{return{error:"Admin access is required."};} }
+export async function publishDefaultForm(_: ActionState): Promise<ActionState> { try { const {supabase,organizationId}=await adminContext(); return await publishMatchFormVersion(supabase,organizationId,CURRENT_SEASON.defaultForm.title,CURRENT_SEASON.defaultForm); }catch{return{error:"Admin access is required."};} }
 
 export async function publishFormDefinition(_: ActionState, formData: FormData): Promise<ActionState> { try { const raw=String(formData.get("schema")??"");let json:unknown;try{json=JSON.parse(raw)}catch{return{error:"The form schema must be valid JSON."};}const form=formDefinitionSchema.safeParse(json);if(!form.success)return{error:"The schema needs a title, game year, and valid field definitions."};const {supabase,organizationId}=await adminContext();return await publishMatchFormVersion(supabase,organizationId,form.data.title,form.data);}catch{return{error:"Admin access is required."};} }
 

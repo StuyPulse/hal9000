@@ -1,4 +1,5 @@
 import {friendlyError} from '../src/core/friendly-error';
+import {isArchivedEvent} from '@wildcard/shared/src/seasons';
 import React,{useEffect,useRef,useState} from 'react';
 import { View, Alert, Linking, Platform } from 'react-native';
 import { Text } from '../src/components/AppText';
@@ -23,6 +24,10 @@ export default function Settings(){
  const [capabilities,setCapabilities]=useState<MobileCapabilities|null>(null),[capabilityError,setCapabilityError]=useState(''),[checkedAt,setCheckedAt]=useState<string|null>(null);
  const [pendingBoards,setPendingBoards]=useState(0),[boardError,setBoardError]=useState<string|null>(null);
  const [pendingSafety,setPendingSafety]=useState(0),[failedSafety,setFailedSafety]=useState<QueuedSafetyReport[]>([]);
+ // Finished seasons stay downloadable but fold away; the downloaded and active events always show.
+ const [showPast,setShowPast]=useState(false);
+ const pastEvents=events.filter(event=>isArchivedEvent(event)&&event.status!=='active'&&bundle?.event.id!==event.id),currentEvents=events.filter(event=>!pastEvents.includes(event));
+ const eventRow=(event:(typeof events)[number])=><Row key={event.id} title={event.name} subtitle={bundle?.event.id===event.id?`Downloaded ${new Date(bundle.downloadedAt).toLocaleString()}`:event.status} theme={theme} onPress={()=>{if(!busy)void download(event.id)}}/>;
  const router=useRouter(),scope=viewer?`${viewer.demo?'practice':'live'}:${viewer.userId}:${viewer.organizationId}`:'signed-out';
  const current=useRef(scope),mounted=useRef(true),actionLock=useRef<string|null>(null);current.current=scope;
  useEffect(()=>{let active=true;if(!viewer){setPendingBoards(0);setBoardError(null);return;}void picklistQueue(scope).pending().then(rows=>{if(active){const pending=rows.filter(row=>!row.acknowledged);setPendingBoards(pending.length);setBoardError(pending.find(row=>row.error)?.error??null)}}).catch(()=>{});return()=>{active=false}},[scope,bundle,syncing]);
@@ -48,7 +53,9 @@ export default function Settings(){
   <Text style={{color:theme.muted,fontSize:14}}>{viewer?.displayName} · {viewer?.role}</Text>
   {!!message&&<Text accessibilityRole="alert" selectable style={{color:theme.text,lineHeight:22}}>{message}</Text>}
   <Section title="Event" theme={theme}>
-   {events.map(event=><Row key={event.id} title={event.name} subtitle={bundle?.event.id===event.id?`Downloaded ${new Date(bundle.downloadedAt).toLocaleString()}`:event.status} theme={theme} onPress={()=>{if(!busy)void download(event.id)}}/>)}
+   {currentEvents.map(eventRow)}
+   {pastEvents.length>0&&<Button title={showPast?'Hide past seasons':`Past seasons (${pastEvents.length})`} secondary theme={theme} onPress={()=>setShowPast(value=>!value)}/>}
+   {showPast&&pastEvents.map(eventRow)}
    <Button title={busy?'Working…':'Refresh event'} theme={theme} disabled={busy||(!online&&!viewer?.demo)} onPress={()=>void download()}/>
   </Section>
   <Section title="Delivery" theme={theme}>

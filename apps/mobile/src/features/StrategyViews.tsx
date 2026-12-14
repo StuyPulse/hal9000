@@ -1,4 +1,5 @@
 import {friendlyError} from '../core/friendly-error';
+import { seasonForEvent } from '@wildcard/shared/src/seasons';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Image, Linking, Pressable, ScrollView, View } from 'react-native';
 import { Text, TextInput } from '../components/AppText';
@@ -213,7 +214,7 @@ function SummaryView({ analysis, theme }: { analysis: Analysis; theme: Palette }
   const [group, setGroup] = useState('summary');
   const [filter, setFilter] = useState('');
   const [sortKey, setSortKey] = useState<MetricKey>(STRATEGY_DEFAULT_SORT);
-  const officialValues = useMemo(() => new Map(analysis.bundle.teams.map(team => [team.id, officialMetrics(analysis.bundle.official, analysis.bundle.matches, team)])), [analysis.bundle]);
+  const officialValues = useMemo(() => new Map(analysis.bundle.teams.map(team => [team.id, officialMetrics(analysis.bundle.official, analysis.bundle.matches, team, seasonForEvent(analysis.bundle.event))])), [analysis.bundle]);
   const official = useMemo(() => new Map(analysis.bundle.teams.map((team) => [team.id, officialForTeam(analysis.bundle.official, team.number, team.displayNumber)])), [analysis.bundle]);
   const hasOfficial = Boolean(analysis.bundle.official && (analysis.bundle.official.rankings.length || Object.keys(analysis.bundle.official.oprs).length));
   const [direction, setDirection] = useState<'asc' | 'desc'>('desc');
@@ -333,7 +334,7 @@ function CompareView({ analysis, theme }: { analysis: Analysis; theme: Palette }
   const [selected, setSelected] = useState<string[]>(['', '']);
   const [group, setGroup] = useState('summary');
   const active = COMPARE_GROUPS.find((item) => item.id === group) ?? COMPARE_GROUPS[0];
-  const officialValues = useMemo(() => new Map(analysis.bundle.teams.map(team => [team.id, officialMetrics(analysis.bundle.official, analysis.bundle.matches, team)])), [analysis.bundle]);
+  const officialValues = useMemo(() => new Map(analysis.bundle.teams.map(team => [team.id, officialMetrics(analysis.bundle.official, analysis.bundle.matches, team, seasonForEvent(analysis.bundle.event))])), [analysis.bundle]);
   const chosen = selected.map((id) => analysis.teamsById.get(id)).filter((team): team is Team => Boolean(team));
   const photoFor = (teamId: string) => {
     const local = app.photos.find((photo) => photo.team_id === teamId && photo.localUri);

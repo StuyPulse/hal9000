@@ -39,15 +39,5 @@ export const matchSubmissionSchema = z.object({
 });
 export type MatchSubmission = z.infer<typeof matchSubmissionSchema>;
 
-export const DEFAULT_2026_FORM: FormDefinition = {
-  title: "REBUILT Match Scout",
-  gameYear: 2026,
-  fields: [
-    { id: "auto_fuel", label: "Fuel scored", type: "counter", required: true, section: "auto" },
-    { id: "auto_mobility", label: "Left starting zone", type: "boolean", required: true, section: "auto" },
-    { id: "teleop_fuel", label: "Fuel scored", type: "counter", required: true, section: "teleop" },
-    { id: "collection", label: "Primary collection", type: "select", options: ["Floor", "Depot", "Outpost / Chute", "Mixed"], required: true, section: "teleop" },
-    { id: "defense", label: "Defense impact", type: "rating", required: false, section: "notes" },
-    { id: "notes", label: "Scout notes", type: "notes", required: false, section: "notes" }
-  ]
-};
+
+export * from "./seasons";

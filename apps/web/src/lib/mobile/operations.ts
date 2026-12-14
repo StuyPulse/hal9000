@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { validateNativeEntry } from "@wildcard/shared/src/native-contracts";
+import { seasonForForm } from "@wildcard/shared/src/seasons";
 import { canonicalJson } from "@wildcard/shared/src/relay-contract";
 
 export class MobileError extends Error {
@@ -62,18 +63,19 @@ export function assertFixedManualMetadata(beforeValue: unknown, afterValue: unkn
 }
 
 export function strictPayload(entry: ReturnType<typeof validateNativeEntry>) {
-  if ((entry.entry_type === "match" && entry.form_version !== 4) || (entry.entry_type !== "match" && entry.form_version !== 2)) fail(422, "unsupported_form", "This report version cannot be corrected by this app.");
+  const season = seasonForForm(entry.entry_type, entry.form_version);
+  if (!season) fail(422, "unsupported_form", "This report version cannot be corrected by this app.");
   const payload = entry.payload;
-  if ("shifts" in payload || "climb" in payload) fail(422, "invalid_payload", "Unsupported scouting fields.");
+  if (season!.rejectedKeys[entry.entry_type].some((key) => key in payload)) fail(422, "invalid_payload", "Unsupported scouting fields.");
   if (entry.entry_type !== "match") {
     for (const value of Object.values(payload)) if (typeof value !== "string" || value.length > 200000) fail(422, "invalid_payload", "Manual scouting values must be bounded text.");
     if (entry.entry_type === "pre_scout" && payload.average_pieces !== undefined && payload.average_pieces !== "" && !/^[0-9]{1,3}$/.test(String(payload.average_pieces))) fail(422, "invalid_payload", "Average pieces must contain at most three digits.");
   } else {
-    const spots = ["depot", "depot-bump", "hub", "outpost-bump", "outpost", "depot-trench", "outpost-trench", "line-1", "line-2"];
+    const spots: string[] = [...season!.startingSpots.map((spot) => spot.id), ...season!.legacyStartingSpotIds];
     if (payload.starting_spot != null && !spots.includes(String(payload.starting_spot))) fail(422, "invalid_payload", "Invalid starting position.");
     for (const issue of payload.breakage_issues as { timestamp: string | null }[]) if (issue.timestamp && !/^\d:[0-5]\d$/.test(issue.timestamp)) fail(422, "invalid_payload", "Breakage time must use M:SS.");
-    const auto = payload.auto as { shoot: number; ferry: number }; const teleop = payload.teleop as { shoot: number; ferry: number };
-    if (payload.auto_fuel !== auto.shoot + auto.ferry || payload.teleop_fuel !== teleop.shoot + teleop.ferry) fail(422, "invalid_payload", "Fuel totals do not match the scoring counters.");
+    const problem = season!.checkMatchPayload(payload);
+    if (problem) fail(422, "invalid_payload", problem);
   }
 }
 

@@ -2,6 +2,7 @@
 // website (apps/web/src/lib/scouting-stats.ts, match-label.ts) so a team shows
 // the same numbers on both platforms. Nothing here imports React Native.
 import type { Match, NativeEntry, Payload } from '../core/types';
+import { CURRENT_SEASON, type Season } from '@wildcard/shared/src/seasons';
 
 export type ReportEntry = Pick<NativeEntry, 'id' | 'team_id' | 'match_id' | 'payload'>;
 export type ReportSource = { team_id: string; match_key: string; selected_entry_id: string | null };
@@ -288,15 +289,15 @@ export function teamRecord(matches: (ScoredMatchLike & { match_type?: string })[
   return record;
 }
 
-/** Alliance hub totals from tba_score_breakdown, averaged over matches the team played. */
-export function officialFuelAverages(matches: ScoredMatchLike[], teamId: string) {
+/** Alliance scoring totals from tba_score_breakdown, averaged over matches the team played. */
+export function officialFuelAverages(matches: ScoredMatchLike[], teamId: string, season: Season = CURRENT_SEASON) {
   const samples: { total: number; auto: number; teleop: number }[] = [];
   for (const match of matches) {
     const side = sideOf(match, teamId);
     if (!side) continue;
-    const hub = asRecord(asRecord(match.tba_score_breakdown?.[side]).hubScore);
-    if (!Object.keys(hub).length) continue;
-    samples.push({ total: num(hub.totalCount ?? hub.totalPoints), auto: num(hub.autoCount ?? hub.autoPoints), teleop: num(hub.teleopCount ?? hub.teleopPoints) });
+    const scoring = season.tba.allianceScoring(asRecord(match.tba_score_breakdown?.[side]));
+    if (!scoring) continue;
+    samples.push(scoring);
   }
   if (!samples.length) return null;
   const mean = (key: 'total' | 'auto' | 'teleop') => samples.reduce((sum, item) => sum + item[key], 0) / samples.length;
@@ -304,8 +305,8 @@ export function officialFuelAverages(matches: ScoredMatchLike[], teamId: string)
 }
 const asRecord = record;
 
-/** Most common climb result and success rate from official per-robot tower fields. */
-export function officialClimb(matches: ScoredMatchLike[], teamId: string) {
+/** Most common endgame result and success rate from official per-robot fields. */
+export function officialClimb(matches: ScoredMatchLike[], teamId: string, season: Season = CURRENT_SEASON) {
   const auto: string[] = [];
   const endgame: string[] = [];
   for (const match of matches) {
@@ -314,9 +315,9 @@ export function officialClimb(matches: ScoredMatchLike[], teamId: string) {
     const slot = (side === 'red' ? match.red_teams : match.blue_teams).indexOf(teamId) + 1;
     const breakdown = match.tba_score_breakdown?.[side];
     if (!breakdown || typeof breakdown !== 'object' || !slot) continue;
-    const fields = breakdown as Record<string, unknown>;
-    auto.push(String(fields[`autoTowerRobot${slot}`] ?? 'None'));
-    endgame.push(String(fields[`endGameTowerRobot${slot}`] ?? 'None'));
+    const result = season.tba.robotEndgame(breakdown as Record<string, unknown>, slot);
+    auto.push(result.auto);
+    endgame.push(result.endgame);
   }
   const typical = (values: string[]) => {
     if (!values.length) return '—';
@@ -324,7 +325,7 @@ export function officialClimb(matches: ScoredMatchLike[], teamId: string) {
     for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
     return [...counts.entries()].sort((a, b) => b[1] - a[1])[0][0];
   };
-  const rate = (values: string[]) => (values.length ? (values.filter((value) => value !== 'None' && value !== '').length / values.length) * 100 : 0);
+  const rate = (values: string[]) => (values.length ? (values.filter((value) => !season.tba.endgameMissed(value)).length / values.length) * 100 : 0);
   return { matches: Math.max(auto.length, endgame.length), autoClimb: typical(auto), autoClimbRate: rate(auto), endgameClimb: typical(endgame), endgameClimbRate: rate(endgame) };
 }
 
@@ -401,17 +402,18 @@ export const byOfficialRank = (a: { rank: number | null; number: number }, b: { 
   (a.rank ?? Number.MAX_SAFE_INTEGER) - (b.rank ?? Number.MAX_SAFE_INTEGER) || a.number - b.number;
 
 /** The website's official metric identity and ranking fallback, shared by summary and comparison. */
-export function officialMetrics(official: OfficialBundle, matches: (ScoredMatchLike & { match_type?: string })[], team: { id: string; number: number; displayNumber?: string }) {
+export function officialMetrics(official: OfficialBundle, matches: (ScoredMatchLike & { match_type?: string })[], team: { id: string; number: number; displayNumber?: string }, season: Season = CURRENT_SEASON) {
   const tba = officialForTeam(official, team.number, team.displayNumber);
   const played = matches.filter(match => match.status === 'played');
-  const fuel = officialFuelAverages(played, team.id);
-  const climb = officialClimb(played, team.id);
+  const fuel = officialFuelAverages(played, team.id, season);
+  const columns = season.tba.rankingColumns;
+  const climb = officialClimb(played, team.id, season);
   return { rank: tba.rank ?? 99999, opr: tba.opr ?? 0,
-    tbaTotalFuel: fuel?.total ?? tba.sort(/total.*fuel|avg.*match/i) ?? 0,
-    tbaAutoFuel: fuel?.auto ?? tba.sort(/auto.*fuel/i) ?? 0,
-    tbaTeleopFuel: fuel?.teleop ?? tba.sort(/teleop.*fuel/i) ?? 0,
-    tbaTransitionFuel: tba.sort(/transition.*fuel/i) ?? 0,
-    tbaEndgameFuel: tba.sort(/endgame.*fuel/i) ?? 0,
+    tbaTotalFuel: fuel?.total ?? tba.sort(columns.total) ?? 0,
+    tbaAutoFuel: fuel?.auto ?? tba.sort(columns.auto) ?? 0,
+    tbaTeleopFuel: fuel?.teleop ?? tba.sort(columns.teleop) ?? 0,
+    tbaTransitionFuel: tba.sort(columns.transition) ?? 0,
+    tbaEndgameFuel: tba.sort(columns.endgame) ?? 0,
     autoClimb: climb.autoClimb, autoClimbRate: climb.autoClimbRate,
     endgameClimb: climb.endgameClimb, endgameClimbRate: climb.endgameClimbRate,
     record: tba.record ?? '—' };

@@ -1,4 +1,5 @@
 import {friendlyError} from '../../src/core/friendly-error';
+import {REBUILT_2026} from '@wildcard/shared/src/seasons';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import { AppState, Image, PanResponder, Pressable, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
@@ -16,15 +17,7 @@ import {useLayout} from '../../src/components/layout';
 import {fieldSize} from '../../src/core/layout-model';
 import {SLIDE_START,slideDelta} from '../../src/core/slide-count';
 
-const spots=[
- {id:'depot',label:'Depot',x:14.6,y:8.5,mx:85.3,my:8.5},
- {id:'depot-bump',label:'Depot Bump',x:14.6,y:29.2,mx:85.3,my:29.6},
- {id:'hub',label:'Hub',x:14.6,y:49.8,mx:85.3,my:50.7},
- {id:'outpost-bump',label:'Outpost Bump',x:14.6,y:70.5,mx:85.3,my:71.7},
- {id:'outpost',label:'Outpost',x:14.6,y:91.1,mx:85.3,my:92.8},
- {id:'depot-trench',label:'Depot Trench',x:28,y:7.3,mx:72.6,my:7.6},
- {id:'outpost-trench',label:'Outpost Trench',x:28,y:92.7,mx:72.6,my:92.6},
-];
+const spots=REBUILT_2026.startingSpots;
 const tick=()=>void Haptics.selectionAsync().catch(()=>undefined);
 
 /** Tap the tile to add one, slide across it to add or take back many, or type an exact count. */

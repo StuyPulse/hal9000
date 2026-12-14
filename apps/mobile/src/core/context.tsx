@@ -1,4 +1,5 @@
 import React,{createContext,useContext,useState,useEffect,useRef,useCallback} from 'react';
+import {REBUILT_2026} from '@wildcard/shared/src/seasons';
 import {Appearance,AppState} from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import * as Crypto from 'expo-crypto';
@@ -202,7 +203,7 @@ export function AppProvider({children}:{children:React.ReactNode}){
    if(scopeRef.current!==scope)throw Error('The signed-in account changed. Reopen this report.');
    const existing=saved.find(r=>reusableDraft(r,{userId:viewer.userId,eventId:bundle.event.id,kind,teamId,matchId,payload:initialPayload}));
    if(existing)return existing;
-   const record:LocalSubmission={entry:{id:Crypto.randomUUID(),organization_id:viewer.organizationId,event_id:bundle.event.id,team_id:teamId,match_id:matchId,assignment_id:assignmentId,scout_user_id:viewer.userId,entry_type:kind,form_version:kind==='match'?4:2,payload:initialPayload,status:'draft',submitted_at:null},revision:1,acknowledgedRevision:null,status:'draft',error:null,origin:'own',baseUpdatedAt:null,changedAt:new Date().toISOString()};
+   const record:LocalSubmission={entry:{id:Crypto.randomUUID(),organization_id:viewer.organizationId,event_id:bundle.event.id,team_id:teamId,match_id:matchId,assignment_id:assignmentId,scout_user_id:viewer.userId,entry_type:kind,form_version:REBUILT_2026.formVersions[kind],payload:initialPayload,status:'draft',submitted_at:null},revision:1,acknowledgedRevision:null,status:'draft',error:null,origin:'own',baseUpdatedAt:null,changedAt:new Date().toISOString()};
    if(scopeRef.current!==scope)throw Error('The signed-in account changed. Reopen this report.');
    await putValue(scope,'entry',record.entry.id,record);await reloadLocal();return record;
   });

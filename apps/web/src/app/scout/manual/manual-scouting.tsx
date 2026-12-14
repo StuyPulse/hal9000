@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type CSSProperties } from "react";
+import { REBUILT_2026 } from "@wildcard/shared/src/seasons";
 import { useRouter } from "next/navigation";
 import { AppSelect } from "@/components/app-select";
 import { AutoPathDrawer } from "@/components/auto-path-drawer";
@@ -106,7 +107,7 @@ export function ManualScouting({ eventId, organizationId, scoutUserId, teams, ty
     setMessageIsError(true);
     if (!teamId) return setMessage("Choose a team.");
     if (!entryId || !organizationId || !scoutUserId) return setMessage("Sign in again before submitting.");
-    const entry = { id: entryId, organization_id: organizationId, event_id: eventId, team_id: teamId, match_id: null, assignment_id: null, scout_user_id: scoutUserId, entry_type: type, form_version: 2, payload, status: "submitted" as const, submitted_at: new Date().toISOString() };
+    const entry = { id: entryId, organization_id: organizationId, event_id: eventId, team_id: teamId, match_id: null, assignment_id: null, scout_user_id: scoutUserId, entry_type: type, form_version: REBUILT_2026.formVersions[type], payload, status: "submitted" as const, submitted_at: new Date().toISOString() };
     setSaving(true);
     try {
       const { error, shouldQueue } = editingEntryId

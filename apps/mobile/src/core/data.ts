@@ -1,4 +1,5 @@
 import {formDefinitionSchema} from '@wildcard/shared';
+import {REBUILT_2026} from '@wildcard/shared/src/seasons';
 import {requireClient} from './client';
 import {scopedIdentity,sameReport,sameManualIdentity,isConnectionFailure,uploadBase} from './sync-model';
 import {validateNativeEntry} from '@wildcard/shared/src/native-contracts';
@@ -59,7 +60,7 @@ export async function uploadSnapshot(record:LocalSubmission,expectedUserId?:stri
  const {error}=await c.from('scouting_entries').insert(entry).select('updated_at').single();if(error){const {data:after}=await c.from('scouting_entries').select('*').eq('id',entry.id).maybeSingle();if(after&&sameReport(entry,after as NativeEntry))return after.updated_at??null;throw error;}return confirm();
 }
 /** One request for a multi-team change, like the website's picklist board (upsert on event_id,team_id). */
-export function emptyRebuilt():Payload{return {no_show:false,starting_spot:null,starting_spot_confirmed:false,auto:{shoot:0,ferry:0},teleop:{shoot:0,ferry:0},auto_fuel:0,teleop_fuel:0,fouls:0,defense:false,defense_level:null,defended_teams:[],robot_broke:false,breakage_issues:[],comments:'',report_source:'scheduled',manual_match:null};}
+export function emptyRebuilt():Payload{return {...REBUILT_2026.emptyMatchPayload(),report_source:'scheduled',manual_match:null};}
 
 /** Offline ranking transport. Preflight detects touched-field changes; the bulk upsert itself
  * is one atomic statement. Without a new server RPC, this is not an atomic compare-and-swap:

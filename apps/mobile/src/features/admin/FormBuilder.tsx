@@ -1,7 +1,7 @@
 import {friendlyError} from '../../core/friendly-error';
 import React,{useState} from 'react';
 import {Switch,View} from 'react-native';
-import {DEFAULT_2026_FORM,type FormDefinition} from '@wildcard/shared';
+import {CURRENT_SEASON,type FormDefinition} from '@wildcard/shared';
 import type {Palette,EventBundle} from '../../core/types';
 import {Button,Choice,Input,Label,Row,Section} from '../../components/ui';
 import {editableFormSchema} from '../../core/setup-model';
@@ -9,7 +9,7 @@ import {editableFormSchema} from '../../core/setup-model';
 type Field=FormDefinition['fields'][number];
 const cloneForm=(form:FormDefinition):FormDefinition=>({...form,fields:form.fields.map(field=>({...field,options:field.options?[...field.options]:undefined}))});
 export function FormBuilder({theme,forms,busy,onPublish}:{theme:Palette;forms:EventBundle['forms'];busy:boolean;onPublish:(form:FormDefinition)=>Promise<void>}){
- const [form,setForm]=useState<FormDefinition>(()=>cloneForm(DEFAULT_2026_FORM)),[selected,setSelected]=useState(0),[error,setError]=useState(''),[preview,setPreview]=useState(false);
+ const [form,setForm]=useState<FormDefinition>(()=>cloneForm(CURRENT_SEASON.defaultForm)),[selected,setSelected]=useState(0),[error,setError]=useState(''),[preview,setPreview]=useState(false);
  const field=form.fields[selected];
  const patch=(v:Partial<Field>)=>setForm(f=>({...f,fields:f.fields.map((field,i)=>i===selected?{...field,...v}:field)}));
  const move=(delta:number)=>{const to=selected+delta;if(to<0||to>=form.fields.length)return;setForm(f=>{const fields=[...f.fields];[fields[selected],fields[to]]=[fields[to],fields[selected]];return {...f,fields}});setSelected(to)};

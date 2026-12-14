@@ -1,3 +1,5 @@
+import { CURRENT_SEASON, type Season } from "@wildcard/shared/src/seasons";
+
 type OfficialMatch = {
   red_teams?: string[];
   blue_teams?: string[];
@@ -6,13 +8,11 @@ type OfficialMatch = {
 
 type FuelAverages = { totalFuel: number; autoFuel: number; teleopFuel: number };
 
-const number = (value: unknown) => Number.isFinite(Number(value)) ? Number(value) : 0;
-
 /**
- * TBA publishes FUEL totals per alliance, not per robot. For each team, use the
- * average official alliance FUEL total from the played matches it appeared in.
+ * TBA publishes scoring totals per alliance, not per robot. For each team, use the
+ * average official alliance total from the played matches it appeared in.
  */
-export function officialFuelAverages(matches: OfficialMatch[], teamId: string): FuelAverages | null {
+export function officialFuelAverages(matches: OfficialMatch[], teamId: string, season: Season = CURRENT_SEASON): FuelAverages | null {
   const samples: FuelAverages[] = [];
 
   for (const match of matches) {
@@ -20,14 +20,9 @@ export function officialFuelAverages(matches: OfficialMatch[], teamId: string): 
     if (!alliance) continue;
 
     const breakdown = match.tba_score_breakdown?.[alliance] as Record<string, unknown> | undefined;
-    const hubScore = breakdown?.hubScore as Record<string, unknown> | undefined;
-    if (!hubScore) continue;
-
-    samples.push({
-      totalFuel: number(hubScore.totalCount ?? hubScore.totalPoints),
-      autoFuel: number(hubScore.autoCount ?? hubScore.autoPoints),
-      teleopFuel: number(hubScore.teleopCount ?? hubScore.teleopPoints),
-    });
+    const scoring = season.tba.allianceScoring(breakdown);
+    if (!scoring) continue;
+    samples.push({ totalFuel: scoring.total, autoFuel: scoring.auto, teleopFuel: scoring.teleop });
   }
 
   if (!samples.length) return null;
