@@ -18,3 +18,14 @@ export function fieldSize(availableWidth: number, windowHeight: number) {
   const width = Math.max(1, Math.min(availableWidth, maxHeight * aspect));
   return { width, height: width / aspect };
 }
+
+/**
+ * The window's real size. Android can keep reporting the size from before a rotation, and leaves the camera
+ * cutout out of the width although it is also an inset, so the width comes from the frame on screen. The height
+ * stays the window's: an open keyboard can shrink the frame.
+ */
+export function rotatedWindow(width: number, height: number, frameWidth: number) {
+  if (frameWidth <= 0) return { width, height };
+  const turned = Math.abs(frameWidth - width) > Math.abs(frameWidth - height);
+  return { width: frameWidth, height: turned ? width : height };
+}

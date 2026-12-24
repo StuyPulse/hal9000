@@ -23,7 +23,7 @@ const sections: { id: Section; label: string }[] = [
   { id: "all", label: "All" },
   { id: "match", label: "Match scouting" },
   { id: "pit", label: "Pit scouting" },
-  { id: "pre_scout", label: "Pre scouting" },
+  { id: "pre_scout", label: "Pre-scouting" },
 ];
 
 const rounds: { id: MatchRound; label: string }[] = [
@@ -96,7 +96,7 @@ export function LeaderboardBoard({ entries, eventName }: { entries: LeaderboardE
         </div>
         <div className="st-board-stats">
           {section === "match" && <><span><b>{row.teams.size}</b>teams</span><span><b>{row.matches.size}</b>matches</span></>}
-          <span className="main"><b>{row.reports}</b>reports</span>
+          <span className="lead"><b>{row.reports}</b>reports</span>
         </div>
       </li>)}
     </ol> : <div className="st-empty"><strong>No reports yet</strong><br/>Submitted reports for this view show up here. <Link className="link" href="/scout/assignments">Go scout →</Link></div>}

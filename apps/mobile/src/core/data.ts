@@ -38,7 +38,7 @@ export async function loadBundle(viewer:Viewer,event:Event,previous?:EventBundle
  result.profiles=Object.fromEntries(profileRows.map(p=>[p.id,p.display_name||'Scout']));
  result.rankingSnapshotStartedAt=rankingSnapshotStartedAt;
  result.picklistHistory=picklistHistory;
- if(!event.is_manual){try{const official=await apiRequest<EventBundle['official']>(`/api/mobile/tba?eventId=${encodeURIComponent(event.id)}`,'GET',undefined,{expectedUserId:viewer.userId,expectedOrganizationId:viewer.organizationId});result.official=official?.apiError&&previous?.official?{...previous.official,apiError:official.apiError+' · showing the last downloaded official data'}:official;}catch(e){result.official=previous?.official?{...previous.official,apiError:(e as Error).message+' · showing the last downloaded official data'}:{rankings:[],sortInfo:[],oprs:{},apiError:(e as Error).message}}}
+ if(!event.is_manual){try{const official=await apiRequest<EventBundle['official']>(`/api/mobile/tba?eventId=${encodeURIComponent(event.id)}`,'GET',undefined,{expectedUserId:viewer.userId,expectedOrganizationId:viewer.organizationId});result.official=official?.apiError&&previous?.official?{...previous.official,apiError:official.apiError.replace(/[.\s]*$/,'.')+' Showing the last downloaded copy.'}:official;}catch(e){result.official=previous?.official?{...previous.official,apiError:(e as Error).message.replace(/[.\s]*$/,'.')+' Showing the last downloaded copy.'}:{rankings:[],sortInfo:[],oprs:{},apiError:(e as Error).message}}}
  return result;
 }
 export async function uploadSnapshot(record:LocalSubmission,expectedUserId?:string):Promise<string|null>{

@@ -3,9 +3,10 @@
 import { teamNumberLabel, resolveTeamLineup } from "@/lib/tba-team-identity";
 
 import Link from "next/link";
-import { ArrowLeftRight, Eraser, Undo2 } from "lucide-react";
+import { ChevronDown, ArrowLeftRight, Eraser, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from "react";
 import type { ScoutStats } from "@/lib/scouting-stats";
+import { seasonById } from "@wildcard/shared/src/seasons";
 import { matchLabel as formatMatchLabel } from "@/lib/match-label";
 import { defaultStrategyMatch, orderStrategyMatches } from "@/lib/strategy-match-order";
 import { createClient } from "@/lib/supabase/client";
@@ -22,9 +23,9 @@ const slots: Slot[] = [
 ];
 const drawingColors = ["#ef4444", "#38bdf8", "#facc15", "#34d399", "#a78bfa", "#fb923c"];
 const playedMatchDelayMs = 5 * 60 * 1_000;
-const round = (value: number) => value.toFixed(2);
+const round = (value: number) => value.toFixed(1);
 // Peaks are whole numbers unless reports were averaged together.
-const peak = (value: number) => Number.isInteger(value) ? String(value) : value.toFixed(2);
+const peak = (value: number) => Number.isInteger(value) ? String(value) : value.toFixed(1);
 const matchLabel = (match: Match) => formatMatchLabel({ match_number: match.number, match_type: match.type, tba_match_key: match.key });
 const matchLineupLabel = (match: Match, teamById: Map<string, Team>) => `${match.red.map((teamId) => teamNumberLabel(teamById.get(teamId))).join(" ")} vs ${match.blue.map((teamId) => teamNumberLabel(teamById.get(teamId))).join(" ")}`;
 const matchSearchLabel = (match: Match, teamById: Map<string, Team>) => `${matchLabel(match)} · ${matchLineupLabel(match, teamById)}${match.scheduledAt ? ` · ${new Date(match.scheduledAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : ""}`;
@@ -46,30 +47,25 @@ function SearchableMatchSelect({ matches, teams, value, onValueChange }: { match
   return <div className="searchable-team-select strategy-match-select" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) close(); }}>
     <div className="searchable-team-input">
       <input id="strategy-match" value={open ? query : selected ? matchSearchLabel(selected, teamById) : ""} disabled={!matches.length} role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls={listId} placeholder={matches.length ? "Search matches or teams…" : "No matches in this event"} autoComplete="off" onFocus={() => { setQuery(""); setOpen(true); }} onChange={(event) => { setQuery(event.target.value); setOpen(true); }} onKeyDown={(event) => { if (event.key === "Escape") close(); if (event.key === "ArrowDown") setOpen(true); if (event.key === "Enter" && results[0]) { event.preventDefault(); choose(results[0]); } }}/>
-      <button type="button" disabled={!matches.length} aria-label={open ? "Close match choices" : "Show all matches"} aria-expanded={open} onMouseDown={(event) => event.preventDefault()} onClick={() => open ? close() : (setQuery(""), setOpen(true))}>⌄</button>
+      <button type="button" disabled={!matches.length} aria-label={open ? "Close match choices" : "Show all matches"} aria-expanded={open} onMouseDown={(event) => event.preventDefault()} onClick={() => open ? close() : (setQuery(""), setOpen(true))}><ChevronDown size={16} aria-hidden="true"/></button>
     </div>
     {open && <div id={listId} className="searchable-team-results" role="listbox" aria-label="Matches">{results.length ? results.map((match) => <button key={match.id} type="button" role="option" aria-selected={match.id === value} className={match.id === value ? "selected" : ""} onMouseDown={(event) => event.preventDefault()} onClick={() => choose(match)}><strong>{matchLabel(match)}</strong><span>{matchLineupLabel(match, teamById)}{match.scheduledAt ? ` · ${new Date(match.scheduledAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : ""}</span></button>) : <p className="muted">No matches match that search.</p>}</div>}
   </div>;
 }
 
-function AllianceOverview({ alliance, teams, eventKey }: { alliance: "red" | "blue"; teams: (Team | undefined)[]; eventKey: string }) {
+function AllianceOverview({ seasonId, alliance, teams, eventKey }: { seasonId: string; alliance: "red" | "blue"; teams: (Team | undefined)[]; eventKey: string }) {
   const filledTeams = teams.filter((team): team is Team => Boolean(team));
-  // Match strategy follows the team page: these are units scored into the hub.
-  // Ferrying is tracked separately and must not inflate expected scoring output.
-  const autoAverage = filledTeams.reduce((total, team) => total + team.stats.autoAvgScored, 0);
-  const autoPeak = filledTeams.reduce((total, team) => total + team.stats.autoMaxScored, 0);
-  const teleopAverage = filledTeams.reduce((total, team) => total + team.stats.teleopAvgScored, 0);
-  const teleopPeak = filledTeams.reduce((total, team) => total + team.stats.teleopMaxScored, 0);
+  const { phases, expectedLabel, expectedNote } = seasonById(seasonId).stats.alliance;
+  const total = (id: string) => filledTeams.reduce((sum, team) => sum + (team.stats[id] ?? 0), 0);
   const title = alliance === "red" ? "Red alliance" : "Blue alliance";
   return <section className={`st-alliance ${alliance}`} aria-label={title}>
     <div className="st-alliance-head"><span>{title}</span><small>{filledTeams.length}/3 teams</small></div>
     <div className="st-alliance-totals">
-      <div><span>Auto</span><strong>{round(autoAverage)}</strong><small>peak {peak(autoPeak)}</small></div>
-      <div><span>Teleop</span><strong>{round(teleopAverage)}</strong><small>peak {peak(teleopPeak)}</small></div>
-      <div className={filledTeams.length < 3 ? "partial" : undefined}><span>Expected fuel</span><strong>{round(autoAverage + teleopAverage)}</strong><small>{filledTeams.length < 3 ? `Partial · ${filledTeams.length} of 3 robots` : "avg scored"}</small></div>
+      {phases.map((phase) => <div key={phase.label}><span>{phase.label}</span><strong>{round(total(phase.avg))}</strong><small>peak {peak(total(phase.peak))}</small></div>)}
+      <div className={filledTeams.length < 3 ? "partial" : undefined}><span>{expectedLabel}</span><strong>{round(phases.reduce((sum, phase) => sum + total(phase.avg), 0))}</strong><small>{filledTeams.length < 3 ? `Partial · ${filledTeams.length} of 3 robots` : expectedNote}</small></div>
     </div>
     <ul className="st-alliance-teams">{teams.map((team, index) => team
-      ? <li key={team.id}><Link href={`/events/${eventKey}/teams/${teamNumberLabel(team)}`}><span className={`team-tag sm ${alliance}`}>{teamNumberLabel(team)}</span><span className="st-alliance-name">{team.name}</span><span className="st-alliance-stat"><small>Auto</small>{round(team.stats.autoAvgScored)}<small className="st-alliance-peak">peak {peak(team.stats.autoMaxScored)}</small></span><span className="st-alliance-stat"><small>Teleop</small>{round(team.stats.teleopAvgScored)}<small className="st-alliance-peak">peak {peak(team.stats.teleopMaxScored)}</small></span></Link></li>
+      ? <li key={team.id}><Link href={`/events/${eventKey}/teams/${teamNumberLabel(team)}`}><span className={`team-tag sm ${alliance}`}>{teamNumberLabel(team)}</span><span className="st-alliance-name">{team.name}</span>{phases.map((phase) => <span className="st-alliance-stat" key={phase.label}><small>{phase.label}</small>{round(team.stats[phase.avg])}<small className="st-alliance-peak">peak {peak(team.stats[phase.peak])}</small></span>)}</Link></li>
       : <li key={`${alliance}-${index}`} className="open"><span className="team-tag sm">—</span><span className="st-alliance-name">Open slot</span><span className="st-alliance-hint">Set it in the lineup</span></li>)}</ul>
   </section>;
 }
@@ -137,7 +133,7 @@ function StrategyDrawing({ strokes, onChange, color, flipped }: { strokes: Strok
   return <canvas ref={canvasRef} className="strategy-drawing-canvas" aria-label="Draw a strategy path on the field" onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop}/>;
 }
 
-export function MatchStrategyPanel({ matches, teams, eventId, eventKey, organizationId, userId, initialStrokes }: { matches: Match[]; teams: Team[]; eventId: string; eventKey: string; organizationId: string; userId: string | null; initialStrokes: Stroke[] }) {
+export function MatchStrategyPanel({ seasonId, matches, teams, eventId, eventKey, organizationId, userId, initialStrokes }: { seasonId: string; matches: Match[]; teams: Team[]; eventId: string; eventKey: string; organizationId: string; userId: string | null; initialStrokes: Stroke[] }) {
   const teamById = useMemo(() => new Map(teams.map((team) => [team.id, team])), [teams]);
   // Open on the next unplayed match, the first entry of orderedMatches below.
   const [matchId, setMatchId] = useState(() => defaultStrategyMatch(matches)?.id ?? "");
@@ -223,7 +219,7 @@ export function MatchStrategyPanel({ matches, teams, eventId, eventKey, organiza
         {manualError && <span className="error st-lineup-error" role="alert">{manualError}</span>}
       </form>
     </section>
-    <div className="st-alliances" aria-label="Alliance scouting comparison"><AllianceOverview alliance="red" teams={redAlliance} eventKey={eventKey}/><AllianceOverview alliance="blue" teams={blueAlliance} eventKey={eventKey}/></div>
+    <div className="st-alliances" aria-label="Alliance scouting comparison"><AllianceOverview seasonId={seasonId} alliance="red" teams={redAlliance} eventKey={eventKey}/><AllianceOverview seasonId={seasonId} alliance="blue" teams={blueAlliance} eventKey={eventKey}/></div>
     <section className="card st-field-card">
       <div className="st-field-toolbar">
         <div className="st-pens" role="group" aria-label="Drawing color">{drawingColors.map((value) => <button key={value} type="button" className={color === value ? "on" : ""} aria-pressed={color === value} aria-label={`Use ${value} drawing color`} onClick={() => setColor(value)}><i style={{ backgroundColor: value }}/></button>)}</div>
@@ -235,7 +231,7 @@ export function MatchStrategyPanel({ matches, teams, eventId, eventKey, organiza
         <div className="st-field-save">{saveState && <span className="st-save-state" role="status">{saveState}</span>}<button type="button" className="button" disabled={!userId || saving} onClick={saveDrawing}>{saving ? "Saving…" : "Save drawing"}</button></div>
       </div>
       <div className={`strategy-field st-field${flipped ? " flip-alliance-view" : ""}`} aria-label={`${matchName} strategy field`}>
-        <div className="strategy-field-art" aria-hidden="true"/>
+        <div className="strategy-field-art" style={{ backgroundImage: `url("/${seasonById(seasonId).fieldArt.file}")` }} aria-hidden="true"/>
         <StrategyDrawing strokes={strokes} onChange={(next) => { setStrokes(next); setSaveState(""); }} color={color} flipped={flipped}/>
       </div>
     </section>

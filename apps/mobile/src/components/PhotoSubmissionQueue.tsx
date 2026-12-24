@@ -39,7 +39,7 @@ export function PhotoSubmissionQueue({initialTeamId}:{initialTeamId?:string|null
  };
  const remove=async(file:PhotoSelection)=>{if(actionLock.current===identity)return;actionLock.current=identity;setBusy(true);setMessage('');try{await removePhotoSelection(scope,file.id);if(valid())setFiles(current=>current.filter(p=>p.id!==file.id))}catch(e){if(valid())setMessage(friendlyError(e))}finally{if(valid()){actionLock.current=null;setBusy(false)}}};
  return <View style={{gap:12}}>
-  <TeamPicker label="Team" theme={theme} teams={bundle.teams} value={teamId} disabled={busy} onChange={setTeamId}/>
+  <TeamPicker searchOnly label="Team" theme={theme} teams={bundle.teams} value={teamId} disabled={busy} onChange={setTeamId}/>
   <View style={{flexDirection:largeText?'column':'row',gap:10}}>
    <View style={{flex:1}}><Button title="Take photo" theme={theme} disabled={busy} onPress={()=>void select(true)}/></View>
    <View style={{flex:1}}><Button title="Choose photos" secondary theme={theme} disabled={busy} onPress={()=>void select(false)}/></View>

@@ -1,5 +1,6 @@
 "use client";
 
+import { CURRENT_SEASON, asObject, seasonForForm, type EntryKind } from "@wildcard/shared/src/seasons";
 import jsQR from "jsqr";
 import QRCode from "qrcode";
 import { Camera, CameraOff, Download, Pause, Play, RefreshCw } from "lucide-react";
@@ -153,6 +154,8 @@ function ScanQr({ organizationId, eventId, role, teams }: Props & { teams: Team[
     const url = URL.createObjectURL(new Blob([JSON.stringify(receipts, null, 2)], { type: "application/json" }));
     const link = document.createElement("a"); link.href = url; link.download = `hal9000-qr-receipts-${new Date().toISOString().slice(0, 10)}.json`; link.click(); URL.revokeObjectURL(url);
   }
+  // One event is one season, so the received reports share their columns.
+  const phases = (receipts.map(({ entry }) => seasonForForm(entry.entry_type as EntryKind, entry.form_version)).find(Boolean) ?? CURRENT_SEASON).report.phases;
   const signedWaiting = receipts.filter((item) => item.proof && !item.uploaded_at).length;
   return <section className="sc-panel"><div className="sc-panel-head"><div><h2>Scan reports</h2><p className="muted">Point the camera at another device’s moving QR. Reports save here with no internet.</p></div><button type="button" className="button" onClick={() => setScanning(!scanning)}>{scanning ? <><CameraOff size={15}/>Stop camera</> : <><Camera size={15}/>Start camera</>}</button></div>
     {scanning && <div className="sc-qr-stage"><video ref={video} muted playsInline aria-label="Camera view for scanning QR codes"/></div>}
@@ -160,7 +163,7 @@ function ScanQr({ organizationId, eventId, role, teams }: Props & { teams: Team[
     {message && !live && <p className="muted" role="status">{message}</p>}
     {finished.map((item, index) => <div key={`${item.code}:${index}`}><p className="trend">Code {item.code}: {item.saved} saved{item.alreadyHere ? `, ${item.alreadyHere} already here` : ""}</p>{item.rejected.length > 0 && <p className="error" role="alert">{item.rejected.length} not saved. {item.rejected[0]}</p>}</div>)}
     <div className="sc-panel-head sc-received-head"><h2>Received here <span className="sc-count">{receipts.length}</span></h2><div className="sc-head-actions">{canUpload(role) && <button type="button" className="button secondary" disabled={uploading || !signedWaiting} onClick={() => void upload()}><RefreshCw size={15}/>{uploading ? "Uploading…" : `Upload ${signedWaiting} signed`}</button>}<button type="button" className="button secondary" disabled={!receipts.length} onClick={downloadBackup}><Download size={15}/>Download backup</button></div></div>
-    {receipts.length ? <div className="table-scroll"><table><thead><tr><th>Team</th><th>Type</th><th>Auto scored</th><th>Auto ferried</th><th>Teleop scored</th><th>Teleop ferried</th><th>Fouls</th><th>Status</th></tr></thead><tbody>{receipts.map(({ entry, proof, uploaded_at }) => { const payload = entry.payload as { auto?: Record<string, unknown>; teleop?: Record<string, unknown>; fouls?: unknown; no_show?: unknown }; const team = teamIndex.get(entry.team_id); return <tr key={entry.id}><td><strong>{team?.displayNumber ?? team?.number ?? "Team"}</strong></td><td>{payload.no_show ? "No show" : entry.entry_type === "pre_scout" ? "Pre-scout" : entry.entry_type === "pit" ? "Pit" : "Match"}</td><td>{toNumber(payload.auto?.shoot)}</td><td>{toNumber(payload.auto?.ferry)}</td><td>{toNumber(payload.teleop?.shoot)}</td><td>{toNumber(payload.teleop?.ferry)}</td><td>{toNumber(payload.fouls)}</td><td>{uploaded_at ? "Uploaded" : proof ? "Waiting to upload" : "Unsigned, the scout's device uploads it"}</td></tr>; })}</tbody></table></div> : <p className="muted">Nothing received yet.</p>}
+    {receipts.length ? <div className="table-scroll"><table><thead><tr><th>Team</th><th>Type</th>{phases.flatMap((phase) => phase.values.map((item) => <th key={item.stat}>{phase.shortLabel} {item.label.toLowerCase()}</th>))}<th>Fouls</th><th>Status</th></tr></thead><tbody>{receipts.map(({ entry, proof, uploaded_at }) => { const payload = entry.payload as Record<string, unknown>; const team = teamIndex.get(entry.team_id); return <tr key={entry.id}><td><strong>{team?.displayNumber ?? team?.number ?? "Team"}</strong></td><td>{payload.no_show ? "No show" : entry.entry_type === "pre_scout" ? "Pre-scout" : entry.entry_type === "pit" ? "Pit" : "Match"}</td>{phases.flatMap((phase) => phase.values.map((item) => <td key={item.stat}>{toNumber(asObject(payload[phase.key])[item.key])}</td>))}<td>{toNumber(payload.fouls)}</td><td>{uploaded_at ? "Uploaded" : proof ? "Waiting to upload" : "Unsigned, the scout's device uploads it"}</td></tr>; })}</tbody></table></div> : <p className="muted">Nothing received yet.</p>}
   </section>;
 }
 

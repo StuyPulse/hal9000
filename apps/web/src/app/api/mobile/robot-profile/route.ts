@@ -1,15 +1,18 @@
+import { DRIVETRAINS, seasonForEvent } from "@wildcard/shared/src/seasons";
 import { z } from "zod";
 import { body, protectedOperation } from "@/lib/mobile/http";
 import { MobileError, scopedEvent } from "@/lib/mobile/operations";
 
 const schema = z.object({ eventId: z.string().uuid(), teamId: z.string().uuid(),
-  drivetrain_type: z.enum(["", "Swerve", "Tank"]).nullable(),
-  shooter_type: z.enum(["", "Single Turret", "Single Fixed Shooter", "Double Wide Shooter", "Dumper", "No Shooter", "Triple Wide Shooter", "Dual Fixed Shooters", "Double Turret"]).nullable(),
+  drivetrain_type: z.enum(["", ...DRIVETRAINS]).nullable(),
+  shooter_type: z.string().max(60).nullable(),
 }).strict();
 export async function PATCH(request: Request) {
   return protectedOperation(request, async (database, actor) => {
     const input = schema.parse(await body(request));
-    await scopedEvent(database, actor, input.eventId);
+    const event = await scopedEvent(database, actor, input.eventId);
+    // The choices belong to the event's season.
+    if (input.shooter_type && !seasonForEvent(event).robotMechanism.options.includes(input.shooter_type)) throw new MobileError(422, "invalid_robot_profile", "Those robot details are not valid.");
     // The website explicitly allows any verified organization member to edit
     // this team/event metadata, unlike the direct table's admin-only RLS.
     const result = await database.from("event_teams").update({ drivetrain_type: input.drivetrain_type || null, shooter_type: input.shooter_type || null }).eq("event_id", input.eventId).eq("team_id", input.teamId).select("team_id,drivetrain_type,shooter_type").maybeSingle();

@@ -3,7 +3,7 @@
 import { teamNumberLabel, teamMatchesQuery } from "@/lib/tba-team-identity";
 
 import { useId, useMemo, useState } from "react";
-import { CheckCircle2 } from "lucide-react";
+import { ChevronDown, CheckCircle2 } from "lucide-react";
 
 export type TeamOption = { id: string; number: number; displayNumber?: string; name: string };
 
@@ -81,7 +81,7 @@ export function SearchableTeamSelect({ id, value, onValueChange, teams, placehol
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => open ? closeMenu() : openMenu()}
         >
-          ⌄
+          <ChevronDown size={16} aria-hidden="true"/>
         </button>
       </div>
       {open && (

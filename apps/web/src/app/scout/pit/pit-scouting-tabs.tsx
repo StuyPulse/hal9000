@@ -9,7 +9,7 @@ import { ManualScouting } from "../manual/manual-scouting";
 type Team = { id: string; number: number; displayNumber?: string; name: string };
 type Tab = "coverage" | "scouting";
 
-export function PitScoutingTabs({ eventId, organizationId, scoutUserId, teams, missing, photographed, scoutedTeamIds, editingEntryId, initialTeamId, initialPayload, returnTo }: { eventId: string; organizationId: string; scoutUserId: string; teams: Team[]; missing: Team[]; photographed: number; scoutedTeamIds: string[]; editingEntryId?: string; initialTeamId?: string; initialPayload?: Record<string, unknown>; returnTo?: string }) {
+export function PitScoutingTabs({ seasonId, eventId, organizationId, scoutUserId, teams, missing, photographed, scoutedTeamIds, editingEntryId, initialTeamId, initialPayload, returnTo }: { seasonId: string; eventId: string; organizationId: string; scoutUserId: string; teams: Team[]; missing: Team[]; photographed: number; scoutedTeamIds: string[]; editingEntryId?: string; initialTeamId?: string; initialPayload?: Record<string, unknown>; returnTo?: string }) {
   const [activeTab, setActiveTab] = useState<Tab>("scouting");
   const [photoTeamId, setPhotoTeamId] = useState("");
   const showPhotoUpload = (teamId: string) => { setPhotoTeamId(teamId); setActiveTab("coverage"); requestAnimationFrame(() => document.getElementById("pit-photo-upload")?.scrollIntoView({ behavior: "smooth", block: "start" })); };
@@ -18,7 +18,7 @@ export function PitScoutingTabs({ eventId, organizationId, scoutUserId, teams, m
 
   return <section className="sc-pit">
     <div className="sc-seg" role="tablist" aria-label="Pit scouting sections">{tabs.map((tab) => <button key={tab.id} id={`pit-tab-${tab.id}`} type="button" role="tab" aria-selected={activeTab === tab.id} aria-controls={`pit-panel-${tab.id}`} className={activeTab === tab.id ? "on" : ""} onClick={() => setActiveTab(tab.id)}>{tab.label}{tab.id === "coverage" && missing.length > 0 && <span className="sc-count" aria-label={`${missing.length} teams need a photo`}>{missing.length}</span>}</button>)}</div>
-    <div id="pit-panel-scouting" role="tabpanel" aria-labelledby="pit-tab-scouting" hidden={activeTab !== "scouting"}><ManualScouting eventId={eventId} organizationId={organizationId} scoutUserId={scoutUserId} teams={teams} type="pit" markedTeamIds={scoutedTeamIds} editingEntryId={editingEntryId} initialTeamId={initialTeamId} initialPayload={initialPayload} returnTo={returnTo}/></div>
+    <div id="pit-panel-scouting" role="tabpanel" aria-labelledby="pit-tab-scouting" hidden={activeTab !== "scouting"}><ManualScouting seasonId={seasonId} eventId={eventId} organizationId={organizationId} scoutUserId={scoutUserId} teams={teams} type="pit" markedTeamIds={scoutedTeamIds} editingEntryId={editingEntryId} initialTeamId={initialTeamId} initialPayload={initialPayload} returnTo={returnTo}/></div>
     <div id="pit-panel-coverage" role="tabpanel" aria-labelledby="pit-tab-coverage" hidden={activeTab !== "coverage"}><div className="sc-photo-layout">
       <section className="sc-panel sc-coverage">
         <div className="sc-coverage-top"><div><div className="stat-label">Teams with a pit photo</div><div className="sc-coverage-value"><b>{photographed}</b><span>/ {teams.length}</span></div></div>{missing.length ? <span className="tag pending">{missing.length} to go</span> : <span className="tag complete">All done</span>}</div>

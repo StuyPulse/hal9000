@@ -1,3 +1,4 @@
+import {DRIVETRAINS,seasonForEvent} from '@wildcard/shared/src/seasons';
 import React,{createContext,useContext,useState,useEffect,useRef,useCallback} from 'react';
 import {REBUILT_2026} from '@wildcard/shared/src/seasons';
 import {Appearance,AppState} from 'react-native';
@@ -394,9 +395,9 @@ export function AppProvider({children}:{children:React.ReactNode}){
  const saveRobotProfile=async(teamId:string,profile:{drivetrain_type:string|null;shooter_type:string|null})=>{
   if(!viewer||!bundle)throw Error('Select an event');
   if(!bundle.teams.some(t=>t.id===teamId))throw Error('Team not in this event.');
-  const drivetrains=['Swerve','Tank'],shooters=['Single Turret','Single Fixed Shooter','Double Wide Shooter','Dumper','No Shooter','Triple Wide Shooter','Dual Fixed Shooters','Double Turret'];
-  const clean=(value:unknown,allowed:string[],label:string)=>{if(value===null||value===undefined||value==='')return null;if(typeof value!=='string'||!allowed.includes(value))throw Error('Choose a valid '+label+'.');return value};
-  const next={drivetrain_type:clean(profile.drivetrain_type,drivetrains,'drivetrain'),shooter_type:clean(profile.shooter_type,shooters,'shooter')};
+  const mechanism=seasonForEvent(bundle.event).robotMechanism;
+  const clean=(value:unknown,allowed:readonly string[],label:string)=>{if(value===null||value===undefined||value==='')return null;if(typeof value!=='string'||!allowed.includes(value))throw Error('Choose a valid '+label+'.');return value};
+  const next={drivetrain_type:clean(profile.drivetrain_type,DRIVETRAINS,'drivetrain'),shooter_type:clean(profile.shooter_type,mechanism.options,mechanism.label.toLowerCase())};
   if(!viewer.demo){
    if(!online)throw Error('Robot profile changes need internet.');
    if(['admin','developer'].includes(viewer.role)){const {data,error:writeError}=await requireClient().from('event_teams').update(next).eq('event_id',bundle.event.id).eq('team_id',teamId).select('team_id');if(writeError)throw writeError;if(!data?.length)throw Error('The server did not change the robot profile.');}

@@ -1,3 +1,4 @@
+import { seasonForEvent } from "@wildcard/shared/src/seasons";
 import { getEventTeamRemaps } from "@/lib/event-team-remaps";
 import { eventTeamNumber, eventTeamNumberFromInput } from "@/lib/tba-team-identity";
 import { fetchTbaRankings } from "@/lib/tba-event-stats";
@@ -17,25 +18,6 @@ import { getViewerContext } from "@/lib/viewer-context";
 
 type LocalMatch = { id: string; tba_match_key: string; match_number: number; match_type: string; status: string | null; scheduled_at: string | null; red_teams: string[]; blue_teams: string[]; red_score: number | null; blue_score: number | null };
 
-function entryBreakdown(payload: Record<string, any> | null | undefined) {
-  const autoScored = Number(payload?.auto?.shoot ?? payload?.auto_fuel ?? 0);
-  const autoFerried = Number(payload?.auto?.ferry ?? 0);
-  const teleopScored = Number(payload?.teleop?.shoot ?? payload?.teleop_fuel ?? 0);
-  const teleopFerried = Number(payload?.teleop?.ferry ?? 0);
-  // Timeline fuel is fuel scored into the hub. Ferrying remains a separate
-  // metric in match details and must not increase the scored-fuel chart.
-  const auto = autoScored;
-  const teleop = teleopScored;
-  return { auto, teleop, total: auto + teleop, scored: autoScored + teleopScored, ferried: autoFerried + teleopFerried, fouls: Number(payload?.fouls ?? 0), defense: Number(payload?.defense_level ?? 0), broken: payload?.robot_broke ? 1 : 0 };
-}
-function averageEntryBreakdown(entries: { payload: Record<string, any> | null | undefined }[]) {
-  if (!entries.length) return null;
-  const totals = entries.reduce((result, entry) => {
-    const values = entryBreakdown(entry.payload);
-    return { auto: result.auto + values.auto, teleop: result.teleop + values.teleop, total: result.total + values.total, scored: result.scored + values.scored, ferried: result.ferried + values.ferried, fouls: result.fouls + values.fouls, defense: result.defense + values.defense, broken: Math.max(result.broken, values.broken) };
-  }, { auto: 0, teleop: 0, total: 0, scored: 0, ferried: 0, fouls: 0, defense: 0, broken: 0 });
-  return { auto: totals.auto / entries.length, teleop: totals.teleop / entries.length, total: totals.total / entries.length, scored: totals.scored / entries.length, ferried: totals.ferried / entries.length, fouls: totals.fouls / entries.length, defense: totals.defense / entries.length, broken: totals.broken };
-}
 // The team's next match: not played or cancelled, practice skipped once the event has quals,
 // the one on the field first, then the earliest scheduled in the future, else none. A short grace
 // keeps a match that is running a little behind schedule from being skipped.
@@ -59,8 +41,9 @@ export default async function TeamDetail({ params }: { params: Promise<{ eventId
 
   const supabase = await createClient();
   const viewer = await getViewerContext();
-  const { data: event } = await supabase.from("events").select("id,event_key,name,is_manual,organization_id").eq("event_key", eventKey).maybeSingle();
+  const { data: event } = await supabase.from("events").select("id,event_key,name,starts_at,is_manual,organization_id").eq("event_key", eventKey).maybeSingle();
   if (!event) notFound();
+  const season = seasonForEvent(event);
   const remaps = await getEventTeamRemaps(event.id);
   let number: number;
   try { number = eventTeamNumberFromInput(teamNumber, remaps); } catch { notFound(); }
@@ -84,7 +67,7 @@ export default async function TeamDetail({ params }: { params: Promise<{ eventId
   // Drafts are excluded in the query, so pit, pre-scout and match lists only show submitted reports.
   const submittedEntries = (entries ?? []).filter((entry: any) => entry.entry_type === "match");
   const byType = (type: string) => (entries ?? []).filter((entry: any) => entry.entry_type === type);
-  const stats = calculateScoutStats(selectedMatchReportEntries(competitiveMatchEntries(submittedEntries), (reportSources ?? []).map((source: any) => ({ ...source, team_id: team.id }))));
+  const stats = calculateScoutStats(selectedMatchReportEntries(competitiveMatchEntries(submittedEntries), (reportSources ?? []).map((source: any) => ({ ...source, team_id: team.id }))), season);
   const teamMatches = ((localMatches ?? []) as LocalMatch[]).filter((match) => [...(match.red_teams ?? []), ...(match.blue_teams ?? [])].includes(team.id));
   const reportsByMatchId = new Map<string, any[]>();
   for (const entry of submittedEntries) if (entry.matches?.id) reportsByMatchId.set(entry.matches.id, [...(reportsByMatchId.get(entry.matches.id) ?? []), entry]);
@@ -101,10 +84,10 @@ export default async function TeamDetail({ params }: { params: Promise<{ eventId
     // pending rather than displaying a misleading tied result.
     const hasFinalScore = typeof ours === "number" && ours >= 0 && typeof theirs === "number" && theirs >= 0;
     const outcome = hasFinalScore ? ours > theirs ? "win" : ours < theirs ? "loss" : "tie" : "pending";
-    const reports = reportsByMatchId.get(match.id) ?? []; const selectedReports = selectedMatchReportEntries(reports, (reportSources ?? []).map((source: any) => ({ ...source, team_id: team.id }))); const values = averageEntryBreakdown(selectedReports);
+    const reports = reportsByMatchId.get(match.id) ?? [];
     const matchType = match.match_type as TimelineMatch["matchType"];
     const tbaMatchKey = match.tba_match_key;
-    return { id: match.id, sourceKey: `scheduled:${match.id}`, selectedReportId: (reportSources ?? []).find((source: any) => source.match_key === `scheduled:${match.id}`)?.selected_entry_id ?? null, label: localMatchLabel(match), axisLabel: compactMatchLabel(match), matchType, roundOrder: matchRoundOrder({ match_type: matchType, tba_match_key: tbaMatchKey }), alliance: red ? "red" : "blue", outcome, score: hasFinalScore ? `${ours} – ${theirs}` : "Not played", tbaUrl: !match.tba_match_key.startsWith("manual_") ? `https://www.thebluealliance.com/match/${match.tba_match_key}` : undefined, reports: reports.map((report) => ({ id: report.id, payload: report.payload ?? {}, scout: report.author?.display_name ?? "Scout" })), hasScout: reports.length > 0, totalFuel: values?.total ?? null, autoFuel: values?.auto ?? null, teleopFuel: values?.teleop ?? null, scored: values?.scored ?? null, ferried: values?.ferried ?? null, fouls: values?.fouls ?? null, defense: values?.defense ?? null, broken: values?.broken ?? null };
+    return { id: match.id, sourceKey: `scheduled:${match.id}`, selectedReportId: (reportSources ?? []).find((source: any) => source.match_key === `scheduled:${match.id}`)?.selected_entry_id ?? null, label: localMatchLabel(match), axisLabel: compactMatchLabel(match), matchType, roundOrder: matchRoundOrder({ match_type: matchType, tba_match_key: tbaMatchKey }), alliance: red ? "red" : "blue", outcome, score: hasFinalScore ? `${ours} – ${theirs}` : "Not played", tbaUrl: !match.tba_match_key.startsWith("manual_") ? `https://www.thebluealliance.com/match/${match.tba_match_key}` : undefined, reports: reports.map((report) => ({ id: report.id, payload: report.payload ?? {}, scout: report.author?.display_name ?? "Scout" })), hasScout: reports.length > 0 };
   };
   const manualReportsByMatchKey = new Map<string, any[]>();
   submittedEntries.filter((entry: any) => !entry.match_id).forEach((entry: any, index: number) => {
@@ -116,9 +99,7 @@ export default async function TeamDetail({ params }: { params: Promise<{ eventId
     if (!details || typeof details !== "object" || Array.isArray(details)) return null;
     const stage = typeof details.stage === "string" ? details.stage.trim().toLowerCase() : "other";
     const matchType: TimelineMatch["matchType"] = stage === "qualification" ? "qualification" : stage === "practice" ? "practice" : ["quarterfinal", "semifinal", "final", "playoff"].includes(stage) ? "playoff" : "other";
-    const selectedReports = selectedMatchReportEntries(reports, (reportSources ?? []).map((source: any) => ({ ...source, team_id: team.id })));
-    const values = averageEntryBreakdown(selectedReports);
-    return { id: sourceKey, sourceKey, selectedReportId: (reportSources ?? []).find((source: any) => source.match_key === sourceKey)?.selected_entry_id ?? null, label: manualMatchLabel(details), axisLabel: compactManualMatchLabel(details), matchType, roundOrder: matchType === "other" ? 6 : matchRoundOrder({ match_type: matchType, tba_match_key: null }), alliance: details.alliance === "blue" ? "blue" : "red", outcome: "pending", score: "Manual report", reports: reports.map((report) => ({ id: report.id, payload: report.payload ?? {}, scout: report.author?.display_name ?? "Scout" })), hasScout: true, totalFuel: values?.total ?? null, autoFuel: values?.auto ?? null, teleopFuel: values?.teleop ?? null, scored: values?.scored ?? null, ferried: values?.ferried ?? null, fouls: values?.fouls ?? null, defense: values?.defense ?? null, broken: values?.broken ?? null };
+    return { id: sourceKey, sourceKey, selectedReportId: (reportSources ?? []).find((source: any) => source.match_key === sourceKey)?.selected_entry_id ?? null, label: manualMatchLabel(details), axisLabel: compactManualMatchLabel(details), matchType, roundOrder: matchType === "other" ? 6 : matchRoundOrder({ match_type: matchType, tba_match_key: null }), alliance: details.alliance === "blue" ? "blue" : "red", outcome: "pending", score: "Manual report", reports: reports.map((report) => ({ id: report.id, payload: report.payload ?? {}, scout: report.author?.display_name ?? "Scout" })), hasScout: true };
   }).filter(Boolean) as TimelineMatch[];
   const timeline = [...teamMatches.map(toTimeline), ...manualTimeline].sort((first, second) => first.roundOrder - second.roundOrder || first.label.localeCompare(second.label, undefined, { numeric: true }));
   const preScoutEntries = byType("pre_scout");
@@ -127,20 +108,12 @@ export default async function TeamDetail({ params }: { params: Promise<{ eventId
   const pitCount = pitEntries.length;
   const teamNames = Object.fromEntries((eventTeams ?? []).map((row: any) => [row.team_id, `${row.teams ? eventTeamNumber(row.teams.team_number, remaps) : "Unknown"} · ${row.teams?.name ?? "team"}`]));
   const displayNumber = eventTeamNumber(team.team_number, remaps);
-  const brokenMatches = Math.round(stats.brokenPercent * stats.matches / 100);
-  const reliability = stats.matches ? 100 - stats.brokenPercent : null;
   const nextMatch = findNextMatch(teamMatches, ((localMatches ?? []) as LocalMatch[]).some((match) => match.match_type === "qualification"), team.id);
   const robotLine = [teamLink?.drivetrain_type, teamLink?.shooter_type].filter(Boolean).join(" · ");
-  const kpis = [
-    { label: "Fuel per match", value: stats.matches ? stats.totalFuel.toFixed(1) : "—", detail: stats.matches ? `Peak ${stats.peakFuel.toFixed(0)}` : "No match data yet" },
-    { label: "Auto scored", value: stats.matches ? stats.autoAvgScored.toFixed(1) : "—", detail: stats.matches ? `Peak ${stats.autoMaxScored.toFixed(0)} · ferried ${stats.autoAvgFerried.toFixed(1)}` : "Average per match" },
-    { label: "Teleop scored", value: stats.matches ? stats.teleopAvgScored.toFixed(1) : "—", detail: stats.matches ? `Peak ${stats.teleopMaxScored.toFixed(0)} · ferried ${stats.teleopAvgFerried.toFixed(1)}` : "Average per match" },
-    { label: "Reliability", value: reliability === null ? "—" : `${Math.round(reliability)}%`, detail: reliability === null ? "No match data yet" : brokenMatches ? `Broke in ${brokenMatches} of ${stats.matches}` : `No breakdowns in ${stats.matches}`, warn: brokenMatches > 0 },
-  ];
 
   return <AppShell active="Teams">
     <LiveRefresh tables={["scouting_entries", "match_report_sources", "pit_photos", "matches", "event_teams"]} eventId={event.id} />
-    <PageHeader eyebrow={event.name} title={`${displayNumber} · ${team.name}`}>
+    <PageHeader eyebrow={event.name} title={`Team ${displayNumber}`}>
       <Link className="button secondary" href={`/events/${event.event_key}/compare?a=${displayNumber}`}>Compare</Link>
     </PageHeader>
 
@@ -162,18 +135,18 @@ export default async function TeamDetail({ params }: { params: Promise<{ eventId
           {nextMatch && <div className="st-team-next"><span>Next match{nextMatch.scheduledAt ? <> · <LocalDateTime value={nextMatch.scheduledAt} format="time"/></> : null}</span><strong>{nextMatch.label} · <em className={nextMatch.alliance}>{nextMatch.alliance === "red" ? "Red" : "Blue"}</em></strong></div>}
         </section>
 
-        <section className="st-kpis" aria-label="Scouting averages">{kpis.map((kpi) => <div key={kpi.label} className="card st-kpi"><span className="stat-label">{kpi.label}</span><strong>{kpi.value}</strong><small className={kpi.warn ? "warn" : ""}>{kpi.detail}</small></div>)}</section>
+        <section className="st-kpis" aria-label="Scouting averages">{season.stats.teamCards(stats).map((kpi) => <div key={kpi.label} className="card st-kpi"><span className="stat-label">{kpi.label}</span><strong>{kpi.value}</strong><small className={kpi.warn ? "warn" : ""}>{kpi.detail}</small></div>)}</section>
 
-        <TeamMatchTimeline key={timeline.map((match) => `${match.id}:${match.selectedReportId ?? "combined"}`).join("|")} matches={timeline} teamNames={teamNames} organizationId={event.organization_id} eventId={event.id} teamId={team.id} canChooseReportSource={viewer?.role === "admin"}/>
+        <TeamMatchTimeline seasonId={season.id} key={timeline.map((match) => `${match.id}:${match.selectedReportId ?? "combined"}`).join("|")} matches={timeline} teamNames={teamNames} organizationId={event.organization_id} eventId={event.id} teamId={team.id} canChooseReportSource={viewer?.role === "admin"}/>
       </div>
 
       <aside className="st-team-side">
         <section className="card st-team-photo"><TeamPhotoCarousel photos={photoUrls} teamNumber={displayNumber}/></section>
-        <TeamRobotProfile eventId={event.id} eventKey={event.event_key} teamId={team.id} teamNumber={team.team_number} drivetrainType={teamLink?.drivetrain_type ?? null} shooterType={teamLink?.shooter_type ?? null}/>
+        <TeamRobotProfile mechanism={season.robotMechanism} eventId={event.id} eventKey={event.event_key} teamId={team.id} teamNumber={team.team_number} drivetrainType={teamLink?.drivetrain_type ?? null} shooterType={teamLink?.shooter_type ?? null}/>
         <section className="card st-research">
           <div className="st-card-head"><h2>Research</h2><Link className="link" href="/scout/manual">Scouting forms →</Link></div>
           {[{ label: "Pit scouting", entries: pitEntries, count: pitCount, href: "/scout/pit" }, { label: "Pre-scouting", entries: preScoutEntries, count: preScoutCount, href: "/scout/pre-scout" }].map((group) => group.entries.length
-            ? <details key={group.label} className="st-research-item"><summary><span><strong>{group.label}</strong><small>{group.count} report{group.count === 1 ? "" : "s"}</small></span><span className="st-research-open">View</span></summary><div className="st-research-reports">{group.entries.map((entry: any) => <section key={entry.id} className="st-research-report"><div className="st-research-report-head"><span>{entry.author?.display_name ?? "Scout"} · {entry.submitted_at ? <LocalDateTime value={entry.submitted_at}/> : "Draft"}</span><Link className="link" href={`/submissions/${entry.id}`}>Open report →</Link></div><PayloadGrid payload={entry.payload ?? {}} compact teamNames={teamNames}/></section>)}</div></details>
+            ? <details key={group.label} className="st-research-item"><summary><span><strong>{group.label}</strong><small>{group.count} report{group.count === 1 ? "" : "s"}</small></span><span className="st-research-open">View</span></summary><div className="st-research-reports">{group.entries.map((entry: any) => <section key={entry.id} className="st-research-report"><div className="st-research-report-head"><span>{entry.author?.display_name ?? "Scout"} · {entry.submitted_at ? <LocalDateTime value={entry.submitted_at}/> : "Draft"}</span><Link className="link" href={`/submissions/${entry.id}`}>Open report →</Link></div><PayloadGrid payload={entry.payload ?? {}} compact seasonId={season.id} teamNames={teamNames}/></section>)}</div></details>
             : <div key={group.label} className="st-research-item empty"><span><strong>{group.label}</strong><small>Not scouted yet</small></span><Link className="st-research-open" href={group.href}>Scout</Link></div>)}
         </section>
       </aside>

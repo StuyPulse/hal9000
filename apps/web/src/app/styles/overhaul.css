@@ -141,7 +141,7 @@ input:focus, textarea:focus, select:focus { outline: none; box-shadow: inset 0 0
 /* ---------- phone ---------- */
 @media (max-width: 900px) {
   .shell { display: block; padding: 0; }
-  .sidebar { position: fixed; inset: auto 12px calc(12px + env(safe-area-inset-bottom)) 12px; top: auto; z-index: 40; height: 64px; padding: 6px; border-radius: 22px; background: rgb(var(--sp-surface) / 0.86); box-shadow: var(--sp-shadow-float); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+  .sidebar { position: fixed; inset: auto 12px calc(12px + env(safe-area-inset-bottom)) 12px; top: auto; z-index: 40; height: 64px; padding: 6px; border-radius: 22px; background: rgb(var(--sp-surface)); box-shadow: 0 0 0 1px rgb(var(--sp-border)), var(--sp-shadow-float); }
   .sidebar > .sidebar-top, .sidebar > .brand, .sidebar > .event-switch, .desktop-nav, .sidebar-foot { display: none; }
   .mobile-nav { display: grid; grid-template-columns: repeat(5, 1fr); height: 100%; gap: 2px; }
   .sidebar .mobile-nav .nav-item { flex-direction: column; justify-content: center; gap: 3px; padding: 4px 2px; border-radius: 16px; font-size: 0.6562rem; font-weight: 600; text-align: center; }
@@ -207,3 +207,48 @@ body:has(.offline-banner) .main { padding-bottom: 120px; }
 .skip-link { position: fixed; top: 12px; left: 12px; z-index: 100; padding: 10px 16px; border-radius: 12px; background: rgb(var(--sp-text)); color: rgb(var(--sp-bg)); font-weight: 650; transform: translateY(-200%); }
 .skip-link:focus { transform: none; }
 .main:focus { outline: none; }
+
+/* ---------- controls on cards ----------
+   A secondary button is the card's own colour, so on a card it needs a step of contrast. */
+.card .button.secondary, .pk-revision .button.secondary { background: rgb(var(--sp-elevated)); box-shadow: none; }
+.card .button.secondary:hover:not(:disabled), .pk-revision .button.secondary:hover:not(:disabled) { background: rgb(var(--sp-border)); }
+.card .button.secondary:disabled { background: transparent; color: rgb(var(--sp-textFaint)); opacity: 1; cursor: default; }
+/* Delete repeats on every row, so it stays quiet until you reach for it. */
+.adm-event-actions .button.danger, .sc-row-actions .button.danger { background: transparent; color: rgb(var(--sp-textMuted)); }
+.adm-event-actions .button.danger:hover, .adm-event-actions .button.danger:focus-visible, .sc-row-actions .button.danger:hover, .sc-row-actions .button.danger:focus-visible { background: rgb(var(--sp-error) / 0.12); color: rgb(var(--sp-error)); }
+
+/* Search dropdowns: one box, with the arrow inside it. */
+.searchable-team-input { align-items: stretch; border: 0; border-radius: 12px; background: rgb(var(--sp-elevated)); box-shadow: inset 0 0 0 1px rgb(var(--sp-border)); }
+.searchable-team-input:focus-within { box-shadow: inset 0 0 0 2px rgb(var(--sp-text) / 0.8); --tw-ring-shadow: 0 0 #0000; }
+.searchable-team-input input, .searchable-team-input input:focus { border-radius: 0 !important; background: transparent !important; box-shadow: none !important; }
+.searchable-team-input button, .searchable-member-input button { display: grid; place-items: center; border: 0; background: transparent; color: rgb(var(--sp-textFaint)); }
+.field .app-select, .submission-event-filter .app-select { max-width: none; }
+
+/* The menu fits a laptop screen without cutting its last links in half. */
+@media (min-width: 901px) and (max-height: 1010px) {
+  .sidebar .desktop-nav .nav-item, .sidebar .sidebar-foot .nav-item { padding-top: 5px; padding-bottom: 5px; }
+  .sidebar .nav-label { padding-top: 6px; padding-bottom: 2px; }
+  .sidebar .event-switch { margin-bottom: 6px; }
+  .sidebar .brand { padding-bottom: 8px; }
+}
+
+/* ---------- phone header ----------
+   Title and a search button share one line; tapping search opens it over the header. */
+@media (max-width: 900px) {
+  .topbar { position: relative; gap: 10px; }
+  .topbar-title { flex: 1 1 0; width: auto; }
+  .topbar-actions { display: contents; }
+  .topbar > .topbar-title { flex: 1 1 0; flex-wrap: nowrap; flex-direction: row; min-width: 0; }
+  .topbar-actions > *:not(.global-search) { order: 3; flex: 0 0 auto; }
+  .topbar-actions > .st-head-links { display: flex; }
+  .topbar-actions > .st-head-links > .button { flex: 1; }
+  .topbar .global-search { order: 2; flex: none; width: 44px; }
+  .topbar .global-search-input { position: relative; justify-content: center; min-height: 44px; padding: 0; cursor: pointer; }
+  .topbar .global-search-input input { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; opacity: 0; font-size: 1rem; cursor: pointer; }
+  .topbar .global-search:focus-within { position: absolute; inset: 0 0 auto; z-index: 35; width: auto; }
+  .topbar .global-search:focus-within .global-search-input { justify-content: flex-start; padding: 0 14px; }
+  .topbar .global-search:focus-within .global-search-input input { position: static; flex: 1; width: auto; height: 44px; opacity: 1; cursor: text; }
+  .app-select { max-width: none; }
+}
+/* Narrow phones: page buttons drop to their own row, so the title keeps its line. */
+@media (max-width: 560px) { .topbar .topbar-actions > *:not(.global-search) { flex: 1 1 100%; } }

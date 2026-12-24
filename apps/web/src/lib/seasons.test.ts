@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
-import { CURRENT_SEASON, REBUILT_2026, eventKeyYear, isArchivedEvent, seasonForEvent, seasonForForm, seasonForYear } from "@wildcard/shared/src/seasons";
+import { CORE_STAT_IDS, CURRENT_SEASON, REBUILT_2026, SEASONS, emptyTeamStats, eventKeyYear, formatTeamStat, isArchivedEvent, seasonForEvent, seasonForForm, seasonForYear } from "@wildcard/shared/src/seasons";
 import { validateNativeEntry } from "@wildcard/shared/src/native-contracts";
 
 test("events pick their season by year", () => {
@@ -34,4 +35,43 @@ test("validation follows the report's season", () => {
   assert.throws(() => validateNativeEntry({ ...base, form_version: 4, payload: { ...REBUILT_2026.emptyMatchPayload(), climb: "L3" } }), /climb/);
   assert.throws(() => validateNativeEntry({ ...base, entry_type: "pit", form_version: 2, payload: { climb: "yes" } }), /climb/);
   assert.equal(REBUILT_2026.checkMatchPayload({ ...REBUILT_2026.emptyMatchPayload(), auto_fuel: 3 }), "Fuel totals do not match the scoring counters.");
+});
+
+// Catches a half-added season: every piece a new game needs has to be there on both platforms.
+for (const season of SEASONS) test(`${season.id} is complete`, () => {
+  const stats = emptyTeamStats(season), official = season.stats.officialStats({ matches: [], teamId: "none", sort: () => null });
+  const known = new Set<string>([...CORE_STAT_IDS, ...Object.keys(stats), ...Object.keys(official)]);
+  const { summaryGroups, compareGroups, chartDefaults, picklist, timeline, alliance, labels } = season.stats;
+  for (const group of [...summaryGroups, ...compareGroups]) {
+    for (const column of group.columns) assert.ok(known.has(column.id), `${group.id}: unknown stat ${column.id}`);
+    for (const id of (group.sections ?? []).flatMap((section) => section.ids)) assert.ok(group.columns.some((column) => column.id === id), `${group.id}: section names ${id}`);
+  }
+  const teamIds = [...Object.keys(labels), ...chartDefaults, ...picklist.details.flatMap((detail) => detail.peak ? [detail.avg, detail.peak] : [detail.avg]), ...alliance.phases.flatMap((phase) => [phase.avg, phase.peak])];
+  for (const id of teamIds) assert.ok(id in stats, `unknown team stat ${id}`);
+  const values = season.stats.reportValues(season.emptyMatchPayload());
+  for (const id of [...timeline.series.map((item) => item.id), ...timeline.defaultSeries, timeline.headline, ...season.report.phases.flatMap((phase) => phase.values.map((item) => item.stat))]) assert.ok(id in values, `unknown report value ${id}`);
+  assert.ok(season.matchPayloadSchema.safeParse(season.emptyMatchPayload()).success);
+  assert.equal(season.checkMatchPayload(season.emptyMatchPayload()), null);
+  for (const kind of ["pit", "pre_scout"] as const) assert.equal(season.manualForms[kind].formVersion, season.formVersions[kind]);
+  const preScoutIds = season.manualForms.pre_scout.fields.map((field) => field.id);
+  for (const column of season.preScoutColumns) assert.ok(preScoutIds.includes(column.id), `pre-scout column ${column.id} is not on the form`);
+  const app = new URL("../../../mobile/", import.meta.url), web = new URL("../../", import.meta.url);
+  for (const file of [new URL(`public/${season.fieldArt.file}`, web), new URL(`assets/${season.fieldArt.file}`, app)]) assert.ok(existsSync(file), `missing ${file.pathname}`);
+  assert.ok(readFileSync(new URL("src/components/scouting-blocks/StartingSpotMap.tsx", app), "utf8").includes(`'${season.fieldArt.file}'`), "app field art table");
+  assert.ok(readFileSync(new URL("src/components/scouting-blocks/match-forms.tsx", app), "utf8").includes(`case '${season.id}'`), "app match form");
+  assert.ok(readFileSync(new URL("src/components/scouting-blocks/match-forms.tsx", web), "utf8").includes(`case "${season.id}"`), "website match form");
+});
+
+test("no two seasons share a form version", () => {
+  for (const kind of ["match", "pit", "pre_scout"] as const) assert.equal(new Set(SEASONS.map((season) => season.formVersions[kind])).size, SEASONS.length);
+});
+
+test("averages with nothing behind them show a dash, counts show zero", () => {
+  const column = (id: string) => REBUILT_2026.stats.summaryGroups.flatMap((group) => group.columns).find((item) => item.id === id)!;
+  const show = (id: string, values: Record<string, unknown>) => formatTeamStat(REBUILT_2026.stats, column(id), (key) => values[key]);
+  assert.equal(show("autoAvgScored", { matches: 0, autoAvgScored: 0 }), "—");
+  assert.equal(show("autoAvgScored", { matches: 2, autoAvgScored: 0 }), "0.0");
+  assert.equal(show("matches", { matches: 0 }), "0");
+  assert.equal(show("tbaTotalFuel", { matches: 2, tbaTotalFuel: 0 }), "—");
+  assert.equal(show("tbaTotalFuel", { matches: 0, tbaTotalFuel: 120 }), "120.0");
 });

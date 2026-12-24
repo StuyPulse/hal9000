@@ -12,7 +12,7 @@ import {TeamPicker} from '../../src/features/common';
 import {compareMatches,matchLabel} from '../../src/features/stats';
 
 export default function Schedule(){
- const {wide,large}=useLayout();
+ const {wide,large,compactHeight}=useLayout();
  const {bundle,theme,createDraft}=useApp(),router=useRouter(),params=useLocalSearchParams<{match?:string}>();
  const [matchId,setMatchId]=useState(''),[teamId,setTeamId]=useState(''),[search,setSearch]=useState(''),[manual,setManual]=useState(false),[stage,setStage]=useState('Qualification'),[label,setLabel]=useState(''),[alliance,setAlliance]=useState<'red'|'blue'|null>(null),[busy,setBusy]=useState(false),[round,setRound]=useState('all'),[state,setState]=useState('all');
  const previous=useRef(new Map<string,string>()),observed=useRef(new Map<string,number>()),[now,setNow]=useState(Date.now());
@@ -33,27 +33,35 @@ export default function Schedule(){
  const manualReady=Boolean(alliance&&(stage==='Other / exception'||label.trim()));
  const ready=Boolean(teamId&&(manual?manualReady:match));
  const footer=<Button title={busy?'Opening…':ready?(manual?`Scout ${chosen?.displayNumber} · manual report`:`Scout ${chosen?.displayNumber} · ${matchLabel(match!)}`):manual?(teamId?'Add alliance and match number':'Pick a robot'):match?'Pick a robot':'Pick a match'} disabled={busy||!ready} theme={theme} onPress={()=>void open()}/>;
- return <Screen footer={!manual&&!match?undefined:footer} footerInset={false}>
-  <View style={{flexDirection:'row',gap:8}}><Choice label="Scheduled" theme={theme} selected={!manual} onPress={()=>{setManual(false);setTeamId('')}}/><Choice label="Manual" theme={theme} selected={manual} onPress={()=>{setManual(true);setTeamId('')}}/></View>
+ const searchBox=<Input label="Search" hideLabel={wide} placeholder={wide?'Search match or team':'Match or team'} theme={theme} value={search} onChangeText={setSearch}/>;
+ return <Screen footer={manual||(match&&!compactHeight)?footer:undefined} footerInset={false} pinFooter={manual}>
+  <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
+   <View style={{flex:1}}><Choice label="Scheduled" theme={theme} selected={!manual} onPress={()=>{setManual(false);setTeamId('')}}/></View>
+   <View style={{flex:1}}><Choice label="Manual" theme={theme} selected={manual} onPress={()=>{setManual(true);setTeamId('')}}/></View>
+   {/* Wide windows are often short, so the search shares this row and the matches start higher. */}
+   {wide&&!manual&&!match?<View style={{flex:2}}>{searchBox}</View>:null}
+  </View>
   {manual?<>
    <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{['Qualification','Practice','Quarterfinal','Semifinal','Final','Other / exception'].map(v=><Choice key={v} label={v==='Other / exception'?'Other':v} theme={theme} selected={stage===v} onPress={()=>setStage(v)}/>)}</View>
    <Input label={stage==='Other / exception'?'Label (optional)':'Match number'} theme={theme} value={label} onChangeText={setLabel} placeholder="3 or 2–1"/>
    <View style={{flexDirection:'row',gap:8}}>{(['red','blue'] as const).map(a=><Choice key={a} label={a==='red'?'Red':'Blue'} theme={theme} selected={alliance===a} onPress={()=>setAlliance(a)}/>)}</View>
    <TeamPicker teams={bundle.teams} theme={theme} value={teamId||null} onChange={setTeamId} label="Robot"/>
   </>:match?<>
-   <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}>
-    <Text accessibilityRole="header" style={{color:theme.text,fontSize:34,fontFamily:DISPLAY,flexShrink:1}}>{matchLabel(match)}</Text>
+   <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
+    <Text accessibilityRole="header" style={{color:theme.text,fontSize:34,fontFamily:DISPLAY,flex:1}}>{matchLabel(match)}</Text>
+    {/* Sideways phones have no room for a bottom bar, so the start button sits beside the title. */}
+    {compactHeight?footer:null}
     <Button title="Change" secondary theme={theme} onPress={()=>{setMatchId('');setTeamId('')}} style={{minHeight:44,paddingVertical:8}}/>
    </View>
    <View style={{flexDirection:'row',gap:10}}>{(['red','blue'] as const).map(a=><View key={a} style={{flex:1,gap:8}}>
     <Text style={{color:a==='red'?theme.red:theme.blue,fontWeight:'700',fontSize:14}}>{a==='red'?'Red alliance':'Blue alliance'}</Text>
-    {numbers(a==='red'?match.red_teams:match.blue_teams).map(t=>{const on=teamId===t.id;return <Pressable key={t.id} accessibilityRole="button" accessibilityState={{selected:on}} accessibilityLabel={`Scout ${t.displayNumber}`} onPress={()=>setTeamId(t.id)} style={{borderRadius:16,padding:4,borderWidth:3,borderColor:on?theme.tint:'transparent'}}>
+    <View style={{flexDirection:compactHeight?'row':'column',gap:compactHeight?2:8}}>{numbers(a==='red'?match.red_teams:match.blue_teams).map(t=>{const on=teamId===t.id;return <Pressable key={t.id} accessibilityRole="button" accessibilityState={{selected:on}} accessibilityLabel={`Scout ${t.displayNumber}`} onPress={()=>setTeamId(t.id)} style={{flex:compactHeight?1:undefined,borderRadius:16,padding:4,borderWidth:3,borderColor:on?theme.tint:'transparent'}}>
      <TeamTag label={t.displayNumber} alliance={a} size="lg" theme={theme} style={{alignSelf:'stretch'}}/>
-    </Pressable>})}
+    </Pressable>})}</View>
    </View>)}</View>
    <Button title="Reports for this match" secondary theme={theme} onPress={()=>router.push({pathname:'/submissions',params:{match:match.id}})}/>
   </>:<>
-   <Input label="Search" placeholder="Match or team" theme={theme} value={search} onChangeText={setSearch}/>
+   {wide?null:searchBox}
    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{flexGrow:0}} contentContainerStyle={{gap:8}}>
     {[['all','All'],['qualification','Quals'],['playoff','Playoffs'],['practice','Practice']].map(([id,l])=><Choice key={id} label={l} theme={theme} selected={round===id} onPress={()=>setRound(id)}/>)}
     <View style={{width:1,backgroundColor:theme.line,marginHorizontal:4}}/>

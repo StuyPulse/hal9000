@@ -68,7 +68,7 @@ export default async function AssignmentBoardPage({ searchParams }: PageProps) {
   const upcomingCount = (matches ?? []).filter((match) => match.status !== "played").length;
   const prescoutCovered = (eventTeams ?? []).filter((row) => (prescoutByTeam.get(row.team_id) ?? []).length > 0).length;
   const pct = (part: number, whole: number) => whole ? (part / whole) * 100 : 0;
-  return <AppShell active="Assignments"><PageHeader eyebrow={activeEvent?.name ?? "Administration"} title="Scout assignments"><Link className="button secondary" href={`/events/${activeEvent?.event_key}/matches`}>Schedule</Link></PageHeader>
+  return <AppShell active="Assignments"><PageHeader eyebrow={activeEvent?.name ?? "Administration"} title="Assignments"><Link className="button secondary" href={`/events/${activeEvent?.event_key}/matches`}>Schedule</Link></PageHeader>
     <div className="adm-stats">
       <AdminStat percent={pct(coveredCount, slotCount)} label="Slots covered" hint={`${coveredCount} of ${slotCount} match slots`}/>
       <AdminStat percent={pct(doneCount, slotCount)} tone="success" label="Reports in" hint={`${doneCount} slots done`}/>

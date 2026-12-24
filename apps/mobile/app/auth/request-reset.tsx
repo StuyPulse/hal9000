@@ -11,7 +11,7 @@ export default function RequestReset(){
  const {theme,online}=useApp(),router=useRouter(),params=useLocalSearchParams<{email?:string}>();
  const [email,setEmail]=useState(typeof params.email==='string'?params.email:''),[busy,setBusy]=useState(false),[sent,setSent]=useState(false),[error,setError]=useState('');
  const request=async()=>{if(busy)return;setBusy(true);setError('');try{await requestRecovery(email);setSent(true)}catch(e){setError(friendlyError(e))}finally{setBusy(false)}};
- return <Screen><Stack.Screen options={{title:'Reset password'}}/>
+ return <Screen narrow><Stack.Screen options={{title:'Reset password'}}/>
   <Text accessibilityRole="header" style={{fontSize:28,fontWeight:'700',color:theme.text,marginTop:20}}>Back into your account.</Text>
   <Label theme={theme} muted>Enter your email. Open the reset link on this phone.</Label>
   <Input label="Email" theme={theme} autoCapitalize="none" autoCorrect={false} autoComplete="email" keyboardType="email-address" maxLength={254} value={email} onChangeText={value=>{setEmail(value);setSent(false)}} editable={!busy}/>

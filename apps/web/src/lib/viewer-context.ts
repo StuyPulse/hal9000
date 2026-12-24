@@ -5,7 +5,7 @@ export type ViewerContext = {
   userId: string;
   organizationId: string | null;
   role: "admin" | "scout" | "global_scout" | "strategist" | "master" | "developer" | null;
-  activeEvent: { id: string; event_key: string; name: string; status: string } | null;
+  activeEvent: { id: string; event_key: string; name: string; status: string; starts_at: string | null } | null;
 };
 
 /**
@@ -32,7 +32,7 @@ export const getViewerContext = cache(async (): Promise<ViewerContext | null> =>
 
   const { data: activeEvent } = await supabase
     .from("events")
-    .select("id,event_key,name,status")
+    .select("id,event_key,name,status,starts_at")
     .eq("organization_id", membership.organization_id)
     .eq("status", "active")
     .maybeSingle();

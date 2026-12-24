@@ -31,6 +31,9 @@ export function manualMatchIsCompetitive({ stage }: ManualMatchDetails) {
   return ["qualification", "quarterfinal", "semifinal", "final", "playoff"].includes(typeof stage === "string" ? stage.trim().toLowerCase() : "");
 }
 
+/** "SF7" for a set's first match, "SF7-2" for a replay, so set and match never run together. */
+const setLabel = (round: string, [, set, match]: RegExpMatchArray) => `${round}${set}${match === "1" ? "" : `-${match}`}`;
+
 /** A compact label for dense chart axes; the full label remains available in surrounding UI. */
 export function compactMatchLabel({ match_number, match_type, tba_match_key }: MatchLabelInput) {
   const key = tba_match_key ?? "";
@@ -43,8 +46,8 @@ export function compactMatchLabel({ match_number, match_type, tba_match_key }: M
 
   if (qualification) return `Q${qualification[1]}`;
   if (practice) return `P${practice[1]}`;
-  if (quarterfinal) return `QF${quarterfinal[1]}${quarterfinal[2]}`;
-  if (semifinal) return `SF${semifinal[1]}${semifinal[2]}`;
+  if (quarterfinal) return setLabel("QF", quarterfinal);
+  if (semifinal) return setLabel("SF", semifinal);
   if (final) return `F${final[2]}`;
   if (tiebreaker) return `EF${tiebreaker[2]}`;
 

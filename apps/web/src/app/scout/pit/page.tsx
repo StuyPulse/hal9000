@@ -1,3 +1,4 @@
+import { seasonForEvent } from "@wildcard/shared/src/seasons";
 import { getEventTeamRemaps } from "@/lib/event-team-remaps";
 import { eventTeamNumber } from "@/lib/tba-team-identity";
 import { AppShell, PageHeader } from "@/components/app-shell";
@@ -32,5 +33,5 @@ export default async function PitPage({ searchParams }: { searchParams: Promise<
   if (editingEntryId && (!editingEntry || !event || editingEntry.organization_id !== viewer?.organizationId || editingEntry.event_id !== event.id || editingEntry.entry_type !== "pit")) notFound();
   const returnTo = requestedReturnTo?.startsWith("/") && !requestedReturnTo.startsWith("//") ? requestedReturnTo : undefined;
 
-  return <AppShell active="Pit scouting"><PageHeader eyebrow={event?.name ?? "No active event"} title="Pit scouting."/>{event && viewer?.organizationId ? <PitScoutingTabs eventId={event.id} organizationId={viewer.organizationId} scoutUserId={viewer.userId} teams={teams} missing={missing} photographed={photographed} scoutedTeamIds={scoutedTeamIds} editingEntryId={editingEntry?.id} initialTeamId={editingEntry?.team_id} initialPayload={editingEntry?.payload ?? {}} returnTo={returnTo}/> : <section className="card"><p className="muted">Set an active event first.</p></section>}</AppShell>;
+  return <AppShell active="Pit scouting"><PageHeader eyebrow={event?.name ?? "No active event"} title="Pit scouting."/>{event && viewer?.organizationId ? <PitScoutingTabs seasonId={seasonForEvent(event).id} eventId={event.id} organizationId={viewer.organizationId} scoutUserId={viewer.userId} teams={teams} missing={missing} photographed={photographed} scoutedTeamIds={scoutedTeamIds} editingEntryId={editingEntry?.id} initialTeamId={editingEntry?.team_id} initialPayload={editingEntry?.payload ?? {}} returnTo={returnTo}/> : <section className="card"><p className="muted">Set an active event first.</p></section>}</AppShell>;
 }

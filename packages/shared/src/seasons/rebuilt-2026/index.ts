@@ -1,5 +1,7 @@
 import { z } from "zod";
-import type { Season } from "./types";
+import type { Season } from "../types";
+import { REBUILT_2026_MANUAL_FORMS } from "./manual-forms";
+import { REBUILT_2026_STATS } from "./metrics";
 
 /** 2026: REBUILT presented by Haas. FUEL scored into the HUB, TOWER climb, BUMP and TRENCH crossings. */
 
@@ -59,15 +61,19 @@ export const REBUILT_2026: Season = {
       { id: "notes", label: "Scout notes", type: "notes", required: false, section: "notes" },
     ],
   },
-  tba: {
-    // TBA publishes HUB FUEL per alliance, not per robot.
-    allianceScoring(breakdown) {
-      const hub = record(breakdown?.hubScore);
-      if (!Object.keys(hub).length) return null;
-      return { total: number(hub.totalCount ?? hub.totalPoints), auto: number(hub.autoCount ?? hub.autoPoints), teleop: number(hub.teleopCount ?? hub.teleopPoints) };
-    },
-    robotEndgame: (breakdown, slot) => ({ auto: String(breakdown[`autoTowerRobot${slot}`] ?? "None"), endgame: String(breakdown[`endGameTowerRobot${slot}`] ?? "None") }),
-    endgameMissed: (value) => value === "None" || value === "",
-    rankingColumns: { total: /total.*fuel|avg.*match/i, auto: /auto.*fuel/i, teleop: /teleop.*fuel/i, transition: /transition.*fuel/i, endgame: /endgame.*fuel/i },
+  manualForms: REBUILT_2026_MANUAL_FORMS,
+  report: {
+    phases: [
+      { key: "auto", label: "Autonomous", shortLabel: "Auto", values: [{ key: "shoot", label: "Scored", stat: "autoScored" }, { key: "ferry", label: "Ferried", stat: "autoFerried" }] },
+      { key: "teleop", label: "Teleop", shortLabel: "Teleop", values: [{ key: "shoot", label: "Scored", stat: "teleopScored" }, { key: "ferry", label: "Ferried", stat: "teleopFerried" }] },
+    ],
+    labels: { auto_fuel: "Autonomous fuel", teleop_fuel: "Teleop fuel", shoot: "Scored", ferry: "Ferried" },
+    derivedKeys: ["auto_fuel", "teleop_fuel"],
   },
+  preScoutColumns: [
+    { id: "autos", label: "Auto", width: 260 }, { id: "active_shift", label: "Active HUB", width: 260 }, { id: "inactive_shift", label: "Inactive HUB", width: 260 },
+    { id: "traversal", label: "Traversal", width: 220 }, { id: "average_pieces", label: "Average fuel", width: 120 }, { id: "with_them", label: "With them", width: 260 }, { id: "against_them", label: "Against them", width: 260 },
+  ],
+  robotMechanism: { label: "Shooter", options: ["Single Turret", "Single Fixed Shooter", "Double Wide Shooter", "Dumper", "No Shooter", "Triple Wide Shooter", "Dual Fixed Shooters", "Double Turret"] },
+  stats: REBUILT_2026_STATS,
 };

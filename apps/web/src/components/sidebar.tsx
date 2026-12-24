@@ -79,7 +79,9 @@ export function Sidebar({ active, canManage, canManageEmailAccess, eventHref, ev
   if (admin.length) navigation.push(["Admin", admin]);
   // The address decides which item is current, so two items can never light up at once.
   const allItems = navigation.flatMap(([, items]) => items);
-  const byPath = allItems.filter(([, href]) => pathname === href || pathname.startsWith(`${href}/`)).sort((a, b) => b[1].length - a[1].length || Number(b[0] === active) - Number(a[0] === active))[0];
+  // Any event's page lights the same item as the active event's: team pages under Teams, compare under Data.
+  const eventPageItem = ({ matches, teams, picklist, summary: data, compare: data, strategy: plan } as Record<string, NavItem>)[pathname.match(/^\/events\/[^/]+\/([^/]+)/)?.[1] ?? ""];
+  const byPath = eventPageItem ?? allItems.filter(([, href]) => pathname === href || pathname.startsWith(`${href}/`)).sort((a, b) => b[1].length - a[1].length || Number(b[0] === active) - Number(a[0] === active))[0];
   const isCurrent = (item: NavItem) => byPath ? item[1] === byPath[1] && item[0] === byPath[0] : item[0] === active;
   // Four big targets on phones; everything else sits in More.
   const mobilePrimary = [home, scout, matches, teams];

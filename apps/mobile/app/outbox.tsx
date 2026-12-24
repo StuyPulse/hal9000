@@ -42,12 +42,12 @@ export default function Outbox(){
   </View>
   {local.length?<>
    <GroupLabel theme={theme}>On this phone</GroupLabel>
-   <List theme={theme}>{local.map(r=>{const state=r.entry.status==='draft'?'draft':deliveryState(r);return <ListRow key={r.entry.id} theme={theme} title={kind(r.entry.entry_type)} detail={r.status==='failed'?r.error:r.note??r.error} lead={<TeamTag label={teamNumber(r.entry.team_id)} size="md" theme={theme}/>} tail={<Status label={state==='draft'?'Draft':deliveryLabel[state]} tone={tones[state]} theme={theme}/>} onPress={()=>open(r.entry.id)}/>})}</List>
+   <List theme={theme}>{local.map(r=>{const state=r.entry.status==='draft'?'draft':deliveryState(r);return <ListRow key={r.entry.id} theme={theme} title={kind(r.entry.entry_type)} detail={r.status==='failed'?r.error:r.note??r.error} lead={<TeamTag label={teamNumber(r.entry.team_id)} size="md" theme={theme} style={{width:80}}/>} tail={<Status label={state==='draft'?'Draft':deliveryLabel[state]} tone={tones[state]} theme={theme}/>} onPress={()=>open(r.entry.id)}/>})}</List>
    <Pressable accessibilityRole="button" accessibilityLabel={`Export a backup of ${local.length} report${local.length===1?'':'s'}`} onPress={()=>void Share.share({message:JSON.stringify({exportedAt:new Date().toISOString(),event:bundle?.event.name,reports:local.map(r=>({entry:r.entry,revision:r.revision,status:r.status}))},null,2),title:'HAL9000 reports backup'}).catch(()=>undefined)} style={{alignSelf:'flex-start',minHeight:44,justifyContent:'center'}}><Text style={{color:theme.text,fontWeight:'700',fontSize:15,textDecorationLine:'underline'}}>Export backup</Text></Pressable>
   </>:<Label theme={theme} muted>No reports on this phone yet.</Label>}
   {cloud.length?<>
    <GroupLabel theme={theme}>From the cloud</GroupLabel>
-   <List theme={theme}>{cloud.map(e=><ListRow key={e.id} theme={theme} title={kind(e.entry_type)} lead={<TeamTag label={teamNumber(e.team_id)} size="md" theme={theme}/>} tail={<Status label={e.status==='submitted'?'Uploaded':e.status} tone={e.status==='submitted'?'ok':'quiet'} theme={theme}/>} onPress={()=>open(e.id)}/>)}</List>
+   <List theme={theme}>{cloud.map(e=><ListRow key={e.id} theme={theme} title={kind(e.entry_type)} lead={<TeamTag label={teamNumber(e.team_id)} size="md" theme={theme} style={{width:80}}/>} tail={<Status label={e.status==='submitted'?'Uploaded':e.status} tone={e.status==='submitted'?'ok':'quiet'} theme={theme}/>} onPress={()=>open(e.id)}/>)}</List>
   </>:null}
  </Screen>;
 }

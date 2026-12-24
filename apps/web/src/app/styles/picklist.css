@@ -58,14 +58,15 @@
 .pk-tier-head h2 { margin: 0; font-size: 0.8438rem; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pk-tier-count { font-size: 0.75rem; color: rgb(var(--sp-textFaint)); font-variant-numeric: tabular-nums; }
 .pk-tier-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(208px, 1fr)); gap: 8px; align-content: start; align-items: start; }
-.pk-tier-empty { display: grid; place-items: center; min-height: 72px; margin: 0; border-radius: 14px; box-shadow: inset 0 0 0 1.5px rgb(var(--sp-border)); font-size: 0.7812rem; color: rgb(var(--sp-textFaint)); text-align: center; }
+.pk-tier-empty { display: grid; place-items: center; min-height: 44px; margin: 0; border-radius: 14px; box-shadow: inset 0 0 0 1.5px rgb(var(--sp-border)); font-size: 0.7812rem; color: rgb(var(--sp-textFaint)); text-align: center; }
 
 /* ---------- Team card ---------- */
 .pk-card { position: relative; display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 10px 12px 12px; border-radius: 16px; background: rgb(var(--sp-surface)); box-shadow: var(--sp-shadow); transition: opacity .15s ease, box-shadow .15s ease; }
 .pk-card.dragging { opacity: .4; }
 .pk-card.drop-target { box-shadow: 0 -3px 0 rgb(var(--sp-red)), var(--sp-shadow); }
-.pk-card.is-selected { opacity: .55; }
-.pk-card.is-selected:hover, .pk-card.is-selected:focus-within { opacity: .85; }
+/* Already picked: the card sinks back but every number stays readable. */
+.pk-card.is-selected { background: rgb(var(--sp-surface) / .45); box-shadow: inset 0 0 0 1px rgb(var(--sp-border)); }
+.pk-card.is-selected .pk-name, .pk-card.is-selected .pk-stat:not(.is-broken) b { color: rgb(var(--sp-textMuted)); }
 .pk-card-head { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 30px; }
 .pk-drag { display: grid; place-items: center; flex: none; width: 28px; height: 36px; margin-left: -8px; margin-right: -4px; border-radius: 8px; color: rgb(var(--sp-textFaint)); cursor: grab; touch-action: none; }
 .pk-drag:hover { color: rgb(var(--sp-text)); background: rgb(var(--sp-elevated)); }
@@ -104,7 +105,7 @@
 
 /* Note: one quiet line until it has text or focus. */
 .pk-note { display: block; min-width: 0; }
-.pk-note textarea { display: block; width: 100%; min-height: 34px; max-height: 160px; padding: 7px 10px; border: 0; border-radius: 12px !important; background: rgb(var(--sp-elevated)) !important; color: rgb(var(--sp-text)); font-size: 0.7812rem; line-height: 1.4; resize: vertical; field-sizing: content; box-shadow: none; }
+.pk-note textarea { display: block; width: 100%; min-height: 34px; max-height: 160px; padding: 7px 10px; border: 0; border-radius: 12px !important; background: rgb(var(--sp-elevated)) !important; color: rgb(var(--sp-text)); font-size: 0.7812rem; line-height: 1.4; resize: none; field-sizing: content; box-shadow: none; }
 .pk-note.is-empty textarea { background: transparent !important; box-shadow: inset 0 0 0 1px rgb(var(--sp-border)); }
 .pk-note textarea:focus { outline: none; background: rgb(var(--sp-elevated)) !important; box-shadow: 0 0 0 2px rgb(var(--sp-text) / .8); }
 .pk-note textarea::placeholder { color: rgb(var(--sp-textFaint)); }
@@ -185,8 +186,13 @@
 }
 
 /* ---------- Tablet and phone ---------- */
-@media (min-width: 1280px) {
-  .pk-card { grid-template-columns: minmax(240px, 1.3fr) auto minmax(160px, 1fr) auto; grid-template-areas: "head stats note actions"; }
+@media (min-width: 1400px) {
+  /* Every column but the name and note is a fixed width, so numbers line up down the whole list. */
+  .pk-card { grid-template-columns: minmax(180px, 1.2fr) 400px minmax(140px, 1fr) auto; grid-template-areas: "head stats note actions"; }
+  .pk-stats > summary { gap: 8px; }
+  .pk-stats > summary .pk-stat { flex: 0 0 104px; min-width: 0; }
+  .pk-stats > summary .pk-stat-ferried, .pk-stats > summary .pk-stat-broken { flex-basis: 48px; }
+  .pk-pickers .pk-picker:first-child .pk-icon-button { min-width: 44px; }
   /* Long team names wrap to a second line instead of cutting off. */
   .pk-name { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.25; }
 }
@@ -199,7 +205,11 @@
 @media (max-width: 560px) {
   .pk-toolbar { padding: 12px; }
   .pk-toolbar-row { gap: 10px; }
-  .pk-toolbar-group { width: 100%; gap: 6px 8px; }
+  .pk-toolbar-group { width: 100%; flex-wrap: nowrap; gap: 8px; }
+  /* Filters scroll sideways on one line each, so the list starts near the top of the screen. */
+  .pk-chip-row { flex: 1; flex-wrap: nowrap; min-width: 0; margin-right: -12px; padding-right: 12px; overflow-x: auto; scrollbar-width: none; }
+  .pk-chip-row::-webkit-scrollbar { display: none; }
+  .pk-chip, .pk-manage-button { flex: none; }
   .pk-toolbar-label { min-width: 36px; }
   .pk-toolbar-status { margin-left: 0; }
   .pk-toolbar-status:empty { display: none; }
@@ -232,3 +242,6 @@
 @media (max-height: 600px) {
   .pk-toolbar { position: static; }
 }
+
+/* Wide rows need the room for the note, so "Selected" shows as its tick. */
+@media (min-width: 1400px) and (max-width: 1500px) { .pk-select .pk-select-text { position: absolute; width: 1px; height: 1px; margin: -1px; clip-path: inset(50%); overflow: hidden; } }

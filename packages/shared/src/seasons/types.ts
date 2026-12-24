@@ -1,5 +1,7 @@
 import type { z } from "zod";
 import type { FormDefinition } from "../index";
+import type { ManualForms } from "./manual-form-types";
+import type { SeasonStats } from "./stats-types";
 
 /**
  * Everything that changes when FRC releases a new game lives in one Season.
@@ -20,8 +22,15 @@ export type StartingSpot = {
   my: number;
 };
 
-export type AllianceScoring = { total: number; auto: number; teleop: number };
-export type RobotEndgame = { auto: string; endgame: string };
+/** One scoring period stored as an object in the match payload, e.g. payload.auto. */
+export type ReportPhase = {
+  /** Payload key holding the period's counters. */
+  key: string;
+  label: string;
+  shortLabel: string;
+  /** Counters in display order. `stat` is the id reportValues gives the same number. */
+  values: readonly { key: string; label: string; stat: string }[];
+};
 
 export type Season = {
   /** Folder-style id, e.g. "rebuilt-2026". */
@@ -49,15 +58,20 @@ export type Season = {
   emptyMatchPayload(): Record<string, unknown>;
   /** Example generic form for the admin form publisher. */
   defaultForm: FormDefinition;
-  /** How to read this year's The Blue Alliance data. */
-  tba: {
-    /** Alliance scoring totals from one side of tba_score_breakdown. */
-    allianceScoring(breakdown: Record<string, unknown> | undefined): AllianceScoring | null;
-    /** One robot's endgame results; slot is 1-3. */
-    robotEndgame(breakdown: Record<string, unknown>, slot: number): RobotEndgame;
-    /** True when a robotEndgame value means the robot did nothing. */
-    endgameMissed(value: string): boolean;
-    /** Name patterns of TBA ranking sort-order columns. */
-    rankingColumns: { total: RegExp; auto: RegExp; teleop: RegExp; transition: RegExp; endgame: RegExp };
+  /** Pit and pre-scout forms. */
+  manualForms: ManualForms;
+  /** How saved match reports are shown on detail screens. */
+  report: {
+    phases: readonly ReportPhase[];
+    /** Labels for season-specific payload keys. */
+    labels: Record<string, string>;
+    /** Totals the form stores alongside the phases; hidden when the phases are shown. */
+    derivedKeys: readonly string[];
   };
+  /** Pre-scout answers shown side by side on the event data page; ids are pre-scout payload keys. */
+  preScoutColumns: readonly { id: string; label: string; width: number }[];
+  /** The one robot mechanism worth sorting teams by (saved in event_teams.shooter_type). */
+  robotMechanism: { label: string; options: readonly string[] };
+  /** Strategy numbers, tables, charts and cards. */
+  stats: SeasonStats;
 };

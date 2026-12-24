@@ -7,7 +7,8 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getViewerContext, viewerCanManage } from "@/lib/viewer-context";
 import { notFound } from "next/navigation";
-import { RebuiltMatchForm } from "../[matchId]/rebuilt-match-form";
+import { seasonForEvent } from "@wildcard/shared/src/seasons";
+import { SeasonMatchForm } from "@/components/scouting-blocks/match-forms";
 import { manualMatchLabel } from "@/lib/match-label";
 
 const stageNames: Record<string, string> = {
@@ -94,6 +95,6 @@ export default async function ManualMatchFormPage({ searchParams }: { searchPara
   if (!viewer?.organizationId) notFound();
   return <AppShell active="Scout">
     <PageHeader eyebrow={`${manualMatchLabel({ stage, label })} · ${alliance} alliance`} title={`${team ? eventTeamNumber(team.team_number, remaps) : "—"} · ${team?.name}`} />
-    <RebuiltMatchForm eventId={event.id} organizationId={viewer.organizationId} scoutUserId={viewer.userId} matchId={scheduledMatch?.id} teamId={selectedEventTeam.team_id} alliance={alliance} otherTeams={otherTeams} manualMatch={{ stage, label, alliance }} manualTeams={(eventTeams ?? []).map((row: any) => ({ id: row.team_id, number: row.teams?.team_number ?? 0, displayNumber: eventTeamNumber(row.teams?.team_number ?? 0, remaps), name: row.teams?.name ?? "Unknown team" })).filter((team) => team.number > 0)} editingEntryId={editingEntry?.id} draftEntryId={draftEntry?.id} submittedEntryIds={submittedEntryIds} initialPayload={editingEntry?.payload ?? draftEntry?.payload ?? {}} returnTo={returnTo}/>
+    <SeasonMatchForm seasonId={seasonForEvent(event).id} eventId={event.id} organizationId={viewer.organizationId} scoutUserId={viewer.userId} matchId={scheduledMatch?.id} teamId={selectedEventTeam.team_id} alliance={alliance} otherTeams={otherTeams} manualMatch={{ stage, label, alliance }} manualTeams={(eventTeams ?? []).map((row: any) => ({ id: row.team_id, number: row.teams?.team_number ?? 0, displayNumber: eventTeamNumber(row.teams?.team_number ?? 0, remaps), name: row.teams?.name ?? "Unknown team" })).filter((team) => team.number > 0)} editingEntryId={editingEntry?.id} draftEntryId={draftEntry?.id} submittedEntryIds={submittedEntryIds} initialPayload={editingEntry?.payload ?? draftEntry?.payload ?? {}} returnTo={returnTo}/>
   </AppShell>;
 }

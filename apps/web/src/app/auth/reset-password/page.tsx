@@ -17,7 +17,7 @@ export default function ResetPasswordPage() {
     if (updateError) { setError("This reset link is invalid or expired. Request a new one."); setSaving(false); return; }
     await supabase.auth.signOut(); setMessage("Password updated. You can now sign in."); setSaving(false);
   }
-  return <AuthFrame><form className="auth-card auth-form" onSubmit={submit}>
+  return <AuthFrame><form method="post" className="auth-card auth-form" onSubmit={submit}>
     <div className="auth-form-head"><h1>Set a new password</h1><p>Use 8 or more characters.</p></div>
     <div className="field"><label htmlFor="password">New password</label><input id="password" name="password" type="password" autoComplete="new-password" required minLength={8}/></div>
     <div className="field"><label htmlFor="confirmPassword">Confirm password</label><input id="confirmPassword" name="confirmPassword" type="password" autoComplete="new-password" required minLength={8}/></div>

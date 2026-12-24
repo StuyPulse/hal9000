@@ -1,6 +1,7 @@
 // Grouped, human-readable view of a saved report payload for the report detail screen.
 // Pure so it can be tested; the raw JSON stays available next to it.
 import type { Payload } from '../core/types';
+import { CURRENT_SEASON, type Season } from '@wildcard/shared/src/seasons';
 import { reviewRows, splitPayload, unknownKeys } from './manualFields';
 import { breakageIssues, manualMatchLabel, readableSpot, record } from './stats';
 
@@ -17,20 +18,18 @@ const short = (value: unknown): string => {
   return String(value);
 };
 
-const MATCH_KNOWN = new Set(['no_show', 'starting_spot', 'starting_spot_confirmed', 'auto', 'teleop', 'auto_fuel', 'teleop_fuel', 'fouls', 'defense', 'defense_level', 'defended_teams', 'robot_broke', 'breakage_issues', 'break_tag', 'break_timestamp', 'comments', 'report_source', 'manual_match']);
+const MATCH_KNOWN = new Set(['no_show', 'starting_spot', 'starting_spot_confirmed', 'fouls', 'defense', 'defense_level', 'defended_teams', 'robot_broke', 'breakage_issues', 'break_tag', 'break_timestamp', 'comments', 'report_source', 'manual_match']);
 
-export function reportGroups(entryType: string, payload: Payload, teamName: (id: string) => string = (id) => id): DetailGroup[] {
+export function reportGroups(entryType: string, payload: Payload, teamName: (id: string) => string = (id) => id, season: Season = CURRENT_SEASON): DetailGroup[] {
   if (entryType === 'pit' || entryType === 'pre_scout') {
     const kind = entryType;
     const { fields } = splitPayload(payload);
-    const groups: DetailGroup[] = [{ title: kind === 'pit' ? 'Pit report' : 'Pre-scout report', rows: reviewRows(kind, fields).map((row) => ({ label: row.label, value: row.value })) }];
-    const extra = unknownKeys(kind, payload).filter((key) => key !== 'auto_routines_drawing');
+    const groups: DetailGroup[] = [{ title: kind === 'pit' ? 'Pit report' : 'Pre-scout report', rows: reviewRows(kind, fields, season.manualForms[kind]).map((row) => ({ label: row.label, value: row.value })) }];
+    const extra = unknownKeys(kind, payload, season.manualForms[kind]).filter((key) => key !== 'auto_routines_drawing');
     if (extra.length) groups.push({ title: 'Other fields', rows: extra.map((key) => ({ label: humanKey(key), value: short(payload[key]) })) });
     if (kind === 'pit') groups[0].rows.push({ label: 'Autonomous drawing', value: typeof payload.auto_routines_drawing === 'string' && payload.auto_routines_drawing ? 'Saved' : 'Not recorded' });
     return groups;
   }
-  const auto = record(payload.auto);
-  const teleop = record(payload.teleop);
   const manual = payload.manual_match ? manualMatchLabel(record(payload.manual_match)) : null;
   const noShow = payload.no_show === true;
   const groups: DetailGroup[] = [];
@@ -41,10 +40,7 @@ export function reportGroups(entryType: string, payload: Payload, teamName: (id:
   ] });
   if (!noShow) {
     groups.push({ title: 'Scoring', rows: [
-      { label: 'Auto scored', value: count(auto.shoot) },
-      { label: 'Auto ferried', value: count(auto.ferry) },
-      { label: 'Teleop scored', value: count(teleop.shoot) },
-      { label: 'Teleop ferried', value: count(teleop.ferry) },
+      ...season.report.phases.flatMap((phase) => phase.values.map((item) => ({ label: `${phase.shortLabel} ${item.label.toLowerCase()}`, value: count(record(payload[phase.key])[item.key]) }))),
       { label: 'Fouls', value: count(payload.fouls) },
     ] });
     const defended = Array.isArray(payload.defended_teams) ? payload.defended_teams.filter((id): id is string => typeof id === 'string').map(teamName) : [];
@@ -59,7 +55,7 @@ export function reportGroups(entryType: string, payload: Payload, teamName: (id:
     ...issues.map((item, index) => ({ label: `Issue ${index + 1}`, value: item.timestamp ? `${item.issue} · ${item.timestamp}` : item.issue })),
   ] });
   groups.push({ title: 'Notes', rows: [{ label: 'Comments', value: text(payload.comments) }] });
-  const extra = Object.keys(payload).filter((key) => !MATCH_KNOWN.has(key));
+  const extra = Object.keys(payload).filter((key) => !MATCH_KNOWN.has(key) && !season.report.derivedKeys.includes(key) && !season.report.phases.some((phase) => phase.key === key));
   if (extra.length) groups.push({ title: 'Other fields', rows: extra.map((key) => ({ label: humanKey(key), value: short(payload[key]) })) });
   return groups;
 }

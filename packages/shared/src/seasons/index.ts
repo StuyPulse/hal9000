@@ -1,18 +1,26 @@
 import { REBUILT_2026 } from "./rebuilt-2026";
 import type { EntryKind, Season } from "./types";
 
-export type { AllianceScoring, EntryKind, RobotEndgame, Season, StartingSpot } from "./types";
+export type { EntryKind, ReportPhase, Season, StartingSpot } from "./types";
 export { REBUILT_2026, rebuiltPayloadSchema } from "./rebuilt-2026";
 
 /**
- * Every season HAL9000 knows, oldest first. To add a game, create a folder-style
- * module next to rebuilt-2026.ts and append it here. Never remove an old one:
+ * Every season HAL9000 knows, oldest first. To add a game, create a folder
+ * next to rebuilt-2026/ and append it here. Never remove an old one:
  * archived events and old offline reports still need it to display and upload.
  */
 export const SEASONS: readonly Season[] = [REBUILT_2026];
 
 /** The newest season; new reports for an event with no better match use it. */
 export const CURRENT_SEASON: Season = SEASONS[SEASONS.length - 1];
+
+/** Drivetrains don't depend on the game. */
+export const DRIVETRAINS = ["Swerve", "Tank"] as const;
+
+/** Look a season up by id, e.g. in a browser component that was handed only the id. */
+export function seasonById(id: string): Season {
+  return SEASONS.find((season) => season.id === id) ?? CURRENT_SEASON;
+}
 
 /** Year from a TBA-style event key ("2026nyny" → 2026), or null for manual keys. */
 export function eventKeyYear(eventKey: string | null | undefined) {
@@ -51,3 +59,7 @@ export function isArchivedEvent(event: { event_key?: string | null; starts_at?: 
   if (year == null || !Number.isFinite(year)) return false;
   return year < Math.max(CURRENT_SEASON.year, now.getFullYear());
 }
+
+export * from "./stats-types";
+export * from "./stats-engine";
+export * from "./manual-form-types";

@@ -51,7 +51,9 @@ export default function Home(){
  // Exact column widths: flexible ones keep their stacked width when the phone turns to landscape.
  const mainWidth=Math.floor((contentWidth-20)*1.25/2.25);
  const cardWidth=(wide?mainWidth:contentWidth)-36;
- const heroSize=Math.round(Math.min(compactHeight?84:112,cardWidth/(Math.max(3,nextTeam?.displayNumber.length??4)*.5)));
+ // A phone held sideways is short, so the start button moves beside the number to stay on screen.
+ const besideHero=compactHeight&&cardWidth>300,heroWidth=besideHero?cardWidth-164:cardWidth;
+ const heroSize=Math.round(Math.min(compactHeight?84:112,heroWidth/(Math.max(3,nextTeam?.displayNumber.length??4)*.5)));
  const total=data.submitted+data.assignments.length;
  const progress=(title:string,done:number,of:number,onPress:()=>void)=><Pressable key={title} accessibilityRole="button" accessibilityLabel={`${title}, ${done} of ${of}`} onPress={onPress} style={({pressed})=>({paddingHorizontal:16,paddingVertical:12,gap:8,backgroundColor:pressed?theme.panel:'transparent'})}>
   <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'baseline'}}>
@@ -82,13 +84,15 @@ export default function Home(){
       <Text style={{color:'#fff',fontSize:26,fontFamily:DISPLAY_BOLD,flexShrink:1}} numberOfLines={1}>{matchLabel(nextMatch)}</Text>
       {side?<Text style={{color:'rgba(255,255,255,.85)',fontSize:15,fontWeight:'700'}}>{side==='red'?'Red alliance':'Blue alliance'}</Text>:null}
      </View>
-     <View accessible accessibilityLabel={`Team ${nextTeam.displayNumber}, ${nextTeam.name}`}>
+     <View key={besideHero?'row':'stack'} style={{flexDirection:besideHero?'row':'column',alignItems:besideHero?'center':'stretch',gap:14}}>
+     <View accessible accessibilityLabel={`Team ${nextTeam.displayNumber}, ${nextTeam.name}`} style={{width:heroWidth}}>
       <Text maxFontSizeMultiplier={1} numberOfLines={1} style={{color:'#fff',fontSize:heroSize,lineHeight:heroSize,fontFamily:DISPLAY,includeFontPadding:false}}>{nextTeam.displayNumber}</Text>
       <Text numberOfLines={1} style={{color:'rgba(255,255,255,.85)',fontSize:17}}>{nextTeam.name}</Text>
      </View>
-     <Pressable accessibilityRole="button" accessibilityLabel="Start scouting" disabled={busy} onPress={()=>void start()} style={({pressed})=>({minHeight:56,borderRadius:14,backgroundColor:'#fff',alignItems:'center',justifyContent:'center',opacity:busy?.6:pressed?.85:1})}>
+     <Pressable accessibilityRole="button" accessibilityLabel="Start scouting" disabled={busy} onPress={()=>void start()} style={({pressed})=>({width:besideHero?150:undefined,minHeight:besideHero?72:56,borderRadius:14,backgroundColor:'#fff',alignItems:'center',justifyContent:'center',opacity:busy?.6:pressed?.85:1})}>
       <Text style={{color:'#14171c',fontSize:17,fontWeight:'800'}}>{busy?'Opening…':'Start scouting'}</Text>
      </Pressable>
+     </View>
     </View>:<View style={{backgroundColor:theme.surface,borderRadius:22,padding:18,gap:12}}>
      <Text style={{color:theme.text,fontSize:30,fontFamily:DISPLAY}}>All caught up</Text>
      <Button title="Pick a match" theme={theme} onPress={()=>router.push('/(tabs)/schedule')}/>
@@ -108,11 +112,11 @@ export default function Home(){
    <View style={{width:wide?contentWidth-mainWidth-20:'100%',gap:8}}>
     {data.assignments.length>1?<>
      <GroupLabel theme={theme}>Coming up</GroupLabel>
-     <List theme={theme}>{data.assignments.slice(1,6).map(a=>{const t=team(a.team_id),m=bundle.matches.find(x=>x.id===a.match_id);return <ListRow key={a.id} theme={theme} title={m?matchLabel(m):'Match'} accessibilityLabel={`Scout ${t?.displayNumber} in ${m?matchLabel(m):'match'}`} lead={<TeamTag label={t?.displayNumber??'?'} alliance={sideOf(a.match_id,a.team_id)} size="md" theme={theme}/>} onPress={()=>void start(a)}/>})}</List>
+     <List theme={theme}>{data.assignments.slice(1,6).map(a=>{const t=team(a.team_id),m=bundle.matches.find(x=>x.id===a.match_id);return <ListRow key={a.id} theme={theme} title={m?matchLabel(m):'Match'} accessibilityLabel={`Scout ${t?.displayNumber} in ${m?matchLabel(m):'match'}`} lead={<TeamTag label={t?.displayNumber??'?'} alliance={sideOf(a.match_id,a.team_id)} size="md" theme={theme} style={{width:80}}/>} onPress={()=>void start(a)}/>})}</List>
     </>:null}
     {data.recent.length?<>
      <GroupLabel theme={theme}>Recent</GroupLabel>
-     <List theme={theme}>{data.recent.map(r=>{const draft=r.entry.status==='draft';return <ListRow key={r.entry.id} theme={theme} title={r.entry.entry_type==='pre_scout'?'Pre-scout':r.entry.entry_type==='pit'?'Pit':'Match'} lead={<TeamTag label={team(r.entry.team_id)?.displayNumber??'?'} size="md" theme={theme}/>} tail={<Status label={draft?'Draft':r.status==='synced'?'Sent':'Saved'} tone={draft?'warn':r.status==='synced'?'ok':'quiet'} theme={theme}/>} onPress={()=>router.push({pathname:'/submission/[id]',params:{id:r.entry.id}})}/>})}</List>
+     <List theme={theme}>{data.recent.map(r=>{const draft=r.entry.status==='draft';return <ListRow key={r.entry.id} theme={theme} title={r.entry.entry_type==='pre_scout'?'Pre-scout':r.entry.entry_type==='pit'?'Pit':'Match'} accessibilityLabel={`Team ${team(r.entry.team_id)?.displayNumber??'unknown'}, ${r.entry.entry_type==='pre_scout'?'pre-scout':r.entry.entry_type==='pit'?'pit':'match'} report, ${draft?'draft':r.status==='synced'?'sent':'saved on this device'}`} lead={<TeamTag label={team(r.entry.team_id)?.displayNumber??'?'} size="md" theme={theme} style={{width:80}}/>} tail={<Status label={draft?'Draft':r.status==='synced'?'Sent':'Saved'} tone={draft?'warn':r.status==='synced'?'ok':'quiet'} theme={theme}/>} onPress={()=>router.push({pathname:'/submission/[id]',params:{id:r.entry.id}})}/>})}</List>
     </>:null}
    </View>
   </View>

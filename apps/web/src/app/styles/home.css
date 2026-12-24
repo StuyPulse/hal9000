@@ -113,7 +113,7 @@
 .mx-count { margin-left: auto; font-size: 0.7812rem; font-weight: 500; color: rgb(var(--sp-textFaint)); font-variant-numeric: tabular-nums; }
 
 .mx-list { display: flex; flex-direction: column; gap: 8px; }
-.mx-row { display: grid; grid-template-columns: 96px auto minmax(72px, 1fr) auto auto auto; grid-template-areas: "id red mid blue actions manage"; align-items: center; column-gap: 12px; padding: 10px 12px 10px 18px; border-radius: 18px; background: rgb(var(--sp-surface)); box-shadow: var(--sp-shadow); scroll-margin-top: 16px; }
+.mx-row { display: grid; grid-template-columns: 96px 204px minmax(72px, 1fr) 204px auto auto; grid-template-areas: "id red mid blue actions manage"; align-items: center; column-gap: 12px; padding: 10px 12px 10px 18px; border-radius: 18px; background: rgb(var(--sp-surface)); box-shadow: var(--sp-shadow); scroll-margin-top: 16px; }
 .mx-row:target { box-shadow: 0 0 0 2px rgb(var(--sp-text)), var(--sp-shadow); }
 .mx-row.live { box-shadow: 0 0 0 1.5px rgb(var(--sp-success) / 0.7), var(--sp-shadow); }
 .mx-id { grid-area: id; display: grid; min-width: 0; line-height: 1.15; }
@@ -176,8 +176,8 @@
 .mx-admin .manual-team-form label, .mx-admin .manual-match-form label { font-size: 0.75rem; font-weight: 550; color: rgb(var(--sp-textMuted)); }
 
 @media (max-width: 1180px) {
-  .mx-row { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "id actions manage" "red red mid" "blue blue mid"; row-gap: 8px; }
-  .mx-manage[open] { grid-row: 4; }
+  .mx-row { grid-template-columns: 96px minmax(0, 1fr) 96px auto auto; grid-template-areas: "id red mid actions manage" "id blue mid actions manage"; row-gap: 6px; }
+  .mx-manage[open] { grid-row: 3; }
   .mx-al.blue { justify-content: flex-start; }
   .mx-mid { justify-content: flex-end; }
 }
@@ -192,7 +192,7 @@
   .mx-manage[open] { grid-row: 5; }
   .mx-manage > summary { min-height: 44px; }
   .mx-al .team-tag { flex: 1; min-width: 0; height: 2.4em; }
-  .mx-actions { justify-content: stretch; }
+  .mx-actions { justify-content: stretch; justify-self: stretch; }
   .mx-actions .button { flex: 1; min-height: 44px; }
   .mx-admin > summary { min-height: 56px; }
   .practice-setup.mx-admin > :not(summary) { margin-left: 14px; margin-right: 14px; }
@@ -223,3 +223,8 @@
   .mx-complete { flex: 1; }
   .mx-complete .button { width: 100%; }
 }
+
+.home-later-score { font-size: 0.875rem; font-weight: 500; color: rgb(var(--sp-textFaint)); font-variant-numeric: tabular-nums; }
+.home-later-score b { font-weight: 650; }
+
+@media (max-width: 700px) { .mx-row:not(:has(> .mx-manage)) .mx-actions { grid-column: 1 / -1; } }

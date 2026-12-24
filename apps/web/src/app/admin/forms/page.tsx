@@ -9,7 +9,7 @@ export default async function FormsPage() {
   const { data: member } = user ? await supabase.from("organization_members").select("role").eq("user_id", user.id).in("role", ["admin", "developer"]).limit(1).maybeSingle() : { data: null };
   const { data } = await supabase.from("form_definitions").select("name,version,is_active,schema_json,created_at").order("version", { ascending: false });
   const versions = (data ?? []) as any[];
-  return <AppShell active="Form versions"><PageHeader eyebrow="Season fields live in versioned JSON" title="Form definitions"/>
+  return <AppShell active="Form versions"><PageHeader eyebrow="Season fields live in versioned JSON" title="Form versions"/>
     <div className="adm-notice" role="note"><span className="adm-notice-dot" aria-hidden="true"/><p><strong>Heads up:</strong> scouts still use the built-in REBUILT match form. Publishing here saves a new version but does not change the live form yet.</p></div>
     <div className={member ? "adm-split" : "adm-stack"}>
       {member && <section className="card adm-publisher"><div className="card-head adm-head"><div><h2>Publish a form version</h2><p className="muted">Each publish makes a new, locked version. Older match-form versions are archived.</p></div></div><FormPublisher/></section>}

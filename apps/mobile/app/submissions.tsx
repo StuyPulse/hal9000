@@ -5,14 +5,16 @@ import {useLocalSearchParams,useRouter} from 'expo-router';
 import {useApp} from '../src/core/context';
 import {eventEntries} from '../src/core/report-overlay';
 import {Screen} from '../src/components/Screen';
-import {Button,Choice,Label,Row,Section} from '../src/components/ui';
-import {TeamPicker} from '../src/features/common';
+import {Button,Choice,Label,List,ListRow,Status,TeamTag} from '../src/components/ui';
 import {matchLabel,manualMatchLabel} from '../src/features/stats';
 import type {NativeEntry} from '../src/core/types';
+/** Rows drawn at first; an event can hold hundreds of reports. */
+const PAGE=50;
 export default function Submissions(){
  const {viewer,bundle,records,events,selectEvent,theme}=useApp(),router=useRouter();
  const params=useLocalSearchParams<{match?:string;team?:string;type?:string;scope?:string}>();
- const [type,setType]=useState(params.type??'match'),[scope,setScope]=useState<'all'|'mine'>(params.scope==='mine'?'mine':'all'),[teamId,setTeamId]=useState<string|null>(params.team??null),[scoutId,setScoutId]=useState<string|null>(null),[matchId,setMatchId]=useState<string|null>(params.match??null),[busy,setBusy]=useState(false),[open,setOpen]=useState<'event'|'team'|'scout'|null>(null);
+ const [type,setType]=useState(params.type??'match'),[scope,setScope]=useState<'all'|'mine'>(params.scope==='mine'?'mine':'all'),[teamId,setTeamId]=useState<string|null>(params.team??null),[scoutId,setScoutId]=useState<string|null>(null),[matchId,setMatchId]=useState<string|null>(params.match??null),[busy,setBusy]=useState(false),[open,setOpen]=useState<'event'|'team'|'scout'|null>(null),[limit,setLimit]=useState(PAGE);
+ useEffect(()=>{setLimit(PAGE)},[type,scope,teamId,scoutId,matchId]);
  useEffect(()=>{setTeamId(params.team??null);setMatchId(params.match??null);setType(params.type??'match')},[params.team,params.match,params.type]);
  if(!bundle||!viewer)return <Screen><Label theme={theme}>Download an event to review reports.</Label></Screen>;
  const authors=[...new Set(eventEntries(bundle,records,{includeWorking:true}).map(e=>e.scout_user_id))];
@@ -35,9 +37,6 @@ export default function Submissions(){
   {open==='event'?options(events.map(e=>({id:e.id,label:e.name,selected:e.id===bundle.event.id,onPress:()=>{if(busy||e.id===bundle.event.id)return;setBusy(true);void selectEvent(e.id).then(()=>{setTeamId(null);setScoutId(null);setMatchId(null)}).catch(err=>Alert.alert('Event not opened',err.message)).finally(()=>setBusy(false))}}))):null}
   {open==='team'?options([{id:null,label:'All teams',selected:!teamId,onPress:()=>setTeamId(null)},...bundle.teams.slice().sort((x,y)=>x.number-y.number).map(t=>({id:t.id,label:t.displayNumber,selected:teamId===t.id,onPress:()=>setTeamId(t.id)}))]):null}
   {open==='scout'?options([{id:null,label:'All scouts',selected:!scoutId,onPress:()=>setScoutId(null)},...authors.map(id=>({id,label:scoutName(id),selected:scoutId===id,onPress:()=>setScoutId(id)}))]):null}
-  {entries.length===0?<Label theme={theme} muted>No reports match.</Label>:<View style={{backgroundColor:theme.surface,borderRadius:14,overflow:'hidden'}}>{entries.map((entry,index)=>{const local=records.find(r=>r.entry.id===entry.id),date=entry.submitted_at??(entry as NativeEntry&{created_at?:string}).created_at,state=local?.reviewRequired?'Unpublished edits':entry.status;return <Pressable key={entry.id} accessibilityRole="button" accessibilityLabel={reportLabel(entry)+' '+teamNumber(entry.team_id)} onPress={()=>router.push({pathname:'/submission/[id]',params:{id:entry.id}})} style={{minHeight:64,paddingHorizontal:16,paddingVertical:10,justifyContent:'center',gap:2,borderTopWidth:index?1:0,borderTopColor:theme.line}}>
-   <Text style={{color:theme.text,fontSize:17,fontWeight:'700'}}>{teamNumber(entry.team_id)} · {reportLabel(entry)}</Text>
-   <Text style={{color:theme.muted,fontSize:14}}>{scoutName(entry.scout_user_id)} · {date?new Date(date).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'Draft'}{state==='submitted'||(state==='draft'&&!date)?'':' · '+state}</Text>
-  </Pressable>})}</View>}
+  {entries.length===0?<Label theme={theme} muted>No reports match.</Label>:<><List theme={theme}>{entries.slice(0,limit).map(entry=>{const local=records.find(r=>r.entry.id===entry.id),date=entry.submitted_at??(entry as NativeEntry&{created_at?:string}).created_at,state=local?.reviewRequired?'Unpublished edits':entry.status==='submitted'?null:entry.status[0].toUpperCase()+entry.status.slice(1);return <ListRow key={entry.id} theme={theme} title={reportLabel(entry)} accessibilityLabel={`Team ${teamNumber(entry.team_id)}, ${reportLabel(entry)}, ${scoutName(entry.scout_user_id)}${state?`, ${state}`:''}`} detail={[scoutName(entry.scout_user_id),date?new Date(date).toLocaleString([],state?{month:'short',day:'numeric'}:{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):null].filter(Boolean).join(' · ')} lead={<TeamTag label={teamNumber(entry.team_id)} theme={theme} style={{width:80}}/>} tail={state?<Status label={state} tone="warn" theme={theme}/>:null} onPress={()=>router.push({pathname:'/submission/[id]',params:{id:entry.id}})}/>})}</List>{entries.length>limit?<Button title={`Show more (${entries.length-limit} left)`} secondary theme={theme} onPress={()=>setLimit(value=>value+PAGE)}/>:null}</>}
  </Screen>;
 }

@@ -35,12 +35,12 @@ export function DataTable<Row>({ theme, columns, rows, rowKey, firstTitle = 'Tea
     }
   }, [width, total, firstWidth, offset]);
   return (
-    <View style={{ flex: 1, minHeight: 0 }} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+    <View style={{ flex: 1, minHeight: 0, backgroundColor: theme.surface }} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
       <View style={{ flexDirection: 'row', width: width || undefined, height: headerHeight, backgroundColor: theme.panel, borderBottomWidth: 1, borderColor: theme.line }}>
         <Pressable disabled={!onSort} accessibilityRole="button" accessibilityLabel={`Sort by ${firstTitle}`} onPress={() => onSort?.('team')} style={{ width: firstWidth, height: headerHeight, justifyContent: 'center', paddingHorizontal: 12, backgroundColor: theme.panel, borderRightWidth: 1, borderColor: theme.line, zIndex: 2 }}>
           <Text style={{ color: sortKey === 'team' ? theme.tint : theme.text, fontWeight: '800', fontSize: 13 }}>{firstTitle}{sortKey === 'team' ? (sortDirection === 'asc' ? ' ↑' : ' ↓') : ''}</Text>
         </Pressable>
-        <View style={{ width: Math.max(0, width - firstWidth), height: headerHeight, overflow: 'hidden' }}>
+        <View style={{ width: width ? Math.max(0, width - firstWidth) : undefined, flex: width ? undefined : 1, height: headerHeight, overflow: 'hidden' }}>
           <Animated.View style={{ flexDirection: 'row', width: total, height: headerHeight, transform: [{ translateX: translate }] }}>
             {columns.map((column) => (
               <Pressable key={column.key} disabled={!onSort || column.sortable === false} accessibilityRole="button" accessibilityLabel={`Sort by ${column.title}`} onPress={() => onSort?.(column.key)} style={{ width: column.width, height: headerHeight, justifyContent: 'center', paddingHorizontal: 10 }}>
@@ -53,7 +53,7 @@ export function DataTable<Row>({ theme, columns, rows, rowKey, firstTitle = 'Tea
       </View>
       <ScrollView nestedScrollEnabled style={{ flex: 1 }} showsVerticalScrollIndicator contentContainerStyle={{ paddingBottom: 24 }}>
       <View style={{ flexDirection: 'row' }}>
-        <View style={{ width: firstWidth, backgroundColor: theme.bg, borderRightWidth: 1, borderColor: theme.line, zIndex: 2 }}>
+        <View style={{ width: firstWidth, backgroundColor: theme.surface, borderRightWidth: 1, borderColor: theme.line, zIndex: 2 }}>
           {rows.map((row) => (
             <Pressable key={rowKey(row)} disabled={!onPressRow} accessibilityRole="button" accessibilityLabel={rowLabel?.(row)} onPress={() => onPressRow?.(row)} style={{ height: rowHeight, justifyContent: 'center', paddingHorizontal: 12, borderBottomWidth: 1, borderColor: theme.line }}>
               {renderFirst(row)}

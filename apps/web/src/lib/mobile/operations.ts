@@ -35,7 +35,7 @@ export async function authenticate(database: MobileDatabase, authorization: stri
 
 export async function scopedEvent(database: MobileDatabase, actor: Actor, eventId: string) {
   uuid.parse(eventId);
-  const result = await database.from("events").select("id,organization_id,event_key,tba_team_remaps,status").eq("id", eventId).eq("organization_id", actor.organizationId).maybeSingle();
+  const result = await database.from("events").select("id,organization_id,event_key,starts_at,tba_team_remaps,status").eq("id", eventId).eq("organization_id", actor.organizationId).maybeSingle();
   check(result.error);
   if (!result.data) return fail(404, "event_unavailable", "This event is unavailable.");
   return result.data;

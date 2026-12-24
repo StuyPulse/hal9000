@@ -1,9 +1,8 @@
 import { tbaTeamNumberResolver, type TbaTeamRemaps } from "./tba-team-identity";
-import { CURRENT_SEASON, type Season } from "@wildcard/shared/src/seasons";
+import type { OfficialMatch, Season, StatValues, TeamValues } from "@wildcard/shared/src/seasons";
 
 export type TbaRanking = { team_key?: string; rank?: number; record?: { wins: number; losses: number; ties: number }; sort_orders?: unknown[] };
 export type TbaSortInfo = { name: string };
-type OfficialMatch = { red_teams?: string[] | null; blue_teams?: string[] | null; tba_score_breakdown?: Record<string, Record<string, unknown> | undefined> | null };
 
 export const asNumber = (value: unknown) => Number.isFinite(Number(value)) ? Number(value) : 0;
 
@@ -13,27 +12,17 @@ export function tbaMetric(ranking: TbaRanking | undefined, info: TbaSortInfo[], 
   return index >= 0 ? asNumber(ranking?.sort_orders?.[index]) : 0;
 }
 
-/** Most common climb result and success rate for a team, from official played-match breakdowns. */
-export function officialClimb(matches: OfficialMatch[], teamId: string, season: Season = CURRENT_SEASON) {
-  const auto: string[] = []; const endgame: string[] = [];
-  for (const match of matches) {
-    const side = match.red_teams?.includes(teamId) ? "red" : match.blue_teams?.includes(teamId) ? "blue" : null;
-    if (!side) continue;
-    const slot = (side === "red" ? match.red_teams : match.blue_teams)!.indexOf(teamId) + 1;
-    const breakdown = match.tba_score_breakdown?.[side];
-    if (!breakdown || !slot) continue;
-    const result = season.tba.robotEndgame(breakdown, slot);
-    auto.push(result.auto);
-    endgame.push(result.endgame);
-  }
-  const typical = (values: string[]) => {
-    if (!values.length) return "—";
-    const counts = new Map<string, number>();
-    for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
-    return [...counts.entries()].sort((left, right) => right[1] - left[1])[0][0];
+/** Everything the data and compare tables show for one team: scout stats, official stats and the core ids. */
+export function teamEventValues({ season, stats, matches, teamId, teamNumber, ranking, sortInfo, oprs }: { season: Season; stats: StatValues; matches: OfficialMatch[]; teamId: string; teamNumber: number; ranking: TbaRanking | undefined; sortInfo: TbaSortInfo[]; oprs: Record<string, number> }): TeamValues {
+  const record = ranking?.record;
+  return {
+    ...season.stats.officialStats({ matches, teamId, sort: (pattern) => tbaMetric(ranking, sortInfo, pattern) }),
+    ...stats,
+    team: teamNumber,
+    rank: ranking?.rank ?? null,
+    record: record ? `${record.wins}-${record.losses}-${record.ties}` : "—",
+    opr: oprs[`frc${teamNumber}`] ?? null,
   };
-  const success = (values: string[]) => values.length ? values.filter((value) => !season.tba.endgameMissed(value)).length / values.length * 100 : 0;
-  return { autoClimb: typical(auto), autoClimbRate: success(auto), endgameClimb: typical(endgame), endgameClimbRate: success(endgame) };
 }
 
 /** TBA rankings + OPRs for an event, fetched together. `apiError` is empty on success. */

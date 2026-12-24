@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { Text } from '../components/AppText';
-import { Choice, Card } from '../components/ui';
+import { Choice, DISPLAY_BOLD, List } from '../components/ui';
 import { Notice, Screen, useFeatureApp } from './common';
 import { eventEntries, pendingSubmittedCount } from '../core/report-overlay';
 import { ALL_ROUNDS, leaderboardRows, record as asRecord, scoutDisplayName, type LeaderboardEntry, type LeaderboardSection, type MatchRound } from './stats';
@@ -60,17 +60,19 @@ export function LeaderboardScreen() {
           {result.excludedUnclassified > 0 ? <Text style={{ color: theme.muted, fontSize: 13 }}>{result.excludedUnclassified} report{result.excludedUnclassified === 1 ? '' : 's'} without a round label excluded</Text> : null}
         </View>
       ) : null}
-      {result.rows.length ? result.rows.map((row, index) => (
-        <Card key={row.id} theme={theme} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <Text accessibilityLabel={`Rank ${index + 1}`} style={{ color: theme.muted, fontSize: 18, fontWeight: '700', width: 32 }}>{index + 1}</Text>
+      {result.rows.length ? <List theme={theme}>{result.rows.map((row, index) => (
+        <View key={row.id} accessible accessibilityLabel={`Rank ${index + 1}, ${row.name}, ${row.reports} report${row.reports === 1 ? '' : 's'}${section === 'match' ? `, ${row.teams} teams, ${row.matches} matches` : ''}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 10, paddingHorizontal: 16 }}>
+          <Text style={{ color: index < 3 ? theme.text : theme.muted, fontSize: 22, fontFamily: DISPLAY_BOLD, minWidth: 30 }}>{index + 1}</Text>
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={{ color: theme.text, fontSize: 17, fontWeight: '700' }}>{row.name}</Text>
-            <Text style={{ color: theme.muted, fontSize: 14 }}>
-              {section === 'match' ? `Teams ${row.teams} · Matches ${row.matches} · Reports ${row.reports}` : `Reports ${row.reports}`}
-            </Text>
+            <Text style={{ color: theme.text, fontSize: 16, fontWeight: '600' }}>{row.name}</Text>
+            {section === 'match' ? <Text style={{ color: theme.muted, fontSize: 13 }}>{row.teams} teams · {row.matches} matches</Text> : null}
           </View>
-        </Card>
-      )) : <Notice theme={theme}>No reports yet.</Notice>}
+          <View style={{ alignItems: 'flex-end' }}>
+            <Text style={{ color: theme.text, fontSize: 24, fontFamily: DISPLAY_BOLD }}>{row.reports}</Text>
+            <Text style={{ color: theme.muted, fontSize: 12 }}>{row.reports === 1 ? 'report' : 'reports'}</Text>
+          </View>
+        </View>
+      ))}</List> : <Notice theme={theme}>No reports yet.</Notice>}
     </Screen>
   );
 }

@@ -1,5 +1,6 @@
 import React, { createContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { useLayout } from '../components/layout';
 import { Text, TextInput } from '../components/AppText';
 import type { EventBundle, FeatureContext, Match, Palette, PicklistRanking, Team } from '../core/types';
 import { useApp } from '../core/context';
@@ -34,15 +35,17 @@ export function Screen({ theme, children, scrollEnabled = true, footer, fill = f
 export function Notice({ theme, tone = 'muted', children }: { theme: Palette; tone?: 'muted' | 'warning' | 'danger' | 'success'; children: React.ReactNode }) {
   const color = tone === 'muted' ? theme.muted : theme[tone];
   return (
-    <View accessibilityRole={tone === 'danger' ? 'alert' : undefined} style={[local.notice, { borderColor: color, backgroundColor: theme.surface }]}>
-      <Text style={{ color: tone === 'muted' ? theme.text : color, fontSize: 14, lineHeight: 20 }}>{children}</Text>
+    <View accessibilityRole={tone === 'danger' ? 'alert' : undefined} style={[local.notice, { backgroundColor: theme.surface }]}>
+      <View style={{ width: 8, height: 8, borderRadius: 4, marginTop: 6, backgroundColor: color }} />
+      <Text style={{ color: tone === 'danger' ? color : theme.text, fontSize: 14, lineHeight: 20, flex: 1 }}>{children}</Text>
     </View>
   );
 }
 
-export function Badge({ theme, text, tone = 'muted' }: { theme: Palette; text: string; tone?: 'muted' | 'success' | 'warning' | 'danger' | 'tint' }) {
+/** `inline` centres the badge beside other content in a row; otherwise it hugs the left edge of a column. */
+export function Badge({ theme, text, tone = 'muted', inline = false }: { theme: Palette; text: string; tone?: 'muted' | 'success' | 'warning' | 'danger' | 'tint'; inline?: boolean }) {
   const color = tone === 'muted' ? theme.muted : tone === 'tint' ? theme.tint : theme[tone];
-  return <Text style={[local.badge, { color, borderColor: color }]}>{text}</Text>;
+  return <Text style={[local.badge, { color, borderColor: color }, inline && { alignSelf: 'center' }]}>{text}</Text>;
 }
 
 /** Large +/- with direct numeric entry; commits clamped values on blur. */
@@ -79,23 +82,25 @@ export function Stepper({ theme, label, value, min, max, step, unit, hint, onCha
 }
 
 /** Searchable team chooser; matches permanent number, event alias and name. */
-export function TeamPicker({ theme, teams, value, onChange, markedIds = [], markedLabel, disabled = false, label = 'Team' }: { theme: Palette; teams: Team[]; value: string | null; onChange: (teamId: string) => void; markedIds?: string[]; markedLabel?: string; disabled?: boolean; label?: string }) {
+export function TeamPicker({ theme, teams, value, onChange, markedIds = [], markedLabel, disabled = false, label = 'Team', searchOnly = false }: { theme: Palette; teams: Team[]; value: string | null; onChange: (teamId: string) => void; markedIds?: string[]; markedLabel?: string; disabled?: boolean; label?: string; /** List teams only once something is typed, for screens that already show every team. */ searchOnly?: boolean }) {
   const [query, setQuery] = useState('');
   const [changing, setChanging] = useState(false);
+  const { columns } = useLayout();
+  const cell = columns === 3 ? '33.33%' : columns === 2 ? '50%' : '100%';
   const marked = useMemo(() => new Set(markedIds), [markedIds]);
   const sorted = useMemo(() => [...teams].sort((a, b) => a.number - b.number), [teams]);
   const selected = sorted.find((team) => team.id === value);
   const results = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return sorted.filter((team) => !needle || `${team.number} ${team.displayNumber} ${team.name}`.toLowerCase().includes(needle));
-  }, [query, sorted]);
+    return sorted.filter((team) => (!needle && !searchOnly) || (!!needle &&  `${team.number} ${team.displayNumber} ${team.name}`.toLowerCase().includes(needle)));
+  }, [query, sorted, searchOnly]);
   return (
     <View style={{ gap: 8 }}>
       <Text style={{ color: theme.text, fontSize: 14, fontWeight: '600' }}>{label}</Text>
       {selected ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: theme.surface, borderRadius: 14, paddingLeft: 14, paddingRight: 6, minHeight: 56 }}>
-          <Text style={{ color: theme.text, fontSize: 17, fontWeight: '700', flex: 1 }} numberOfLines={1}>{selected.displayNumber} · {selected.name}</Text>
-          {marked.has(selected.id) && markedLabel ? <Badge theme={theme} tone="success" text={markedLabel} /> : null}
+          <Text style={{ color: theme.text, fontSize: 17, fontWeight: '700', flex: 1 }} numberOfLines={1} accessibilityLabel={`${selected.displayNumber}, ${selected.name}`}>{`${selected.displayNumber} · ${selected.name}`}</Text>
+          {marked.has(selected.id) && markedLabel ? <Badge theme={theme} inline tone="success" text={markedLabel} /> : null}
           {!disabled ? <Pressable accessibilityRole="button" accessibilityLabel={changing ? 'Keep this team' : 'Change team'} onPress={() => setChanging((value) => !value)} style={{ minHeight: 48, paddingHorizontal: 12, justifyContent: 'center' }}><Text style={{ color: theme.tint, fontWeight: '700', fontSize: 15 }}>{changing ? 'Keep' : 'Change'}</Text></Pressable> : null}
         </View>
       ) : null}
@@ -105,19 +110,19 @@ export function TeamPicker({ theme, teams, value, onChange, markedIds = [], mark
             accessibilityLabel={`Search ${label.toLowerCase()} by number or name`}
             value={query}
             onChangeText={setQuery}
-            placeholder="Search 694, 1678, robot name…"
+            placeholder="Number or name"
             placeholderTextColor={theme.muted}
             autoCorrect={false}
             autoCapitalize="none"
             style={[local.search, { color: theme.text, backgroundColor: theme.surface, borderColor: theme.line }]}
           />
-          {results.length ? results.map((team) => (
-            <Pressable key={team.id} accessibilityRole="button" accessibilityState={{ selected: team.id === value }} accessibilityLabel={`Team ${team.displayNumber} ${team.name}${marked.has(team.id) && markedLabel ? `, ${markedLabel}` : ''}`} onPress={() => { onChange(team.id); setQuery(''); setChanging(false); }} style={[local.result, { borderColor: team.id === value ? theme.tint : theme.line, backgroundColor: team.id === value ? theme.selection : theme.surface }]}>
+          {searchOnly && !query.trim() ? null : results.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', margin: -4 }}>{results.map((team) => (
+            <View key={team.id} style={{ width: cell, padding: 4 }}><Pressable accessibilityRole="button" accessibilityState={{ selected: team.id === value }} accessibilityLabel={`Team ${team.displayNumber} ${team.name}${marked.has(team.id) && markedLabel ? `, ${markedLabel}` : ''}`} onPress={() => { onChange(team.id); setQuery(''); setChanging(false); }} style={[local.result, { borderColor: team.id === value ? theme.tint : theme.line, backgroundColor: team.id === value ? theme.selection : theme.surface }]}>
               <Text style={{ color: theme.text, fontWeight: '700', fontSize: 16 }}>{team.displayNumber}</Text>
               <Text style={{ color: theme.muted, flex: 1, fontSize: 15 }} numberOfLines={1}>{team.name}</Text>
-              {marked.has(team.id) && markedLabel ? <Badge theme={theme} tone="success" text="Reported" /> : null}
-            </Pressable>
-          )) : <Text style={{ color: theme.muted }}>No event teams match that search.</Text>}
+              {marked.has(team.id) && markedLabel ? <Badge theme={theme} inline tone="success" text="Reported" /> : null}
+            </Pressable></View>
+          ))}</View> : <Text style={{ color: theme.muted }}>No event teams match that search.</Text>}
         </>
       ) : null}
     </View>
@@ -125,7 +130,7 @@ export function TeamPicker({ theme, teams, value, onChange, markedIds = [], mark
 }
 
 const local = StyleSheet.create({
-  notice: { borderWidth: 1, borderRadius: 12, padding: 12 },
+  notice: { flexDirection: 'row', gap: 10, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 14 },
   badge: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, fontSize: 12, fontWeight: '700', overflow: 'hidden', alignSelf: 'flex-start' },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   stepButton: { minWidth: 52, minHeight: 52, borderRadius: Platform.OS === 'android' ? 26 : 12, alignItems: 'center', justifyContent: 'center' },

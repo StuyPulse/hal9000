@@ -1,28 +1,34 @@
+import { seasonForEvent } from '@wildcard/shared/src/seasons';
+import { FIELD_ART } from '../components/scouting-blocks/StartingSpotMap';
 import {friendlyError} from '../core/friendly-error';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, Image, View, type ImageSourcePropType } from 'react-native';
+import { BackHandler, Image, View } from 'react-native';
 import { Text } from '../components/AppText';
+import { shortDateTime } from '../core/format-date';
 import { useRouter } from 'expo-router';
 import {PhotoSubmissionQueue} from '../components/PhotoSubmissionQueue';
 import { SvgXml } from 'react-native-svg';
 import type { LocalSubmission, Payload } from '../core/types';
-import { Button, Card, Choice, Input, Row, Section } from '../components/ui';
+import { Button, Card, Choice, Input, List, ListRow, Section, TeamTag } from '../components/ui';
 import { AutoPathCanvas } from './AutoPathCanvas';
 import { Badge, Notice, Screen, Stepper, TeamPicker, useFeatureApp } from './common';
 import { prescoutBlocked, prescoutCoordination } from './stats';
+import { findManualField, manualSections, type ManualField, type ManualTextField } from '@wildcard/shared/src/seasons/manual-form-types';
 import {
-  DRIVETRAIN_LENGTH, DRIVETRAIN_WIDTH, EXPERIENCE_OPTIONS, HOPPER_CAPACITY, MANUAL_TITLES, OPERATOR_EXPERIENCE_OPTIONS,
-  PIT_TEXT_FIELDS, PRE_SCOUT_TEXT_FIELDS, ROBOT_WEIGHT, TRAVERSAL_OPTIONS, joinPayload, parseTraversal, perimeterOf, reviewRows,
-  setDimensions, splitPayload, toggleTraversal, unknownKeys, validateManual, mergeManualPayload, PERIMETER_LIMIT, type ManualKind, type TextField,
+  DEFAULT_MANUAL_FORMS, MANUAL_TITLES, joinPayload, lengthSpec, parseMulti, perimeterOf, reviewRows,
+  setDimensions, splitPayload, toggleMulti, unknownKeys, validateManual, mergeManualPayload, widthSpec, type ManualKind,
 } from './manualFields';
 
 type Step = 'form' | 'review' | 'done';
 const AUTOSAVE_MS = 700;
 
-/** Pit scouting and pre-scouting: the website's two version-2 manual forms. */
-export function ManualScoutingScreen({ kind, entryId, fieldArt }: { kind: ManualKind; entryId?: string; fieldArt?: ImageSourcePropType }) {
+/** Pit scouting and pre-scouting, rendered from the season's shared form definition (same as the website). */
+export function ManualScoutingScreen({ kind, entryId }: { kind: ManualKind; entryId?: string }) {
   const app = useFeatureApp();
   const { theme, bundle, viewer, records } = app;
+  const season = seasonForEvent(bundle?.event);
+  const form = season.manualForms[kind];
+  const fieldArt = FIELD_ART[season.fieldArt.file];
   const router = useRouter();
 
   const [teamId, setTeamId] = useState<string | null>(null);
@@ -157,8 +163,10 @@ export function ManualScoutingScreen({ kind, entryId, fieldArt }: { kind: Manual
   }
 
   const teamName = (id: string) => { const team = bundle.teams.find((item) => item.id === id); return team ? `${team.displayNumber} · ${team.name}` : 'Unknown team'; };
-  const validation = validateManual(kind, teamId, fields);
-  const rows = reviewRows(kind, fields);
+  const validation = validateManual(kind, teamId, fields, form);
+  const rows = reviewRows(kind, fields, form);
+  const drawingField = findManualField(form, 'drawing');
+  const unknown = unknownKeys(kind, joinPayload(fields, extras), form);
   const record = records.find((item) => item.entry.id === recordId);
   const editing = Boolean(entryId);
   const coordination = prescoutCoordination(bundle.prescoutAssignments, viewer.userId);
@@ -223,13 +231,13 @@ export function ManualScoutingScreen({ kind, entryId, fieldArt }: { kind: Manual
                 <Text style={{ color: row.value === 'Not recorded' ? theme.muted : theme.text, fontSize: 16 }}>{row.value}</Text>
               </View>
             ))}
-            {kind === 'pit' ? (
+            {drawingField ? (
               <View style={{ gap: 6 }}>
-                <Text style={{ color: theme.muted, fontSize: 13, fontWeight: '600' }}>Autonomous routes</Text>
-                {fields.auto_routines_drawing ? <View style={{ aspectRatio: 1380 / 674, borderRadius: 12, overflow: 'hidden', backgroundColor: theme.panel }}><SvgXml xml={fields.auto_routines_drawing} width="100%" height="100%" /></View> : <Text style={{ color: theme.muted }}>Not recorded</Text>}
+                <Text style={{ color: theme.muted, fontSize: 13, fontWeight: '600' }}>{drawingField.reviewLabel ?? drawingField.label}</Text>
+                {fields[drawingField.id] ? <View style={{ aspectRatio: 1380 / 674, borderRadius: 12, overflow: 'hidden', backgroundColor: theme.panel }}><SvgXml xml={fields[drawingField.id]} width="100%" height="100%" /></View> : <Text style={{ color: theme.muted }}>Not recorded</Text>}
               </View>
             ) : null}
-            {unknownKeys(kind, joinPayload(fields, extras)).length ? <Text style={{ color: theme.muted, fontSize: 13 }}>Also keeping fields this version does not show: {unknownKeys(kind, joinPayload(fields, extras)).join(', ')}.</Text> : null}
+            {unknown.length ? <Text style={{ color: theme.muted, fontSize: 13 }}>Also keeping fields this version does not show: {unknown.join(', ')}.</Text> : null}
           </Card>
         </Section>
         {validation.errors.map((message) => <Notice key={message} theme={theme} tone="danger">{message}</Notice>)}
@@ -240,16 +248,69 @@ export function ManualScoutingScreen({ kind, entryId, fieldArt }: { kind: Manual
   }
 
   // ---- form ----
-  const textField = (field: TextField) => (
+  const textField = (field: ManualTextField) => (
     <View key={field.id}>
-      <Input theme={theme} label={field.label} value={fields[field.id] ?? ''} onChangeText={(value) => setField(field.id, value)} placeholder={field.placeholder} multiline />
-      {field.helper ? <Text style={{ color: theme.muted, fontSize: 13 }}>{field.helper}</Text> : null}
+      <Input theme={theme} label={field.label} value={fields[field.id] ?? ''} onChangeText={(value) => setField(field.id, value)} placeholder={field.placeholder} multiline={field.kind === 'multiline'} maxLength={field.maxLength} />
+      {field.help ? <Text style={{ color: theme.muted, fontSize: 13 }}>{field.help}</Text> : null}
     </View>
   );
-  const length = Number(fields.drivetrain_length ?? 0);
-  const width = Number(fields.drivetrain_width ?? 0);
-  const perimeter = perimeterOf(length, width);
-  const traversal = parseTraversal(fields.traversal);
+  const renderField = (field: ManualField) => {
+    switch (field.kind) {
+      case 'text':
+      case 'multiline':
+        return textField(field);
+      case 'number':
+        if (field.input === 'digits') {
+          const digits = String(field.max).length;
+          return <Input key={field.id} theme={theme} label={field.label} value={fields[field.id] ?? ''} onChangeText={(value) => setField(field.id, value.replace(/\D/g, '').slice(0, digits))} keyboardType="number-pad" maxLength={digits} placeholder={field.placeholder} />;
+        }
+        return <Stepper key={field.id} theme={theme} label={field.label} unit={field.unit ?? ''} hint={field.help} min={field.min} max={field.max} step={field.step} value={Number(fields[field.id] ?? 0)} emptyWhenZero onChange={(value) => setField(field.id, String(value))} />;
+      case 'choice':
+        return (
+          <React.Fragment key={field.id}>
+            <Text style={{ color: theme.text, fontWeight: '600' }}>{field.unit ? `${field.label} (${field.unit})` : field.label}</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {field.options.map((option) => <Choice key={option.value} theme={theme} label={option.shortLabel ?? option.label} selected={fields[field.id] === option.value} onPress={() => setField(field.id, option.value)} />)}
+            </View>
+          </React.Fragment>
+        );
+      case 'multi-choice': {
+        const selected = parseMulti(fields[field.id], field);
+        return (
+          <React.Fragment key={field.id}>
+            <Text style={{ color: theme.text, fontWeight: '600' }}>{field.label}</Text>
+            {field.help ? <Text style={{ color: theme.muted, fontSize: 13 }}>{field.help}</Text> : null}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {field.options.map((option) => <Choice key={option.value} theme={theme} label={option.label} selected={selected.includes(option.value)} onPress={() => setField(field.id, toggleMulti(fields[field.id], option.value, field))} />)}
+            </View>
+          </React.Fragment>
+        );
+      }
+      case 'dimensions': {
+        const length = Number(fields[field.lengthId] ?? 0);
+        const width = Number(fields[field.widthId] ?? 0);
+        const perimeter = perimeterOf(length, width);
+        const over = field.perimeterLimit != null && perimeter > field.perimeterLimit;
+        const lengthStep = lengthSpec(field);
+        const widthStep = widthSpec(field);
+        return (
+          <React.Fragment key={field.id}>
+            <Text style={{ color: theme.text, fontWeight: '600' }}>{field.label}</Text>
+            <Text style={{ color: over ? theme.warning : theme.muted, fontSize: 14 }}>Perimeter: {perimeter} {field.unit}{field.perimeterLimit != null ? ` / ${field.perimeterLimit} ${field.unit} max` : ''}.</Text>
+            <Stepper theme={theme} label={lengthStep.label} unit={field.unit} min={lengthStep.min} max={lengthStep.max} step={lengthStep.step} value={length} emptyWhenZero onChange={(value) => patchFields(setDimensions(fields, value, width, field))} />
+            <Stepper theme={theme} label={widthStep.label} unit={field.unit} min={widthStep.min} max={widthStep.max} step={widthStep.step} value={width} emptyWhenZero onChange={(value) => patchFields(setDimensions(fields, length, value, field))} />
+          </React.Fragment>
+        );
+      }
+      case 'drawing':
+        return (
+          <React.Fragment key={field.id}>
+            <AutoPathCanvas key={`${field.id}-${recordId ?? 'new'}`} theme={theme} value={fields[field.id] ?? ''} fieldArt={fieldArt} onDrawingChange={setDrawing} onChange={(svg) => setField(field.id, svg)} />
+            {field.notes ? textField(field.notes) : null}
+          </React.Fragment>
+        );
+    }
+  };
   const photoTarget = photoTeamId ?? teamId;
   const teamPhotos = app.photos.filter((photo) => photo.team_id === photoTarget && photo.event_id === eventId);
   const syncedPhotos = (bundle.photos ?? []).filter((photo) => photo.team_id === photoTarget && photo.event_id === eventId);
@@ -263,9 +324,11 @@ export function ManualScoutingScreen({ kind, entryId, fieldArt }: { kind: Manual
 
       {!editing && !recordId && drafts.length ? (
         <Section theme={theme} title="Resume a draft">
-          {drafts.slice(0, 4).map((draft) => (
-            <Row key={draft.entry.id} theme={theme} title={teamName(draft.entry.team_id)} subtitle={`Saved ${new Date(draft.changedAt).toLocaleString()}`} onPress={() => { loadedEntry.current = draft.entry.id; adoptRecord(draft); }} />
-          ))}
+          <List theme={theme}>
+            {drafts.slice(0, 4).map((draft) => { const team = bundle.teams.find((item) => item.id === draft.entry.team_id); return (
+              <ListRow key={draft.entry.id} theme={theme} title={team?.name ?? 'Unknown team'} detail={`Saved ${shortDateTime(draft.changedAt)}`} accessibilityLabel={`Resume ${teamName(draft.entry.team_id)}`} lead={<TeamTag theme={theme} label={team?.displayNumber ?? '?'} size="sm" style={{ width: 80 }} />} onPress={() => { loadedEntry.current = draft.entry.id; adoptRecord(draft); }} />
+            ); })}
+          </List>
         </Section>
       ) : null}
 
@@ -280,7 +343,7 @@ export function ManualScoutingScreen({ kind, entryId, fieldArt }: { kind: Manual
           </View>
         </View>
       ) : null}
-      <TeamPicker theme={theme} teams={bundle.teams} value={teamId} disabled={editing || Boolean(recordId)} markedIds={markedTeamIds} markedLabel={kind === 'pit' ? 'Pit report submitted' : 'Pre-scout report submitted'} onChange={chooseTeam} />
+      <TeamPicker theme={theme} teams={bundle.teams} value={teamId} disabled={editing || Boolean(recordId)} markedIds={markedTeamIds} markedLabel={kind === 'pit' ? 'Pit reported' : 'Pre-scouted'} onChange={chooseTeam} />
       {recordId && !editing ? <Button theme={theme} secondary title="Scout another team" onPress={() => void startAnother()} /> : null}
       {kind === 'pre_scout' && teamId ? (() => {
         const scouts = coordination.byTeam.get(teamId) ?? [];
@@ -290,53 +353,11 @@ export function ManualScoutingScreen({ kind, entryId, fieldArt }: { kind: Manual
 
       {teamId ? (
         <>
-          {kind === 'pre_scout' ? (
-            <Section theme={theme} title="Plan">
-              <Input theme={theme} label="Average game pieces scored" value={fields.average_pieces ?? ''} onChangeText={(value) => setField('average_pieces', value.replace(/\D/g, '').slice(0, 3))} keyboardType="number-pad" maxLength={3} placeholder="e.g. 35" />
-              {PRE_SCOUT_TEXT_FIELDS.map(textField)}
+          {manualSections(form).map(({ section, fields: sectionFields }) => (
+            <Section key={section.id} theme={theme} title={section.title}>
+              {sectionFields.map(renderField)}
             </Section>
-          ) : (
-            <>
-              <Section theme={theme} title="Drive team">
-                <Text style={{ color: theme.text, fontWeight: '600' }}>Driver experience (years)</Text>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                  {EXPERIENCE_OPTIONS.map((option) => <Choice key={option.value} theme={theme} label={option.label} selected={fields.driver_experience === option.value} onPress={() => setField('driver_experience', option.value)} />)}
-                </View>
-                <Text style={{ color: theme.text, fontWeight: '600' }}>Operator experience (years)</Text>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                  {OPERATOR_EXPERIENCE_OPTIONS.map((option) => <Choice key={option.value} theme={theme} label={option.label} selected={fields.operator_experience === option.value} onPress={() => setField('operator_experience', option.value)} />)}
-                </View>
-                {textField(PIT_TEXT_FIELDS.contact_info)}
-                {textField(PIT_TEXT_FIELDS.offseason)}
-              </Section>
-
-              <Section theme={theme} title="Robot">
-                <Text style={{ color: theme.text, fontWeight: '600' }}>Drivetrain dimensions without bumpers</Text>
-                <Text style={{ color: perimeter > PERIMETER_LIMIT ? theme.warning : theme.muted, fontSize: 14 }}>Perimeter: {perimeter} in / {PERIMETER_LIMIT} in max.</Text>
-                <Stepper theme={theme} label={`${DRIVETRAIN_LENGTH.label}`} unit="in" min={DRIVETRAIN_LENGTH.min} max={DRIVETRAIN_LENGTH.max} step={DRIVETRAIN_LENGTH.step} value={length} emptyWhenZero onChange={(value) => patchFields(setDimensions(fields, value, width))} />
-                <Stepper theme={theme} label={`${DRIVETRAIN_WIDTH.label}`} unit="in" min={DRIVETRAIN_WIDTH.min} max={DRIVETRAIN_WIDTH.max} step={DRIVETRAIN_WIDTH.step} value={width} emptyWhenZero onChange={(value) => patchFields(setDimensions(fields, length, value))} />
-                <Stepper theme={theme} label={ROBOT_WEIGHT.label} unit="lb" hint={ROBOT_WEIGHT.hint} min={ROBOT_WEIGHT.min} max={ROBOT_WEIGHT.max} step={ROBOT_WEIGHT.step} value={Number(fields.robot_weight ?? 0)} emptyWhenZero onChange={(value) => setField('robot_weight', String(value))} />
-                <Stepper theme={theme} label={HOPPER_CAPACITY.label} unit="fuel" min={HOPPER_CAPACITY.min} max={HOPPER_CAPACITY.max} step={HOPPER_CAPACITY.step} value={Number(fields.hopper_capacity ?? 0)} emptyWhenZero onChange={(value) => setField('hopper_capacity', String(value))} />
-                <Text style={{ color: theme.text, fontWeight: '600' }}>Traversal</Text>
-                <Text style={{ color: theme.muted, fontSize: 13 }}>Select every route the robot can use.</Text>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                  {TRAVERSAL_OPTIONS.map((option) => <Choice key={option.value} theme={theme} label={`${option.label} · ${option.hint}`} selected={traversal.includes(option.value)} onPress={() => setField('traversal', toggleTraversal(fields.traversal, option.value))} />)}
-                </View>
-              </Section>
-
-              <Section theme={theme} title="Strategy">
-                {textField(PIT_TEXT_FIELDS.teleop_active_hub)}
-                {textField(PIT_TEXT_FIELDS.teleop_inactive_hub)}
-                {textField(PIT_TEXT_FIELDS.scoring_area)}
-                {textField(PIT_TEXT_FIELDS.comments)}
-              </Section>
-
-              <Section theme={theme} title="Auto paths">
-                <AutoPathCanvas key={`${recordId ?? 'new'}`} theme={theme} value={fields.auto_routines_drawing ?? ''} fieldArt={fieldArt} onDrawingChange={setDrawing} onChange={(svg) => setField('auto_routines_drawing', svg)} />
-                <Input theme={theme} label="Auton notes" value={fields.auto_routines_notes ?? ''} onChangeText={(value) => setField('auto_routines_notes', value)} multiline placeholder={'Red — scores preload, then returns through the trench\nBlue — collects from DEPOT before shooting\nGreen — alternate routine'} />
-              </Section>
-            </>
-          )}
+          ))}
 
           {validation.errors.map((message) => <Notice key={message} theme={theme} tone="danger">{message}</Notice>)}
           {saveError ? <Text style={{ color: theme.danger, fontSize: 13 }}>{saveError}</Text> : null}
@@ -344,8 +365,7 @@ export function ManualScoutingScreen({ kind, entryId, fieldArt }: { kind: Manual
       ) : null}
 
       {kind === 'pit' ? (
-        <Section theme={theme} title="Photos & coverage">
-          
+        <Section theme={theme} title="Photos and coverage">
           <PhotoSubmissionQueue initialTeamId={photoTarget}/>
           {photoMessage ? <Notice theme={theme} tone={photoMessage.error ? 'danger' : 'success'}>{photoMessage.text}</Notice> : null}
           {teamPhotos.length || syncedPhotos.length ? (

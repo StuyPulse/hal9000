@@ -1,24 +1,12 @@
+import { CURRENT_SEASON, combineReports, teamStatsFor, type Season, type StatValues } from "@wildcard/shared/src/seasons";
 import { manualMatchIsCompetitive } from "@/lib/match-label";
 
-export type ScoutStats = {
+/** Team stats keyed by the season's stat ids, plus the counts every season shares. */
+export type ScoutStats = StatValues & {
   /** Number of submitted scout reports included in the calculation. */
   entries: number;
   /** Number of matches represented after reports are combined by match. */
   matches: number;
-  autoMaxScored: number; autoMaxFerried: number; autoAvgScored: number; autoAvgFerried: number;
-  teleopMaxScored: number; teleopMaxFerried: number; teleopAvgScored: number; teleopAvgFerried: number;
-  avgFouls: number; defense: number; brokenPercent: number; peakFuel: number; totalFuel: number; autoFuel: number; teleopFuel: number; autoPeakFuel: number; teleopPeakFuel: number;
-};
-export const SCOUT_STAT_LABELS: Record<keyof Omit<ScoutStats, "entries" | "matches">, string> = {
-  peakFuel: "Peak fuel", totalFuel: "Total fuel", autoFuel: "Auto fuel", teleopFuel: "Teleop fuel", autoPeakFuel: "Auto peak fuel", teleopPeakFuel: "Teleop peak fuel", autoMaxScored: "Auto max scored", autoMaxFerried: "Auto max ferried", autoAvgScored: "Auto avg scored", autoAvgFerried: "Auto avg ferried", teleopMaxScored: "Teleop max scored", teleopMaxFerried: "Teleop max ferried", teleopAvgScored: "Teleop avg scored", teleopAvgFerried: "Teleop avg ferried", avgFouls: "Avg fouls", defense: "Defense", brokenPercent: "% broken",
-};
-const number = (value: unknown) => Number.isFinite(Number(value)) ? Number(value) : 0;
-const average = (values: number[]) => values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
-const maximum = (values: number[]) => values.reduce((best, value) => value > best ? value : best, values.length ? values[0] : 0);
-
-type MatchValues = {
-  autoScored: number; autoFerried: number; teleopScored: number; teleopFerried: number;
-  autoFuel: number; teleopFuel: number; fouls: number; defense: number; broken: number;
 };
 
 type MatchRef = { id?: string; match_type?: string | null };
@@ -29,36 +17,12 @@ export type ScoutEntry = {
   match_id?: string | null;
   team_id?: string;
   matches?: MatchRef | MatchRef[] | null;
-  payload?: {
-    auto?: { shoot?: unknown; ferry?: unknown };
-    teleop?: { shoot?: unknown; ferry?: unknown };
-    teleop_fuel?: unknown; auto_fuel?: unknown; fouls?: unknown; defense_level?: unknown; robot_broke?: unknown;
-    manual_match?: ManualMatch;
-  } | null;
+  payload?: ({ manual_match?: ManualMatch } & Record<string, unknown>) | null;
 };
 export type TeamScoutEntry = ScoutEntry & { team_id: string };
 const matchOf = (entry: ScoutEntry | null | undefined) => Array.isArray(entry?.matches) ? entry.matches[0] : entry?.matches;
 
 export type MatchReportSource = { team_id: string; match_key: string; selected_entry_id: string | null };
-
-const reportValues = (entry: ScoutEntry): MatchValues => {
-  const autoScored = number(entry.payload?.auto?.shoot ?? entry.payload?.auto_fuel);
-  const autoFerried = number(entry.payload?.auto?.ferry);
-  const teleopScored = number(entry.payload?.teleop?.shoot ?? entry.payload?.teleop_fuel);
-  const teleopFerried = number(entry.payload?.teleop?.ferry);
-  return {
-    autoScored,
-    autoFerried,
-    teleopScored,
-    teleopFerried,
-    // Scored fuel and ferried fuel are separate metrics, just like the timeline.
-    autoFuel: autoScored,
-    teleopFuel: teleopScored,
-    fouls: number(entry.payload?.fouls),
-    defense: number(entry.payload?.defense_level),
-    broken: entry.payload?.robot_broke ? 1 : 0,
-  };
-};
 
 /**
  * Reports are observations of a match, not separate matches. Combine a team's
@@ -98,7 +62,7 @@ export function groupByTeam<T extends { team_id: string }>(rows: T[] | null | un
   return byTeam;
 }
 
-export function averageReportsByMatch(entries: ScoutEntry[]): MatchValues[] {
+export function averageReportsByMatch(entries: ScoutEntry[], season: Season = CURRENT_SEASON): StatValues[] {
   const reportsByMatch = new Map<string, ScoutEntry[]>();
   entries.forEach((entry, index) => {
     const key = matchReportKey(entry, index);
@@ -106,21 +70,7 @@ export function averageReportsByMatch(entries: ScoutEntry[]): MatchValues[] {
     if (bucket) bucket.push(entry); else reportsByMatch.set(key, [entry]);
   });
 
-  return [...reportsByMatch.values()].map((reports) => {
-    const values = reports.map(reportValues);
-    return {
-      autoScored: average(values.map((value) => value.autoScored)),
-      autoFerried: average(values.map((value) => value.autoFerried)),
-      teleopScored: average(values.map((value) => value.teleopScored)),
-      teleopFerried: average(values.map((value) => value.teleopFerried)),
-      autoFuel: average(values.map((value) => value.autoFuel)),
-      teleopFuel: average(values.map((value) => value.teleopFuel)),
-      fouls: average(values.map((value) => value.fouls)),
-      defense: average(values.map((value) => value.defense)),
-      // A robot was broken in the match if any observer reported it.
-      broken: maximum(values.map((value) => value.broken)),
-    };
-  });
+  return [...reportsByMatch.values()].map((reports) => combineReports(season, reports.map((report) => report.payload ?? {})));
 }
 
 /** Only official qualification/playoff reports and manually-labelled equivalents affect team metrics. */
@@ -145,14 +95,7 @@ export function practiceMatchEntries<T extends ScoutEntry>(entries: T[]) {
   });
 }
 
-export function calculateScoutStats(entries: ScoutEntry[]): ScoutStats {
-  const matches = averageReportsByMatch(entries);
-  const autoScored = matches.map((match) => match.autoScored);
-  const autoFerried = matches.map((match) => match.autoFerried);
-  const teleopScored = matches.map((match) => match.teleopScored);
-  const teleopFerried = matches.map((match) => match.teleopFerried);
-  const autoFuel = matches.map((match) => match.autoFuel);
-  const teleopFuel = matches.map((match) => match.teleopFuel);
-  return { entries: entries.length, matches: matches.length, autoMaxScored: maximum(autoScored), autoMaxFerried: maximum(autoFerried), autoAvgScored: average(autoScored), autoAvgFerried: average(autoFerried), teleopMaxScored: maximum(teleopScored), teleopMaxFerried: maximum(teleopFerried), teleopAvgScored: average(teleopScored), teleopAvgFerried: average(teleopFerried), avgFouls: average(matches.map((match) => match.fouls)), defense: average(matches.map((match) => match.defense)), brokenPercent: matches.length ? matches.filter((match) => match.broken).length / matches.length * 100 : 0, peakFuel: maximum(autoFuel.map((value, index) => value + teleopFuel[index])), totalFuel: average(autoFuel) + average(teleopFuel), autoFuel: average(autoFuel), teleopFuel: average(teleopFuel), autoPeakFuel: maximum(autoFuel), teleopPeakFuel: maximum(teleopFuel) };
+export function calculateScoutStats(entries: ScoutEntry[], season: Season = CURRENT_SEASON): ScoutStats {
+  return teamStatsFor(season, averageReportsByMatch(entries, season), entries.length);
 }
-export const formatStat = (value: number) => value.toFixed(2);
+export const formatStat = (value: number) => value.toFixed(1);

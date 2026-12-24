@@ -2,46 +2,19 @@
 // website (apps/web/src/lib/scouting-stats.ts, match-label.ts) so a team shows
 // the same numbers on both platforms. Nothing here imports React Native.
 import type { Match, NativeEntry, Payload } from '../core/types';
-import { CURRENT_SEASON, type Season } from '@wildcard/shared/src/seasons';
+import { CURRENT_SEASON, combineReports, emptyTeamStats, teamStatsFor, type Season, type OfficialMatch, type StatValues } from '@wildcard/shared/src/seasons';
 
 export type ReportEntry = Pick<NativeEntry, 'id' | 'team_id' | 'match_id' | 'payload'>;
 export type ReportSource = { team_id: string; match_key: string; selected_entry_id: string | null };
 export type MatchTypes = ReadonlyMap<string, string>;
 
-export type ScoutStats = {
-  entries: number; matches: number;
-  autoMaxScored: number; autoMaxFerried: number; autoAvgScored: number; autoAvgFerried: number;
-  teleopMaxScored: number; teleopMaxFerried: number; teleopAvgScored: number; teleopAvgFerried: number;
-  avgFouls: number; defense: number; brokenPercent: number;
-  peakFuel: number; totalFuel: number; autoFuel: number; teleopFuel: number; autoPeakFuel: number; teleopPeakFuel: number;
-};
-
-export const EMPTY_STATS: ScoutStats = {
-  entries: 0, matches: 0, autoMaxScored: 0, autoMaxFerried: 0, autoAvgScored: 0, autoAvgFerried: 0,
-  teleopMaxScored: 0, teleopMaxFerried: 0, teleopAvgScored: 0, teleopAvgFerried: 0, avgFouls: 0, defense: 0, brokenPercent: 0,
-  peakFuel: 0, totalFuel: 0, autoFuel: 0, teleopFuel: 0, autoPeakFuel: 0, teleopPeakFuel: 0,
-};
-
-type MatchValues = { autoScored: number; autoFerried: number; teleopScored: number; teleopFerried: number; autoFuel: number; teleopFuel: number; fouls: number; defense: number; broken: number };
+/** Team stats keyed by the season's stat ids, plus the counts every season shares. */
+export type ScoutStats = StatValues & { entries: number; matches: number };
+/** Zeroes for a team with no reports. */
+export const emptyStats = (season: Season = CURRENT_SEASON): ScoutStats => emptyTeamStats(season);
 
 const num = (value: unknown) => (value !== null && value !== '' && Number.isFinite(Number(value)) ? Number(value) : 0);
-const average = (values: number[]) => (values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0);
-const maximum = (values: number[]) => values.reduce((best, value) => (value > best ? value : best), values.length ? values[0] : 0);
 export const record = (value: unknown): Record<string, unknown> => (value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
-
-/** `auto.shoot ?? auto_fuel`: legacy v3 rows only have the compatibility total. */
-export function reportValues(payload: Payload): MatchValues {
-  const auto = record(payload.auto);
-  const teleop = record(payload.teleop);
-  const autoScored = num(auto.shoot ?? payload.auto_fuel);
-  const teleopScored = num(teleop.shoot ?? payload.teleop_fuel);
-  return {
-    autoScored, autoFerried: num(auto.ferry), teleopScored, teleopFerried: num(teleop.ferry),
-    // Scored and ferried are separate metrics; ferried never inflates fuel.
-    autoFuel: autoScored, teleopFuel: teleopScored,
-    fouls: num(payload.fouls), defense: num(payload.defense_level), broken: payload.robot_broke ? 1 : 0,
-  };
-}
 
 const manualOf = (payload: Payload) => record(payload.manual_match);
 const stageOf = (payload: Payload) => (typeof manualOf(payload).stage === 'string' ? (manualOf(payload).stage as string).trim().toLowerCase() : '');
@@ -96,43 +69,18 @@ export function isPracticeEntry(entry: ReportEntry, matchTypes: MatchTypes) {
   return matchTypeOfEntry(entry, matchTypes) === 'practice';
 }
 
-export function averageReportsByMatch(entries: ReportEntry[]): MatchValues[] {
+export function averageReportsByMatch(entries: ReportEntry[], season: Season = CURRENT_SEASON): StatValues[] {
   const byMatch = new Map<string, ReportEntry[]>();
   entries.forEach((entry, index) => {
     const key = matchReportKey(entry, index);
     const bucket = byMatch.get(key);
     if (bucket) bucket.push(entry); else byMatch.set(key, [entry]);
   });
-  return [...byMatch.values()].map((reports) => {
-    const values = reports.map((report) => reportValues(report.payload));
-    const mean = (pick: (value: MatchValues) => number) => average(values.map(pick));
-    return {
-      autoScored: mean((v) => v.autoScored), autoFerried: mean((v) => v.autoFerried),
-      teleopScored: mean((v) => v.teleopScored), teleopFerried: mean((v) => v.teleopFerried),
-      autoFuel: mean((v) => v.autoFuel), teleopFuel: mean((v) => v.teleopFuel),
-      fouls: mean((v) => v.fouls), defense: mean((v) => v.defense),
-      broken: maximum(values.map((v) => v.broken)),
-    };
-  });
+  return [...byMatch.values()].map((reports) => combineReports(season, reports.map((report) => report.payload)));
 }
 
-export function calculateScoutStats(entries: ReportEntry[]): ScoutStats {
-  const matches = averageReportsByMatch(entries);
-  const col = (pick: (value: MatchValues) => number) => matches.map(pick);
-  const autoFuel = col((m) => m.autoFuel);
-  const teleopFuel = col((m) => m.teleopFuel);
-  return {
-    entries: entries.length, matches: matches.length,
-    autoMaxScored: maximum(col((m) => m.autoScored)), autoMaxFerried: maximum(col((m) => m.autoFerried)),
-    autoAvgScored: average(col((m) => m.autoScored)), autoAvgFerried: average(col((m) => m.autoFerried)),
-    teleopMaxScored: maximum(col((m) => m.teleopScored)), teleopMaxFerried: maximum(col((m) => m.teleopFerried)),
-    teleopAvgScored: average(col((m) => m.teleopScored)), teleopAvgFerried: average(col((m) => m.teleopFerried)),
-    avgFouls: average(col((m) => m.fouls)), defense: average(col((m) => m.defense)),
-    brokenPercent: matches.length ? (matches.filter((m) => m.broken).length / matches.length) * 100 : 0,
-    peakFuel: maximum(autoFuel.map((value, index) => value + teleopFuel[index])),
-    totalFuel: average(autoFuel) + average(teleopFuel), autoFuel: average(autoFuel), teleopFuel: average(teleopFuel),
-    autoPeakFuel: maximum(autoFuel), teleopPeakFuel: maximum(teleopFuel),
-  };
+export function calculateScoutStats(entries: ReportEntry[], season: Season = CURRENT_SEASON): ScoutStats {
+  return teamStatsFor(season, averageReportsByMatch(entries, season), entries.length);
 }
 
 export type StatsBasis = 'competitive' | 'practice' | 'auto';
@@ -142,14 +90,14 @@ export type StatsBasis = 'competitive' | 'practice' | 'auto';
  * page) uses competitive once the team has a played qualification, otherwise practice.
  * Competitive and practice data are never mixed.
  */
-export function statsForTeam(teamId: string, entries: ReportEntry[], sources: ReportSource[], matchTypes: MatchTypes, basis: StatsBasis, playedQualification = false): ScoutStats {
+export function statsForTeam(teamId: string, entries: ReportEntry[], sources: ReportSource[], matchTypes: MatchTypes, basis: StatsBasis, playedQualification = false, season: Season = CURRENT_SEASON): ScoutStats {
   const mine = entries.filter((entry) => entry.team_id === teamId);
   const useCompetitive = basis === 'competitive' || (basis === 'auto' && playedQualification);
   const chosen = mine.filter((entry) => (useCompetitive ? isCompetitiveEntry(entry, matchTypes) : isPracticeEntry(entry, matchTypes)));
-  return calculateScoutStats(selectedMatchReportEntries(chosen, sources));
+  return calculateScoutStats(selectedMatchReportEntries(chosen, sources), season);
 }
 
-export const formatStat = (value: number) => value.toFixed(2);
+export const formatStat = (value: number) => value.toFixed(1);
 
 // --- labels (apps/web/src/lib/match-label.ts) -------------------------------------------------
 
@@ -289,45 +237,7 @@ export function teamRecord(matches: (ScoredMatchLike & { match_type?: string })[
   return record;
 }
 
-/** Alliance scoring totals from tba_score_breakdown, averaged over matches the team played. */
-export function officialFuelAverages(matches: ScoredMatchLike[], teamId: string, season: Season = CURRENT_SEASON) {
-  const samples: { total: number; auto: number; teleop: number }[] = [];
-  for (const match of matches) {
-    const side = sideOf(match, teamId);
-    if (!side) continue;
-    const scoring = season.tba.allianceScoring(asRecord(match.tba_score_breakdown?.[side]));
-    if (!scoring) continue;
-    samples.push(scoring);
-  }
-  if (!samples.length) return null;
-  const mean = (key: 'total' | 'auto' | 'teleop') => samples.reduce((sum, item) => sum + item[key], 0) / samples.length;
-  return { matches: samples.length, total: mean('total'), auto: mean('auto'), teleop: mean('teleop') };
-}
 const asRecord = record;
-
-/** Most common endgame result and success rate from official per-robot fields. */
-export function officialClimb(matches: ScoredMatchLike[], teamId: string, season: Season = CURRENT_SEASON) {
-  const auto: string[] = [];
-  const endgame: string[] = [];
-  for (const match of matches) {
-    const side = sideOf(match, teamId);
-    if (!side) continue;
-    const slot = (side === 'red' ? match.red_teams : match.blue_teams).indexOf(teamId) + 1;
-    const breakdown = match.tba_score_breakdown?.[side];
-    if (!breakdown || typeof breakdown !== 'object' || !slot) continue;
-    const result = season.tba.robotEndgame(breakdown as Record<string, unknown>, slot);
-    auto.push(result.auto);
-    endgame.push(result.endgame);
-  }
-  const typical = (values: string[]) => {
-    if (!values.length) return '—';
-    const counts = new Map<string, number>();
-    for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
-    return [...counts.entries()].sort((a, b) => b[1] - a[1])[0][0];
-  };
-  const rate = (values: string[]) => (values.length ? (values.filter((value) => !season.tba.endgameMissed(value)).length / values.length) * 100 : 0);
-  return { matches: Math.max(auto.length, endgame.length), autoClimb: typical(auto), autoClimbRate: rate(auto), endgameClimb: typical(endgame), endgameClimbRate: rate(endgame) };
-}
 
 // --- leaderboard (apps/web/src/app/leaderboard/leaderboard-board.tsx) -------------------------
 
@@ -401,22 +311,20 @@ export function officialForTeam(official: OfficialBundle, teamNumber: number, di
 export const byOfficialRank = (a: { rank: number | null; number: number }, b: { rank: number | null; number: number }) =>
   (a.rank ?? Number.MAX_SAFE_INTEGER) - (b.rank ?? Number.MAX_SAFE_INTEGER) || a.number - b.number;
 
+/** Record from the event's own match results, for when TBA's rankings are missing. */
+function playedRecord(matches: (ScoredMatchLike & { match_type?: string })[], teamId: string) {
+  const { wins, losses, ties } = teamRecord(matches, teamId);
+  return wins + losses + ties ? `${wins}-${losses}-${ties}` : '—';
+}
+
 /** The website's official metric identity and ranking fallback, shared by summary and comparison. */
-export function officialMetrics(official: OfficialBundle, matches: (ScoredMatchLike & { match_type?: string })[], team: { id: string; number: number; displayNumber?: string }, season: Season = CURRENT_SEASON) {
+export function officialMetrics(official: OfficialBundle, matches: (ScoredMatchLike & { match_type?: string })[], team: { id: string; number: number; displayNumber?: string }, season: Season = CURRENT_SEASON): Record<string, number | string> {
   const tba = officialForTeam(official, team.number, team.displayNumber);
   const played = matches.filter(match => match.status === 'played');
-  const fuel = officialFuelAverages(played, team.id, season);
-  const columns = season.tba.rankingColumns;
-  const climb = officialClimb(played, team.id, season);
-  return { rank: tba.rank ?? 99999, opr: tba.opr ?? 0,
-    tbaTotalFuel: fuel?.total ?? tba.sort(columns.total) ?? 0,
-    tbaAutoFuel: fuel?.auto ?? tba.sort(columns.auto) ?? 0,
-    tbaTeleopFuel: fuel?.teleop ?? tba.sort(columns.teleop) ?? 0,
-    tbaTransitionFuel: tba.sort(columns.transition) ?? 0,
-    tbaEndgameFuel: tba.sort(columns.endgame) ?? 0,
-    autoClimb: climb.autoClimb, autoClimbRate: climb.autoClimbRate,
-    endgameClimb: climb.endgameClimb, endgameClimbRate: climb.endgameClimbRate,
-    record: tba.record ?? '—' };
+  return {
+    ...season.stats.officialStats({ matches: played as OfficialMatch[], teamId: team.id, sort: tba.sort }),
+    rank: tba.rank ?? 99999, opr: tba.opr ?? '—', record: tba.record ?? playedRecord(played, team.id),
+  };
 }
 
 /** Website defaults and complete sortable field identity. */
@@ -458,14 +366,14 @@ export function prescoutBlocked(args: { privileged: boolean; teamId: string | nu
   return !(args.eventActive && new Set(args.eventTeamIds).has(args.teamId));
 }
 
-export type OfficialFeedState = { state: 'ok' | 'not-downloaded' | 'error' | 'unpublished'; message: string | null };
+export type OfficialFeedState = { state: 'ok' | 'not-downloaded' | 'error' | 'unpublished'; message: string | null; /** What the server said, for troubleshooting. */ detail?: string };
 /** Explains why TBA rank/record/OPR may be blank; null message when the feed is fine. */
 export function officialFeedStatus(official: { rankings: unknown[]; oprs: Record<string, number>; apiError?: string } | undefined | null, manualEvent = false): OfficialFeedState {
   if (manualEvent) return { state: 'ok', message: null };
-  if (!official) return { state: 'not-downloaded', message: 'TBA rank and OPR were not part of this download, so they are hidden. Refresh while online to fetch them.' };
+  if (!official) return { state: 'not-downloaded', message: 'Rank and OPR are not downloaded yet. Refresh while online.' };
   const error = typeof official.apiError === 'string' ? official.apiError.trim() : '';
-  if (error) return { state: 'error', message: `TBA rank and OPR could not be loaded (${error}). Scouted numbers below are unaffected; refresh while online to retry.` };
-  if (!official.rankings.length && !Object.keys(official.oprs).length) return { state: 'unpublished', message: 'TBA has not published rankings or OPR for this event yet.' };
+  if (error) return { state: 'error', message: official.rankings.length || Object.keys(official.oprs).length ? 'Rank and OPR are from the last download.' : 'Rank and OPR are not available right now.', detail: error };
+  if (!official.rankings.length && !Object.keys(official.oprs).length) return { state: 'unpublished', message: 'No rankings or OPR published for this event yet.' };
   return { state: 'ok', message: null };
 }
 

@@ -261,7 +261,7 @@
 .sc-selection { display: flex; align-items: baseline; gap: 10px; min-height: 46px; padding: 10px 14px; border-radius: 12px; background: rgb(var(--sp-elevated)); }
 .sc-selection b { font-size: 1.125rem; font-variant-numeric: tabular-nums; }
 .sc-selection span { color: rgb(var(--sp-textMuted)); font-size: 0.875rem; }
-.sc-entry .sc-fields > .auto-path-field, .sc-entry .sc-fields > .scouting-range-field, .sc-entry .sc-fields > .pit-traversal { grid-column: 1 / -1; }
+.sc-entry .sc-fields > .field:has(> textarea), .sc-entry .sc-fields > .auto-path-field, .sc-entry .sc-fields > .scouting-range-field, .sc-entry .sc-fields > .pit-traversal { grid-column: 1 / -1; }
 .sc-entry .field-hint { margin: -2px 0 8px; font-size: 0.7812rem; color: rgb(var(--sp-textFaint)); }
 .sc-entry .range-warning { color: rgb(var(--sp-warningText)); }
 .sc-entry .scouting-range-pair { gap: 12px; }
@@ -354,7 +354,7 @@
 /* ---------- submissions ---------- */
 .sc-sub-tabs { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
 .sc-sub-filter-row { display: grid; gap: 10px; }
-.sc-sub-filter-row .submission-event-filter label { display: block; margin-bottom: 6px; font-size: 0.7812rem; font-weight: 550; color: rgb(var(--sp-textMuted)); }
+.sc-sub-filter-row .submission-event-filter label { display: block; margin-bottom: 0; font-size: 0.7812rem; font-weight: 550; color: rgb(var(--sp-textMuted)); }
 @media (min-width: 720px) { .sc-sub-filter-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .sc-sub-list .sc-panel-head { align-items: center; justify-content: flex-start; }
 .sc-rows { display: grid; margin: 0 -6px; padding: 0; list-style: none; }
@@ -387,7 +387,9 @@
 .sc-detail .submission-detail { padding: 6px 18px 12px; overflow: visible; max-width: none; }
 .sc-detail .submission-detail-grid { gap: 0 24px; padding: 0; }
 .sc-detail .submission-detail-grid > div { padding: 14px 0; border-top: 1px solid rgb(var(--sp-border)); }
-.sc-detail .submission-detail-grid > div:first-child { border-top: 0; }
+/* The first row's lines tuck under the edge, whichever facts land in it. */
+.sc-detail .submission-detail-grid { overflow: hidden; }
+.sc-detail .submission-detail-grid > div { margin-top: -1px; }
 .sc-detail .submission-detail-grid dt { margin-bottom: 6px; font-size: 0.7812rem; font-weight: 550; letter-spacing: 0; color: rgb(var(--sp-textFaint)); }
 .sc-detail .submission-detail-grid dd { font-size: 0.9375rem; font-weight: 600; }
 .sc-detail .submission-detail-grid .payload-period dt { font-size: 0.7812rem; font-weight: 600; letter-spacing: 0; color: rgb(var(--sp-textMuted)); }

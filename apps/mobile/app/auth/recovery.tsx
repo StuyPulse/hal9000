@@ -14,7 +14,7 @@ export default function Recovery(){
  useEffect(()=>{active.current=true;return()=>{active.current=false}},[]);
  useEffect(()=>{if(started.current)return;const url=Platform.OS==='web'?window.location.href:link;if(!url)return;started.current=true;void completeAuthCallback(url,'recovery').then(()=>recoveryAllowed()).then(allowed=>{if(!allowed)throw Error('Recovery has expired. Request a new reset link.');if(active.current)setAuthorized(true)}).catch(e=>{if(active.current)setError(friendlyError(e))}).finally(()=>{if(active.current)setChecking(false)})},[link]);
  const update=async()=>{if(busy)return;setBusy(true);setError('');try{await finishRecovery(password,confirmation);await signOut();if(!active.current)return;setPassword('');setConfirmation('');setAuthorized(false);setDone(true)}catch(e){if(active.current)setError(friendlyError(e))}finally{if(active.current)setBusy(false)}};
- return <Screen><Stack.Screen options={{title:'Choose a new password'}}/>
+ return <Screen narrow><Stack.Screen options={{title:'Choose a new password'}}/>
   {checking?<><ActivityIndicator color={theme.tint}/><Label theme={theme}>Verifying your reset link…</Label></>:done?<><Text accessibilityRole="header" style={{color:theme.text,fontSize:28,fontWeight:'700'}}>Password updated.</Text><Label theme={theme}>Password updated. Sign in again.</Label><Button title="Back to sign in" theme={theme} onPress={()=>router.replace('/login')}/></>:authorized?<>
    <Text accessibilityRole="header" style={{color:theme.text,fontSize:28,fontWeight:'700'}}>Make it yours again.</Text>
    <Input label="New password" theme={theme} secureTextEntry autoComplete="new-password" maxLength={128} value={password} onChangeText={setPassword} editable={!busy}/>

@@ -19,7 +19,7 @@ type ReportType = "match" | "pit" | "pre_scout";
 const reportTabs: { value: ReportType; label: string }[] = [
   { value: "match", label: "Match scouting" },
   { value: "pit", label: "Pit scouting" },
-  { value: "pre_scout", label: "Pre scouting" },
+  { value: "pre_scout", label: "Pre-scouting" },
 ];
 
 function reportEditHref(entry: { id: string; entry_type: string; match_id: string | null; payload?: Record<string, unknown> }, returnTo: string) {
@@ -95,7 +95,7 @@ export default async function SubmissionsPage({ searchParams }: { searchParams: 
   const count = data?.length ?? 0;
   return <AppShell active="Reports">
     <LiveRefresh tables={["scouting_entries"]} eventId={submissionEventId}/>
-    <PageHeader eyebrow={selectedEvent?.name ?? "Scouting record"} title={matchId ? "Match reports." : "Submissions."}/>
+    <PageHeader eyebrow={selectedEvent?.name ?? "Scouting record"} title={matchId ? "Match reports" : "Reports"}/>
     <div className="sc-stack sc-subs">
       <section className="sc-panel sc-sub-filters">
         <div className="sc-sub-tabs">
@@ -118,7 +118,7 @@ export default async function SubmissionsPage({ searchParams }: { searchParams: 
               <span className="team-tag md" aria-hidden="true">{number}</span>
               <span className="sc-row-text"><b>{scoutingEntryLabel(entry)}<span className="sc-row-team"> · {number} {entry.teams?.name}</span></b><small>{entry.author?.display_name ?? "Scout"} · {(entry.submitted_at ?? entry.created_at) ? <LocalDateTime value={entry.submitted_at ?? entry.created_at}/> : "Pending"}</small></span>
             </Link>
-            <div className="sc-row-actions"><span className={`tag ${entry.status === "submitted" ? "complete" : "pending"}`}>{entry.status}</span>{editHref && <Link className="sc-text-button" href={editHref} aria-label={`Edit ${scoutingEntryLabel(entry)} report for ${number}`}>Edit</Link>}{canDelete && <DeleteSubmissionForm entryId={entry.id} compact/>}</div>
+            <div className="sc-row-actions"><span className={`tag ${entry.status === "submitted" ? "complete" : "pending"}`}>{entry.status === "submitted" ? "Submitted" : entry.status === "draft" ? "Draft" : entry.status}</span>{editHref && <Link className="sc-text-button" href={editHref} aria-label={`Edit ${scoutingEntryLabel(entry)} report for ${number}`}>Edit</Link>}{canDelete && <DeleteSubmissionForm entryId={entry.id} compact/>}</div>
           </li>;
         })}</ul> : <div className="sc-empty-box"><b>No {scoutingEntryTypeLabel(type).toLowerCase()} reports here</b><span className="muted">Try another team or scout, or <Link className="link" href={href({ scope: "all", scoutId: "", teamId: "", matchId: "" })}>clear the filters</Link>.</span></div>}
       </section>

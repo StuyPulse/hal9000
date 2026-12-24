@@ -27,7 +27,7 @@ export function LoginForm({ errorCode }: { errorCode?: string }) {
     if (error) setGoogleError(error.message === "provider is not enabled" ? "Google sign-in is not configured for this project yet." : "Google sign-in could not start. Please try again.");
   }
 
-  return <form className="auth-form">
+  return <form method="post" className="auth-form">
     <div className="auth-form-head">
       <h1>{isSignUp ? "Create your account" : "Sign in"}</h1>
       <p>{isSignUp ? "Use your StuyPulse email or an approved address." : "For authorized StuyPulse accounts."}</p>

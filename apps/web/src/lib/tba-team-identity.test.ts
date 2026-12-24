@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { eventTeamNumber, eventTeamNumberFromInput, resolveTeamLineup, teamMatchesQuery, teamNumberLabel, tbaTeamKey, tbaTeamNumberResolver } from "./tba-team-identity";
-import { fetchTbaRankings, normalizeTbaTeamStats, officialClimb } from "./tba-event-stats";
+import { REBUILT_2026 } from "@wildcard/shared/src/seasons";
+import { fetchTbaRankings, normalizeTbaTeamStats } from "./tba-event-stats";
 
 const remaps = { frc9997: "frc271B", frc9998: "frc1601B", frc9993: "frc333B" };
 const teams = [
@@ -54,9 +55,10 @@ test("numeric rankings and alias OPRs join to the same saved team, independently
 
 test("official climb metrics remain attached to the robot UUID and alliance slot", () => {
   const matches = [{ red_teams: ["parent", "second"], blue_teams: [], tba_score_breakdown: { red: { autoTowerRobot1: "None", autoTowerRobot2: "Level1", endGameTowerRobot1: "Level3", endGameTowerRobot2: "None" } } }];
-  assert.equal(officialClimb(matches, "parent").endgameClimb, "Level3");
-  assert.equal(officialClimb(matches, "second").autoClimb, "Level1");
-  assert.equal(officialClimb(matches, "second").endgameClimbRate, 0);
+  const officialClimb = (teamId: string) => REBUILT_2026.stats.officialStats({ matches, teamId, sort: () => null });
+  assert.equal(officialClimb("parent").endgameClimb, "Level3");
+  assert.equal(officialClimb("second").autoClimb, "Level1");
+  assert.equal(officialClimb("second").endgameClimbRate, 0);
 });
 
 test("rankings fetch normalizes mixed keys and retains available OPRs when rankings are unpublished", async () => {

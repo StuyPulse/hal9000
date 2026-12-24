@@ -1,12 +1,14 @@
 import {friendlyError} from '../core/friendly-error';
-import { seasonForEvent } from '@wildcard/shared/src/seasons';
+import { DRIVETRAINS, combineReports, formatTeamStat, seasonForEvent, type Season, type StatColumn, type StatGroup } from '@wildcard/shared/src/seasons';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Image, Linking, Pressable, ScrollView, View } from 'react-native';
+import { shortDateTime } from '../core/format-date';
 import { Text, TextInput } from '../components/AppText';
 import { useRouter } from 'expo-router';
 import { SvgXml } from 'react-native-svg';
 import type { Category, EventBundle, Match, NativeEntry, Palette, PicklistRanking, Team } from '../core/types';
 import type { BundleExtras, ScoredMatch } from './common';
+import { FIELD_ART } from '../components/scouting-blocks/StartingSpotMap';
 import { StrategyCanvas } from './StrategyCanvas';
 import { DragRow } from './DragRow';
 import { drawingQueue } from '../core/strategy-sync';
@@ -15,23 +17,25 @@ import { eventEntries } from '../core/report-overlay';
 import { getValue, putValue, removeValue } from '../core/storage';
 import { ComparisonStatsGraph, MetricChart } from './MetricChart';
 import { parseStrokes, type DrawStroke } from './strategyDrawing';
-import { Button, Card, Choice, Input, Row, Section } from '../components/ui';
-import { Badge, Notice, Screen, TeamPicker, useFeatureApp } from './common';
+import { AppIcon, Button, Card, Choice, DISPLAY_BOLD, Input, Row, Section, TeamTag } from '../components/ui';
+import { Badge, Notice, Screen, useFeatureApp } from './common';
 import { DataTable } from '../components/DataTable';
 import { useLayout } from '../components/layout';
 import { PIT_TEXT_FIELDS, PRE_SCOUT_TEXT_FIELDS } from './manualFields';
 import { META_COLORS, UNSORTED, canEditPicklistRole, describeChange, groupRevisions, isHexColor, nextSortOrder, planInsert, planMove, planMoveToTier, planRemoveTier, planRestore, planTierOrder, teamsInTier, validateMetaName, type FullRanking, type RankPatch } from './picklist';
 import {
-  EMPTY_STATS, breakageIssues, compareMatches, formatStat, heatColor, manualMatchLabel, matchLabel, matchOutcome, matchReportKey,
-  officialClimb, officialFeedStatus, officialFuelAverages, officialForTeam, officialMetrics, latestPreScout as selectLatestPreScout, STRATEGY_DEFAULT_SORT, strategyMatchOrder, teamRecord, readableSpot, record as asRecord, reportValues, selectedMatchReportEntries, statsForTeam, type ScoutStats, type StatsBasis,
+  breakageIssues, emptyStats, compareMatches, formatStat, heatColor, manualMatchLabel, matchLabel, matchOutcome, matchReportKey,
+  officialFeedStatus, officialForTeam, shortMatchLabel, officialMetrics, latestPreScout as selectLatestPreScout, STRATEGY_DEFAULT_SORT, strategyMatchOrder, teamRecord, readableSpot, record as asRecord, selectedMatchReportEntries, statsForTeam, type ScoutStats, type StatsBasis,
 } from './stats';
 
-const FIELD_ART = require('../../assets/2026-field-map.png') as number;
 
 // ------------------------------------------------------------------ shared analysis
 
 type Analysis = {
   bundle: EventBundle & BundleExtras;
+  season: Season;
+  /** Zeroes for a team with no reports. */
+  noStats: ScoutStats;
   matchTypes: Map<string, string>;
   entries: NativeEntry[];
   matchesById: Map<string, Match>;
@@ -54,8 +58,9 @@ function useAnalysis(): Analysis | null {
     for (const match of bundle.matches) {
       if (match.match_type === 'qualification' && match.status === 'played') [...match.red_teams, ...match.blue_teams].forEach((id) => played.add(id));
     }
+    const season = seasonForEvent(bundle.event);
     return {
-      bundle,
+      bundle, season, noStats: emptyStats(season),
       matchTypes: new Map(bundle.matches.map((match) => [match.id, match.match_type])),
       entries: submitted,
       matchesById: new Map(bundle.matches.map((match) => [match.id, match])),
@@ -71,7 +76,7 @@ function matchEntries(analysis: Analysis) {
 }
 
 function teamStats(analysis: Analysis, teamId: string, basis: StatsBasis): ScoutStats {
-  return statsForTeam(teamId, matchEntries(analysis), analysis.bundle.reportSources, analysis.matchTypes, basis, analysis.playedQualification.has(teamId));
+  return statsForTeam(teamId, matchEntries(analysis), analysis.bundle.reportSources, analysis.matchTypes, basis, analysis.playedQualification.has(teamId), analysis.season);
 }
 
 function useStatsByTeam(analysis: Analysis | null, basis: StatsBasis) {
@@ -84,69 +89,31 @@ function useStatsByTeam(analysis: Analysis | null, basis: StatsBasis) {
 }
 
 type OfficialValues = ReturnType<typeof officialMetrics>;
-type MetricKey = keyof ScoutStats | keyof OfficialValues | 'team';
-type Metric = { key: MetricKey; label: string; reverse?: boolean; format?: (value: number) => string; sortable?: boolean };
-function metricValue(stats: ScoutStats, official: OfficialValues, key: MetricKey, number = 0): number | string {
-  if (key === 'team') return number;
-  return key in stats ? stats[key as keyof ScoutStats] : official[key as keyof OfficialValues];
+type MetricGroup = { id: string; label: string; metrics: StatColumn[] };
+/** Season columns for this phone's tables: no team column, and full labels where the website uses header bands. */
+const metricGroups = (groups: StatGroup[]): MetricGroup[] => groups.map((group) => ({
+  id: group.id, label: group.label,
+  metrics: group.columns.filter((column) => column.id !== 'team').map((column) => group.sections && column.longLabel ? { ...column, label: column.longLabel } : column),
+}));
+function metricValue(stats: ScoutStats, official: OfficialValues, id: string, number = 0): number | string {
+  if (id === 'team') return number;
+  return stats[id] ?? official[id] ?? 0;
 }
-function displayMetric(value: number | string, metric: Metric) { return typeof value === 'number' ? (metric.format ?? formatStat)(value) : value; }
-const OFFICIAL_KEYS = new Set<MetricKey>(['rank','opr','tbaTotalFuel','tbaAutoFuel','tbaTeleopFuel','tbaTransitionFuel','tbaEndgameFuel','autoClimb','autoClimbRate','endgameClimb','endgameClimbRate','record']);
-const count = (value: number) => String(Math.round(value));
-const percent = (value: number) => `${value.toFixed(2)}%`;
-const METRIC_GROUPS: { id: string; label: string; metrics: Metric[] }[] = [
-  { id: 'summary', label: 'Summary', metrics: [
-    { key: 'opr', label: 'OPR' }, { key: 'tbaTotalFuel', label: 'Total fuel' }, { key: 'tbaAutoFuel', label: 'Auto fuel' }, { key: 'tbaTeleopFuel', label: 'Teleop fuel' },
-    { key: 'autoMaxScored', label: 'Auto max scored' }, { key: 'autoMaxFerried', label: 'Auto max ferried' },
-    { key: 'autoAvgScored', label: 'Auto avg scored' }, { key: 'autoAvgFerried', label: 'Auto avg ferried' },
-    { key: 'teleopMaxScored', label: 'Teleop max scored' }, { key: 'teleopMaxFerried', label: 'Teleop max ferried' },
-    { key: 'teleopAvgScored', label: 'Teleop avg scored' }, { key: 'teleopAvgFerried', label: 'Teleop avg ferried' },
-    { key: 'avgFouls', label: 'Avg fouls', reverse: true }, { key: 'defense', label: 'Defense level' },
-    { key: 'brokenPercent', label: '% matches broken', reverse: true, format: percent },
-  ] },
-  { id: 'performance', label: 'Performance', metrics: [
-    { key: 'rank', label: 'Rank', format: count }, { key: 'autoClimb', label: 'Auto climb', sortable: false }, { key: 'autoClimbRate', label: 'Auto %', format: percent },
-    { key: 'endgameClimb', label: 'End climb', sortable: false }, { key: 'endgameClimbRate', label: 'End %', format: percent },
-    { key: 'peakFuel', label: 'Max fuel' }, { key: 'autoMaxFerried', label: 'Auto ferry' }, { key: 'teleopMaxFerried', label: 'Tele ferry' },
-    { key: 'avgFouls', label: 'Fouls' }, { key: 'defense', label: 'Defense' }, { key: 'brokenPercent', label: 'Broken', format: percent },
-  ] },
-  { id: 'auton', label: 'Auton', metrics: [
-    { key: 'rank', label: 'Rank', format: count },
-    { key: 'autoMaxScored', label: 'Max scored' }, { key: 'autoMaxFerried', label: 'Max ferried' },
-    { key: 'autoAvgScored', label: 'Avg scored' }, { key: 'autoAvgFerried', label: 'Avg ferried' },
-    { key: 'autoFuel', label: 'Fuel' },
-  ] },
-  { id: 'teleop', label: 'Teleop', metrics: [
-    { key: 'rank', label: 'Rank', format: count },
-    { key: 'teleopMaxScored', label: 'Max scored' }, { key: 'teleopMaxFerried', label: 'Max ferried' },
-    { key: 'teleopAvgScored', label: 'Avg scored' }, { key: 'teleopAvgFerried', label: 'Avg ferried' },
-    { key: 'teleopFuel', label: 'Fuel' },
-  ] },
-  { id: 'reliability', label: 'Reliability', metrics: [
-    { key: 'rank', label: 'Rank', format: count },
-    { key: 'matches', label: 'Matches scouted', format: count }, { key: 'entries', label: 'Reports', format: count },
-    { key: 'avgFouls', label: 'Avg fouls', reverse: true }, { key: 'defense', label: 'Defense level' },
-    { key: 'brokenPercent', label: '% matches broken', reverse: true, format: percent },
-  ] },
-];
-const SORT_OPTIONS: Metric[] = ([{ key: 'team', label: 'Team number', format: count }, ...METRIC_GROUPS.flatMap(group => group.metrics.filter(metric => metric.sortable !== false).map(metric => ({ ...metric, label: `${group.label} · ${metric.label}` })))] as Metric[]).filter((metric, index, items) => items.findIndex(item => item.key === metric.key) === index);
-const COMPARE_GROUPS = METRIC_GROUPS.map(group => group.id === 'summary' ? { ...group, metrics: [
-  { key: 'rank', label: 'Rank', format: count }, { key: 'record', label: 'W–L–T', sortable: false }, { key: 'opr', label: 'OPR' },
-  { key: 'tbaTotalFuel', label: 'TBA total fuel' }, { key: 'tbaAutoFuel', label: 'TBA auto fuel' }, { key: 'tbaTransitionFuel', label: 'TBA transition fuel' },
-  { key: 'tbaTeleopFuel', label: 'TBA teleop fuel' }, { key: 'tbaEndgameFuel', label: 'TBA endgame fuel' },
-  { key: 'matches', label: 'Matches', format: count }, { key: 'entries', label: 'Reports', format: count }, { key: 'totalFuel', label: 'Scout total fuel' },
-] as Metric[] } : { ...group, metrics: group.metrics.filter(metric => metric.key !== 'rank') });
-
+const isOfficial = (season: Season, id: string) => id === 'rank' || id === 'opr' || id === 'record' || id in season.stats.officialLabels;
 
 const rgba = (rgb: [number, number, number] | null) => (rgb ? `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.32)` : undefined);
 /** Official rank uses 99999 for unranked teams. Rank is ordinal (lower is better), so it gets no heat colour. */
 const UNRANKED = 99999;
-const heatable = (key: MetricKey) => key !== 'rank' && key !== 'matches' && key !== 'entries';
+/** Colours for compared teams, the same as on the website. Never red or blue: those mean alliances. */
+/** Text on a filled team color: white only reads on the purple. */
+const onTeamColor = (slot: number) => slot === 0 ? '#fff' : '#101114';
+const TEAM_COLORS = ['#7c5cff', '#14b8a6', '#f59e0b', '#ec4899'];
+const heatable = (metric: StatColumn) => metric.id !== 'rank' && metric.better !== 'none';
 /** Best value among compared teams; rank is lower-is-better and ignores unranked teams. */
-function bestCompared(metric: Metric, numeric: number[]) {
-  if (metric.key === 'matches' || metric.key === 'entries' || !numeric.every(Number.isFinite)) return NaN;
-  if (metric.key === 'rank') { const ranked = numeric.filter(value => value !== UNRANKED); return ranked.length ? Math.min(...ranked) : NaN; }
-  return metric.reverse ? Math.min(...numeric) : Math.max(...numeric);
+function bestCompared(metric: StatColumn, numeric: number[]) {
+  if (metric.better === 'none' || !numeric.every(Number.isFinite)) return NaN;
+  if (metric.id === 'rank') { const ranked = numeric.filter(value => value !== UNRANKED); return ranked.length ? Math.min(...ranked) : NaN; }
+  return metric.better === 'lower' ? Math.min(...numeric) : Math.max(...numeric);
 }
 /** "Offline · data from <time>" when this screen is showing the downloaded copy without a connection. */
 function offlineDataLabel(online: boolean, demo: boolean | undefined, downloadedAt: string | undefined) {
@@ -174,7 +141,7 @@ function SourceNotice({ theme, analysis }: { theme: Palette; analysis: Analysis 
   const notices = [
     offlineDataLabel(online, viewer?.demo, analysis.bundle.downloadedAt),
     feed.state === 'error' ? feed.message : null,
-    analysis.localUnsynced ? `${analysis.localUnsynced} report${analysis.localUnsynced === 1 ? '' : 's'} on this phone not uploaded yet · included below` : null,
+    analysis.localUnsynced ? `${analysis.localUnsynced} report${analysis.localUnsynced === 1 ? '' : 's'} on this device not uploaded yet, included below` : null,
   ].filter(Boolean) as string[];
   if (!notices.length) return null;
   return (
@@ -211,31 +178,41 @@ function PhotoPager({ theme, photos, label, index, onIndex }: { theme: Palette; 
 function SummaryView({ analysis, theme }: { analysis: Analysis; theme: Palette }) {
   const router = useRouter();
   const stats = useStatsByTeam(analysis, 'competitive');
-  const [group, setGroup] = useState('summary');
+  const groups = useMemo(() => metricGroups(analysis.season.stats.summaryGroups), [analysis.season]);
+  const [group, setGroup] = useState(groups[0].id);
   const [filter, setFilter] = useState('');
-  const [sortKey, setSortKey] = useState<MetricKey>(STRATEGY_DEFAULT_SORT);
-  const officialValues = useMemo(() => new Map(analysis.bundle.teams.map(team => [team.id, officialMetrics(analysis.bundle.official, analysis.bundle.matches, team, seasonForEvent(analysis.bundle.event))])), [analysis.bundle]);
+  const [chosenSort, setSortKey] = useState<string | null>(null);
+  const officialValues = useMemo(() => new Map(analysis.bundle.teams.map(team => [team.id, officialMetrics(analysis.bundle.official, analysis.bundle.matches, team, analysis.season)])), [analysis.bundle]);
   const official = useMemo(() => new Map(analysis.bundle.teams.map((team) => [team.id, officialForTeam(analysis.bundle.official, team.number, team.displayNumber)])), [analysis.bundle]);
   const hasOfficial = Boolean(analysis.bundle.official && (analysis.bundle.official.rankings.length || Object.keys(analysis.bundle.official.oprs).length));
   const [direction, setDirection] = useState<'asc' | 'desc'>('desc');
   const [preScoutOpen, setPreScoutOpen] = useState<string | null>(null);
   const [layout, setLayout] = useState('table');
-  const active = METRIC_GROUPS.find((item) => item.id === group) ?? METRIC_GROUPS[0];
+  const active = groups.find((item) => item.id === group) ?? groups[0];
+  // OPR is the usual starting order. Without it (offline, or before TBA posts it) use the first column that has numbers.
+  const defaultSort = useMemo(() => {
+    const has = (id: string) => analysis.bundle.teams.some((team) => Number(metricValue(stats.get(team.id) ?? analysis.noStats, officialValues.get(team.id)!, id)) > 0);
+    return [STRATEGY_DEFAULT_SORT, ...groups[0].metrics.filter(heatable).map((metric) => metric.id)].find(has) ?? STRATEGY_DEFAULT_SORT;
+  }, [analysis, groups, stats, officialValues]);
+  const sortKey = chosenSort ?? defaultSort;
 
   const rows = useMemo(() => {
     const needle = filter.trim().toLowerCase();
     return analysis.bundle.teams
       .filter((team) => !needle || `${team.number} ${team.displayNumber} ${team.name}`.toLowerCase().includes(needle))
       .sort((a, b) => {
-        const read = (id: string) => Number(metricValue(stats.get(id) ?? EMPTY_STATS, officialValues.get(id)!, sortKey, analysis.teamsById.get(id)?.number));
-        const delta = read(a.id) - read(b.id);
+        const read = (id: string) => Number(metricValue(stats.get(id) ?? analysis.noStats, officialValues.get(id)!, sortKey, analysis.teamsById.get(id)?.number));
+        const left = read(a.id), right = read(b.id);
+        // A team with no value ("—") goes last in either direction.
+        if (!Number.isFinite(left) || !Number.isFinite(right)) return Number(!Number.isFinite(left)) - Number(!Number.isFinite(right)) || a.number - b.number;
+        const delta = left - right;
         return delta === 0 ? a.number - b.number : delta * (direction === 'asc' ? 1 : -1);
       });
   }, [analysis, filter, sortKey, direction, stats, officialValues]);
 
   const columnValues = useMemo(() => {
     const result = new Map<string, number[]>();
-    for (const metric of active.metrics) result.set(metric.key, analysis.bundle.teams.map(team => Number(metricValue(stats.get(team.id) ?? EMPTY_STATS, officialValues.get(team.id)!, metric.key))).filter(Number.isFinite));
+    for (const metric of active.metrics) result.set(metric.id, analysis.bundle.teams.map(team => Number(metricValue(stats.get(team.id) ?? analysis.noStats, officialValues.get(team.id)!, metric.id))).filter(Number.isFinite));
     return result;
   }, [active, analysis.bundle.teams, stats, officialValues]);
 
@@ -243,26 +220,28 @@ function SummaryView({ analysis, theme }: { analysis: Analysis; theme: Palette }
     return selectLatestPreScout(analysis.entries);
   }, [analysis.entries]);
 
-  const columns = active.metrics.map((metric) => ({ key: metric.key, title: metric.label, width: metric.label.length > 12 ? 128 : 104, sortable: metric.sortable !== false }));
+  const columns = active.metrics.map((metric) => ({ key: metric.id, title: metric.label, width: metric.label.length > 12 ? 128 : 104, sortable: metric.sortable !== false }));
   const onSort = (key: string) => {
     if (key === sortKey) setDirection((value) => (value === 'desc' ? 'asc' : 'desc'));
-    else { setSortKey(key as MetricKey); setDirection(key === 'rank' || key === 'team' ? 'asc' : 'desc'); }
+    else { setSortKey(key); setDirection(key === 'rank' || key === 'team' ? 'asc' : 'desc'); }
   };
-  const preScoutColumns = [['autos', 'Auto'], ['active_shift', 'Active HUB'], ['inactive_shift', 'Inactive HUB'], ['traversal', 'Traversal'], ['average_pieces', 'Average fuel'], ['with_them', 'With them'], ['against_them', 'Against them']].map(([key, title]) => ({ key, title, width: 200, sortable: false }));
+  const preScoutColumns = analysis.season.preScoutColumns.map((column) => ({ key: column.id, title: column.label, width: 200, sortable: false }));
   const sortedTeams = useMemo(() => [...analysis.bundle.teams].sort((a, b) => a.number - b.number), [analysis.bundle.teams]);
   const { large, wide, compactHeight } = useLayout();
 
   return (
     <Screen theme={theme} fill={!compactHeight}>
-      <SourceNotice theme={theme} analysis={analysis} />
-      <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+      {compactHeight ? null : <SourceNotice theme={theme} analysis={analysis} />}
+      <View style={{ flexDirection: wide ? 'row' : 'column', alignItems: wide ? 'center' : 'stretch', gap: 12 }}>
+      <View style={{ flexDirection: 'row', width: wide ? 180 : undefined }}>
         <TextInput accessibilityLabel="Filter teams" value={filter} onChangeText={setFilter} placeholder="Filter teams" placeholderTextColor={theme.muted} autoCorrect={false} autoCapitalize="none" style={{ flex: 1, minHeight: 46, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, fontSize: 16, color: theme.text, backgroundColor: theme.surface, borderColor: theme.line }} />
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ gap: 8, alignItems: 'center' }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: wide ? 1 : 0 }} contentContainerStyle={{ gap: 8, alignItems: 'center' }}>
         {[['table', 'Table'], ['cards', 'Cards'], ['prescout', 'Pre-scout']].map(([id, label]) => <Choice key={id} theme={theme} label={label} selected={layout === id} onPress={() => setLayout(id)} />)}
         {layout !== 'prescout' ? <View style={{ width: 1, height: 28, backgroundColor: theme.line, marginHorizontal: 4 }} /> : null}
-        {layout !== 'prescout' ? METRIC_GROUPS.map((item) => <Choice key={item.id} theme={theme} label={item.label} selected={group === item.id} onPress={() => setGroup(item.id)} />) : null}
+        {layout !== 'prescout' ? groups.map((item) => <Choice key={item.id} theme={theme} label={item.label} selected={group === item.id} onPress={() => setGroup(item.id)} />) : null}
       </ScrollView>
+      </View>
       {layout === 'table' ? (
         <View style={{ flex: compactHeight ? undefined : 1, height: compactHeight ? 300 : undefined, borderWidth: 1, borderColor: theme.line, borderRadius: 14, overflow: 'hidden' }}>
           <DataTable
@@ -271,11 +250,11 @@ function SummaryView({ analysis, theme }: { analysis: Analysis; theme: Palette }
             rowLabel={(team) => `Open team ${team.displayNumber}`} onPressRow={(team) => goTeam(router, team.id)}
             renderFirst={(team) => <Text numberOfLines={1} style={{ color: theme.tint, fontWeight: '800', fontSize: 16 }}>{team.displayNumber}</Text>}
             renderCell={(team, column) => {
-              const metric = active.metrics.find((item) => item.key === column.key)!;
-              const value = metricValue(stats.get(team.id) ?? EMPTY_STATS, officialValues.get(team.id)!, metric.key);
-              const scouted = (stats.get(team.id) ?? EMPTY_STATS).matches;
-              const background = typeof value === 'number' && (scouted || OFFICIAL_KEYS.has(metric.key)) && heatable(metric.key) ? rgba(heatColor(value, columnValues.get(metric.key) ?? [], metric.reverse)) : undefined;
-              return <View style={{ flex: 1, justifyContent: 'center', marginHorizontal: -10, paddingHorizontal: 10, backgroundColor: background }}><Text numberOfLines={1} style={{ color: theme.text, fontSize: 15 }}>{metric.key === 'rank' && value === UNRANKED ? '—' : displayMetric(value, metric)}</Text></View>;
+              const metric = active.metrics.find((item) => item.id === column.key)!;
+              const value = metricValue(stats.get(team.id) ?? analysis.noStats, officialValues.get(team.id)!, metric.id);
+              const scouted = (stats.get(team.id) ?? analysis.noStats).matches;
+              const background = typeof value === 'number' && (scouted || isOfficial(analysis.season, metric.id)) && heatable(metric) ? rgba(heatColor(value, columnValues.get(metric.id) ?? [], metric.better === 'lower')) : undefined;
+              return <View style={{ flex: 1, justifyContent: 'center', marginHorizontal: -10, paddingHorizontal: 10, backgroundColor: background }}><Text numberOfLines={1} style={{ color: theme.text, fontSize: 15 }}>{metric.id === 'rank' && value === UNRANKED ? '—' : formatTeamStat(analysis.season.stats, metric, (id) => metricValue(stats.get(team.id) ?? analysis.noStats, officialValues.get(team.id)!, id))}</Text></View>;
             }}
           />
         </View>
@@ -283,12 +262,12 @@ function SummaryView({ analysis, theme }: { analysis: Analysis; theme: Palette }
       {layout === 'cards' ? (
         <ScrollView nestedScrollEnabled style={{ flex: compactHeight ? undefined : 1, height: compactHeight ? 340 : undefined }} contentContainerStyle={{ gap: 12, paddingBottom: 24, flexDirection: 'row', flexWrap: 'wrap' }}>
           {rows.map((team) => {
-            const value = stats.get(team.id) ?? EMPTY_STATS;
+            const value = stats.get(team.id) ?? analysis.noStats;
             return (
               <Pressable key={team.id} accessibilityRole="button" accessibilityLabel={`Team ${team.displayNumber} ${team.name}. ${value.matches} scouted matches. Open team profile.`} onPress={() => goTeam(router, team.id)} style={{ backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.line, borderRadius: 16, padding: 14, gap: 10, flexGrow: 1, flexBasis: large ? '31%' : wide ? '47%' : '100%' }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                   <Text style={{ color: theme.text, fontSize: 18, fontWeight: '700', flex: 1 }} numberOfLines={1}>{team.displayNumber} · {team.name}</Text>
-                  <Badge theme={theme} tone={value.matches ? 'tint' : 'muted'} text={value.matches ? `${value.matches} match${value.matches === 1 ? '' : 'es'}` : 'No data'} />
+                  <Badge theme={theme} inline tone={value.matches ? 'tint' : 'muted'} text={value.matches ? `${value.matches} match${value.matches === 1 ? '' : 'es'}` : 'No data'} />
                 </View>
                 {hasOfficial ? (() => {
                   const info = official.get(team.id);
@@ -296,12 +275,12 @@ function SummaryView({ analysis, theme }: { analysis: Analysis; theme: Palette }
                 })() : null}
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                   {active.metrics.map((metric) => {
-                    const raw = metricValue(value, officialValues.get(team.id)!, metric.key);
-                    const background = typeof raw === 'number' && (value.matches || OFFICIAL_KEYS.has(metric.key)) && heatable(metric.key) ? rgba(heatColor(raw, columnValues.get(metric.key) ?? [], metric.reverse)) : undefined;
+                    const raw = metricValue(value, officialValues.get(team.id)!, metric.id);
+                    const background = typeof raw === 'number' && (value.matches || isOfficial(analysis.season, metric.id)) && heatable(metric) ? rgba(heatColor(raw, columnValues.get(metric.id) ?? [], metric.better === 'lower')) : undefined;
                     return (
-                      <View key={metric.key} style={{ minWidth: '30%', flexGrow: 1, padding: 8, borderRadius: 10, backgroundColor: background ?? theme.panel }}>
+                      <View key={metric.id} style={{ minWidth: '30%', flexGrow: 1, padding: 8, borderRadius: 10, backgroundColor: background ?? theme.panel }}>
                         <Text style={{ color: theme.muted, fontSize: 12 }}>{metric.label}</Text>
-                        <Text style={{ color: theme.text, fontSize: 17, fontWeight: '700' }}>{metric.key === 'rank' && raw === UNRANKED ? '—' : displayMetric(raw, metric)}</Text>
+                        <Text style={{ color: theme.text, fontSize: 17, fontWeight: '700' }}>{metric.id === 'rank' && raw === UNRANKED ? '—' : formatTeamStat(analysis.season.stats, metric, (id) => metricValue(stats.get(team.id) ?? analysis.noStats, officialValues.get(team.id)!, id))}</Text>
                       </View>
                     );
                   })}
@@ -321,20 +300,53 @@ function SummaryView({ analysis, theme }: { analysis: Analysis; theme: Palette }
           />
         </View>
       ) : null}
+      {compactHeight ? <SourceNotice theme={theme} analysis={analysis} /> : null}
     </Screen>
   );
 }
 
 // ------------------------------------------------------------------ compare
 
+const COMPARE_MAX = 4;
+
+/** One grid of team numbers: tap to add or remove, up to four. Each pick takes the color it has in the chart. */
+function CompareTeamPicker({ theme, teams, selected, open, onOpen, onChange }: { theme: Palette; teams: Team[]; selected: string[]; open: boolean; onOpen: (open: boolean) => void; onChange: (next: string[]) => void }) {
+  const [query, setQuery] = useState('');
+  const sorted = useMemo(() => [...teams].sort((a, b) => a.number - b.number), [teams]);
+  const needle = query.trim().toLowerCase();
+  const shown = sorted.filter(team => !needle || `${team.displayNumber} ${team.name}`.toLowerCase().includes(needle));
+  const full = selected.length >= COMPARE_MAX;
+  const toggle = (id: string) => { onChange(selected.includes(id) ? selected.filter(item => item !== id) : [...selected, id]); setQuery(''); };
+  const chip = (team: Team) => {
+    const slot = selected.indexOf(team.id), picked = slot >= 0, off = !picked && full;
+    return (
+      <Pressable key={team.id} accessibilityRole="button" accessibilityState={{ selected: picked, disabled: off }} accessibilityLabel={`${picked ? 'Remove' : 'Add'} team ${team.displayNumber}, ${team.name}`} disabled={off} onPress={() => toggle(team.id)} style={({ pressed }) => ({ minHeight: 44, minWidth: 64, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: picked ? TEAM_COLORS[slot] : theme.line, backgroundColor: picked ? TEAM_COLORS[slot] : theme.surface, alignItems: 'center', justifyContent: 'center', opacity: off ? 0.4 : pressed ? 0.8 : 1 })}>
+        <Text style={{ color: picked ? onTeamColor(slot) : theme.text, fontSize: 16, fontWeight: '700' }}>{team.displayNumber}{needle ? <Text style={{ fontWeight: '400', color: picked ? onTeamColor(slot) : theme.muted }}>{`  ${team.name}`}</Text> : null}</Text>
+      </Pressable>
+    );
+  };
+  if (!open) return <Button title="Change teams" secondary theme={theme} onPress={() => onOpen(true)} />;
+  return (
+    <View style={{ gap: 12 }}>
+      <Text style={{ color: theme.muted, fontSize: 15 }}>{selected.length === 0 ? 'Pick two to four teams.' : selected.length === 1 ? 'Pick at least one more.' : full ? 'Four teams is the most you can compare.' : `${selected.length} teams picked. You can add ${COMPARE_MAX - selected.length} more.`}</Text>
+      <Input theme={theme} label="Find a team" placeholder="Number or name" value={query} onChangeText={setQuery} autoCorrect={false} autoCapitalize="none" />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{shown.map(chip)}</View>
+      {!shown.length ? <Text style={{ color: theme.muted }}>No team matches that.</Text> : null}
+      {selected.length >= 2 ? <Button title={`Compare ${selected.length} teams`} theme={theme} onPress={() => onOpen(false)} /> : null}
+    </View>
+  );
+}
+
 function CompareView({ analysis, theme }: { analysis: Analysis; theme: Palette }) {
   const app = useFeatureApp();
   const router = useRouter();
   const stats = useStatsByTeam(analysis, 'competitive');
-  const [selected, setSelected] = useState<string[]>(['', '']);
-  const [group, setGroup] = useState('summary');
-  const active = COMPARE_GROUPS.find((item) => item.id === group) ?? COMPARE_GROUPS[0];
-  const officialValues = useMemo(() => new Map(analysis.bundle.teams.map(team => [team.id, officialMetrics(analysis.bundle.official, analysis.bundle.matches, team, seasonForEvent(analysis.bundle.event))])), [analysis.bundle]);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [picking, setPicking] = useState(true);
+  const groups = useMemo(() => metricGroups(analysis.season.stats.compareGroups), [analysis.season]);
+  const [group, setGroup] = useState(groups[0].id);
+  const active = groups.find((item) => item.id === group) ?? groups[0];
+  const officialValues = useMemo(() => new Map(analysis.bundle.teams.map(team => [team.id, officialMetrics(analysis.bundle.official, analysis.bundle.matches, team, analysis.season)])), [analysis.bundle]);
   const chosen = selected.map((id) => analysis.teamsById.get(id)).filter((team): team is Team => Boolean(team));
   const photoFor = (teamId: string) => {
     const local = app.photos.find((photo) => photo.team_id === teamId && photo.localUri);
@@ -342,16 +354,19 @@ function CompareView({ analysis, theme }: { analysis: Analysis; theme: Palette }
     const downloaded=analysis.bundle.photos.find((photo) => photo.team_id === teamId && (photo.localUri || photo.signedUrl));
     return downloaded?.localUri ?? downloaded?.signedUrl;
   };
+  const anyPhoto = chosen.some(team => photoFor(team.id));
 
   return (
     <Screen theme={theme}>
-      <SourceNotice theme={theme} analysis={analysis} />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {[0, 1].map(index => <View key={index} style={{ flex: 1, minWidth: 140 }}><TeamPicker theme={theme} teams={analysis.bundle.teams.filter(team => team.id !== selected[1 - index])} value={selected[index] || null} onChange={id => setSelected(current => current.map((value, slot) => slot === index ? id : value))} label={index === 0 ? 'Team A' : 'Team B'} /></View>)}
-      </View>
-      {chosen.length >= 2 ? (
+      <CompareTeamPicker theme={theme} teams={analysis.bundle.teams} selected={chosen.map(team => team.id)} open={picking || chosen.length < 2} onOpen={setPicking} onChange={next => {
+        // The first pair is ready to read straight away; later changes keep the grid open until Done.
+        if (chosen.length === 1 && next.length === 2 && picking) setPicking(false);
+        setSelected(next);
+      }} />
+      {chosen.length >= 2 && !picking ? (
         <>
-          <Tabs theme={theme} value={group} onChange={setGroup} items={COMPARE_GROUPS.map(item => ({ id: item.id, label: item.label }))} />
+          <SourceNotice theme={theme} analysis={analysis} />
+          <Tabs theme={theme} value={group} onChange={setGroup} items={groups.map(item => ({ id: item.id, label: item.label }))} />
           <View style={{ backgroundColor: theme.surface, borderRadius: 16, padding: 12, gap: 10 }}>
               <View style={{ flexDirection: 'row' }}>
                 <View style={{ width: 110 }} />
@@ -359,8 +374,8 @@ function CompareView({ analysis, theme }: { analysis: Analysis; theme: Palette }
                   const photo = photoFor(team.id);
                   return (
                     <Pressable key={team.id} accessibilityRole="button" accessibilityLabel={`Open team ${team.displayNumber}`} onPress={() => goTeam(router, team.id)} style={{ flex: 1, minWidth: 0, alignItems: 'center', gap: 6, paddingHorizontal: 2 }}>
-                      {photo ? <Image source={{ uri: photo }} accessibilityLabel={`Team ${team.displayNumber} robot`} style={{ width: '100%', maxWidth: 96, aspectRatio: 4 / 3, borderRadius: 10, backgroundColor: theme.panel }} /> : <View style={{ width: '100%', maxWidth: 96, aspectRatio: 4 / 3, borderRadius: 10, backgroundColor: theme.panel, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: theme.muted, fontSize: 11, textAlign: 'center' }}>No pit photo</Text></View>}
-                      <Text style={{ color: theme.text, fontWeight: '700' }}>{team.displayNumber}</Text>
+                      {photo ? <Image source={{ uri: photo }} accessibilityLabel={`Team ${team.displayNumber} robot`} style={{ width: '100%', maxWidth: 96, aspectRatio: 4 / 3, borderRadius: 10, backgroundColor: theme.panel }} /> : !anyPhoto ? null : <View style={{ width: '100%', maxWidth: 96, aspectRatio: 4 / 3, borderRadius: 10, backgroundColor: theme.panel, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: theme.muted, fontSize: 11, textAlign: 'center' }}>No pit photo</Text></View>}
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: TEAM_COLORS[chosen.indexOf(team)] }} /><Text style={{ color: theme.text, fontWeight: '700' }}>{team.displayNumber}</Text></View>
                       <Text style={{ color: theme.muted, fontSize: 12 }} numberOfLines={1}>{team.name}</Text>
                     </Pressable>
                   );
@@ -368,23 +383,23 @@ function CompareView({ analysis, theme }: { analysis: Analysis; theme: Palette }
               </View>
               <>
               {active.metrics.map((metric) => {
-                const values = chosen.map(team => metricValue(stats.get(team.id) ?? EMPTY_STATS, officialValues.get(team.id)!, metric.key));
+                const values = chosen.map(team => metricValue(stats.get(team.id) ?? analysis.noStats, officialValues.get(team.id)!, metric.id));
                 const numeric = values.map(Number);
                 const best = bestCompared(metric, numeric);
                 return (
-                  <View key={metric.key} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 6, borderTopWidth: 1, borderColor: theme.line }}>
+                  <View key={metric.id} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 6, borderTopWidth: 1, borderColor: theme.line }}>
                     <Text style={{ color: theme.muted, width: 110, fontSize: 14 }}>{metric.label}</Text>
                     {chosen.map((team, index) => {
                       const has = (stats.get(team.id)?.matches ?? 0) > 0;
-                      const isBest = (has || OFFICIAL_KEYS.has(metric.key)) && numeric[index] === best && new Set(values).size > 1;
-                      return <Text key={team.id} style={{ flex: 1, minWidth: 0, textAlign: 'center', fontSize: 17, fontWeight: isBest ? '800' : '600', color: isBest ? theme.success : theme.text }}>{metric.key === 'rank' && values[index] === UNRANKED ? '—' : displayMetric(values[index], metric)}</Text>;
+                      const isBest = (has || isOfficial(analysis.season, metric.id)) && numeric[index] === best && new Set(values).size > 1;
+                      return <Text key={team.id} style={{ flex: 1, minWidth: 0, textAlign: 'center', fontSize: 17, fontWeight: isBest ? '800' : '600', color: isBest ? theme.success : theme.text }}>{metric.id === 'rank' && values[index] === UNRANKED ? '—' : formatTeamStat(analysis.season.stats, metric, (id) => metricValue(stats.get(team.id) ?? analysis.noStats, officialValues.get(team.id)!, id))}</Text>;
                     })}
                   </View>
                 );
               })}
               </>
           </View>
-          {group !== 'summary' ? <ComparisonStatsGraph theme={theme} series={chosen.map((team, index) => ({ label: team.displayNumber, color: index === 0 ? theme.red : theme.blue, stats: stats.get(team.id) ?? EMPTY_STATS }))} /> : null}
+          {group !== groups[0].id ? <ComparisonStatsGraph theme={theme} season={analysis.season} series={chosen.map((team, index) => ({ label: team.displayNumber, color: TEAM_COLORS[index] ?? theme.tint, stats: stats.get(team.id) ?? analysis.noStats }))} /> : null}
         </>
       ) : null}
     </Screen>
@@ -593,7 +608,7 @@ function PicklistView({ analysis, theme }: { analysis: Analysis; theme: Palette 
     const order = orderedTeams.map(team => team.id);
     const plan = planRestore(current, revisions, index, order);
     if (!plan.length) { setNotice({ text: 'The picklist already matches this version.', error: false }); return; }
-    await guarded(async () => { await bulkWriter(plan.map(item => ({ teamId: item.teamId, patch: item.state }))); }, `Restored ${plan.length} team${plan.length === 1 ? '' : 's'} to the ${new Date(revisions[index].createdAt).toLocaleString()} version.`);
+    await guarded(async () => { await bulkWriter(plan.map(item => ({ teamId: item.teamId, patch: item.state }))); }, `Restored ${plan.length} team${plan.length === 1 ? '' : 's'} to the ${shortDateTime(revisions[index].createdAt)} version.`);
   }
   const toPatches = (plan: RankPatch[]) => plan.map((item) => ({ teamId: item.teamId, patch: { rank: item.rank, category_id: item.category_id } }));
   const visible = (teamId: string) => !activeTags.length || (rankings.get(teamId)?.tag_ids ?? []).some((id) => activeTags.includes(id));
@@ -602,7 +617,7 @@ function PicklistView({ analysis, theme }: { analysis: Analysis; theme: Palette 
   return (
     <Screen theme={theme}>
       {!canEdit ? (
-        <Notice theme={theme}>{roleCanEdit ? 'Editing is not available in this build; showing the board read-only.' : `View only. Strategists, masters, global scouts and admins can edit the picklist (your role: ${app.viewer?.role ?? 'unknown'}).`}</Notice>
+        <Notice theme={theme}>{roleCanEdit ? 'View only in this version of the app.' : 'View only. A strategist or admin can change the picklist.'}</Notice>
       ) : null}
       {!app.online && canEdit ? <Notice theme={theme}>Offline · changes upload later</Notice> : null}
       {canEdit && pendingOffline ? (
@@ -629,7 +644,7 @@ function PicklistView({ analysis, theme }: { analysis: Analysis; theme: Palette 
         const header = (
           <View key={`${tier.id}-head`} onLayout={(event) => { headerHeights.current.set(tier.id, event.nativeEvent.layout.height); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 }}>
             <View style={{ width: 12, height: 28, borderRadius: 6, backgroundColor: tier.color }} />
-            <Text accessibilityRole="header" style={{ color: theme.text, fontSize: 19, fontWeight: '700' }}>{tier.name}</Text>
+            <Text accessibilityRole="header" style={{ color: theme.text, fontSize: 24, fontFamily: DISPLAY_BOLD }}>{tier.name}</Text>
             <Text style={{ color: theme.muted }}>{activeTags.length ? `${shown.length} of ${members.length}` : members.length} teams</Text>
           </View>
         );
@@ -639,7 +654,7 @@ function PicklistView({ analysis, theme }: { analysis: Analysis; theme: Palette 
             {shown.length ? shown.map((team) => {
               const overall = overallByTeam.get(team.id) ?? 0;
               const ranking = rankings.get(team.id);
-              const value = stats.get(team.id) ?? EMPTY_STATS;
+              const value = stats.get(team.id) ?? analysis.noStats;
               const open = expanded === team.id;
               const teamTags = tags.filter((tag) => ranking?.tag_ids.includes(tag.id));
               const position = tierOrders[tier.id].findIndex((item) => item.teamId === team.id);
@@ -651,12 +666,12 @@ function PicklistView({ analysis, theme }: { analysis: Analysis; theme: Palette 
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                       <Text style={{ color: theme.muted, width: 28 }}>{overall}</Text>
                       <Text style={{ color: theme.text, fontSize: 17, fontWeight: '700', flex: 1 }} numberOfLines={1}>{team.displayNumber} · {team.name}</Text>
-                      {ranking?.selected ? <Badge theme={theme} tone="success" text="Selected" /> : null}
+                      {ranking?.selected ? <Badge theme={theme} inline tone="success" text="Selected" /> : null}
                       {handle}
                     </View>
-                    {value.matches ? <Text style={{ color: theme.muted, fontSize: 13 }}>{`Auto ${formatStat(value.autoAvgScored)} · Teleop ${formatStat(value.teleopAvgScored)} · ${value.brokenPercent.toFixed(0)}% broken`}</Text> : null}
-                    {teamTags.length ? <Text style={{ color: theme.tint, fontSize: 13 }}>{teamTags.map((tag) => tag.name).join(' · ')}</Text> : null}
-                    {!open && ranking?.note ? <Text style={{ color: theme.text, fontSize: 14 }} numberOfLines={2}>{ranking.note}</Text> : null}
+                    {value.matches ? <Text style={{ color: theme.muted, fontSize: 13, paddingLeft: 38 }}>{analysis.season.stats.picklist.line(value)}</Text> : null}
+                    {teamTags.length ? <Text style={{ color: theme.tint, fontSize: 13, paddingLeft: 38 }}>{teamTags.map((tag) => tag.name).join(' · ')}</Text> : null}
+                    {!open && ranking?.note ? <Text style={{ color: theme.text, fontSize: 14, paddingLeft: 38 }} numberOfLines={2}>{ranking.note}</Text> : null}
                   </Pressable>
                   {open ? (
                     <View style={{ gap: 10 }}>
@@ -752,7 +767,7 @@ function PicklistView({ analysis, theme }: { analysis: Analysis; theme: Palette 
                   return (
                     <Card key={revision.id} theme={theme}>
                       <Text style={{ color: theme.text, fontWeight: '700' }}>{revision.changes.length} edit{revision.changes.length === 1 ? '' : 's'} · {teamsTouched} team{teamsTouched === 1 ? '' : 's'}</Text>
-                      <Text style={{ color: theme.muted, fontSize: 13 }}>{editor} · {new Date(revision.createdAt).toLocaleString()}</Text>
+                      <Text style={{ color: theme.muted, fontSize: 13 }}>{editor} · {shortDateTime(revision.createdAt)}</Text>
                       <View style={{ flexDirection: 'row', gap: 8 }}>
                         <Choice theme={theme} label={open ? 'Hide edits' : 'View edits'} selected={open} onPress={() => setOpenRevision(open ? null : revision.id)} />
                         {canEdit ? <Choice theme={theme} label="Restore version" selected={false} onPress={() => void restore(index)} /> : null}
@@ -776,6 +791,7 @@ function PicklistView({ analysis, theme }: { analysis: Analysis; theme: Palette 
 // ------------------------------------------------------------------ match strategy
 
 function MatchStrategyView({ analysis, theme }: { analysis: Analysis; theme: Palette }) {
+  const { wide } = useLayout();
   const router = useRouter();
   const app = useFeatureApp();
   const saved = useMemo(() => {
@@ -902,26 +918,34 @@ function MatchStrategyView({ analysis, theme }: { analysis: Analysis; theme: Pal
 
   const alliance = (name: 'Red' | 'Blue', ids: string[]) => {
     const teams = ids.map((id) => analysis.teamsById.get(id)).filter((team): team is Team => Boolean(team));
-    const total = (pick: (value: ScoutStats) => number) => teams.reduce((sum, team) => sum + pick(stats.get(team.id) ?? EMPTY_STATS), 0);
+    const { phases } = analysis.season.stats.alliance;
+    const scouted = teams.some((team) => (stats.get(team.id)?.matches ?? 0) > 0);
+    // A dash, not zero: nobody scouted is not the same as scoring nothing.
+    const total = (id: string) => scouted ? formatStat(teams.reduce((sum, team) => sum + ((stats.get(team.id) ?? analysis.noStats)[id] ?? 0), 0)) : '—';
     return (
-      <Card theme={theme} style={{ borderLeftWidth: 5, borderLeftColor: name === 'Red' ? theme.red : theme.blue }}>
-        <Text accessibilityRole="header" style={{ color: theme.text, fontSize: 18, fontWeight: '700' }}>{name} alliance · {teams.length}/3 teams</Text>
+      <Card theme={theme} style={{ gap: 4, flex: wide ? 1 : undefined }}>
+        <Text accessibilityRole="header" style={{ color: name === 'Red' ? theme.red : theme.blue, fontSize: 20, fontFamily: DISPLAY_BOLD }}>{name} alliance{teams.length < 3 ? ` · ${teams.length} of 3 teams` : ''}</Text>
+        <View style={{ flexDirection: 'row', gap: 12, paddingBottom: 8 }}>
+          {phases.map((phase) => (
+            <View key={phase.label} accessible accessibilityLabel={`${name} ${phase.label} average ${total(phase.avg)}, peak ${total(phase.peak)}`} style={{ flex: 1 }}>
+              <Text style={{ color: theme.text, fontSize: 30, lineHeight: 36, fontFamily: DISPLAY_BOLD }}>{total(phase.avg)}</Text>
+              <Text style={{ color: theme.muted, fontSize: 13 }}>{phase.label} average{scouted ? ` · peak ${total(phase.peak)}` : ''}</Text>
+            </View>
+          ))}
+        </View>
         {teams.map((team) => {
-          const value = stats.get(team.id) ?? EMPTY_STATS;
+          const value = stats.get(team.id) ?? analysis.noStats;
           const basis = analysis.playedQualification.has(team.id) ? 'competitive' : 'practice';
           return (
-            <Pressable key={team.id} accessibilityRole="button" accessibilityLabel={`Open team ${team.displayNumber}`} onPress={() => goTeam(router, team.id)} style={{ minHeight: 56, justifyContent: 'center' }}>
-              <Text style={{ color: theme.text, fontWeight: '700', fontSize: 16 }}>{team.displayNumber} · {team.name}</Text>
-              {value.matches ? <Text style={{ color: theme.muted, fontSize: 13 }}>{`Auto ${formatStat(value.autoAvgScored)} · Teleop ${formatStat(value.teleopAvgScored)} avg · ${value.matches} match${value.matches === 1 ? '' : 'es'}${basis === 'practice' ? ' (practice)' : ''}`}</Text> : null}
+            <Pressable key={team.id} accessibilityRole="button" accessibilityLabel={`Open team ${team.displayNumber}`} onPress={() => goTeam(router, team.id)} style={{ minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: 1, borderColor: theme.line }}>
+              <TeamTag theme={theme} label={team.displayNumber} alliance={name === 'Red' ? 'red' : 'blue'} size="md" style={{ width: 80 }} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text numberOfLines={1} style={{ color: theme.text, fontWeight: '600', fontSize: 16 }}>{team.name}</Text>
+                <Text style={{ color: theme.muted, fontSize: 13 }}>{value.matches ? `${phases.map((phase) => `${phase.label} ${formatStat(value[phase.avg])}`).join(' · ')} · ${value.matches} match${value.matches === 1 ? '' : 'es'}${basis === 'practice' ? ' (practice)' : ''}` : 'Not scouted yet'}</Text>
+              </View>
             </Pressable>
           );
         })}
-        <Text style={{ color: theme.text, fontSize: 14, fontWeight: '600' }}>
-          Auto avg {formatStat(total((value) => value.autoAvgScored))} · peak {formatStat(total((value) => value.autoMaxScored))}
-        </Text>
-        <Text style={{ color: theme.text, fontSize: 14, fontWeight: '600' }}>
-          Teleop avg {formatStat(total((value) => value.teleopAvgScored))} · peak {formatStat(total((value) => value.teleopMaxScored))}
-        </Text>
       </Card>
     );
   };
@@ -939,7 +963,7 @@ function MatchStrategyView({ analysis, theme }: { analysis: Analysis; theme: Pal
         <>
           <Pressable accessibilityRole="button" accessibilityState={{ expanded: lineupOpen || Boolean(overrides) }} onPress={() => setLineupOpen((open) => !open)} style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <Text style={{ color: theme.tint, fontWeight: '700', fontSize: 15 }}>{overrides ? 'Custom lineup' : 'Edit lineup'}</Text>
-            <Text style={{ color: theme.muted }}>{lineupOpen || overrides ? '▴' : '▾'}</Text>
+            <View style={{ transform: [{ rotate: lineupOpen || overrides ? '-90deg' : '90deg' }] }}><AppIcon name="chevron" color={theme.muted} size={18} /></View>
           </Pressable>
           {lineupOpen || overrides ? <Section theme={theme}>
             
@@ -955,13 +979,14 @@ function MatchStrategyView({ analysis, theme }: { analysis: Analysis; theme: Pal
               {overrides ? <Button theme={theme} secondary title="Use scheduled" onPress={() => { setOverrides(null); setError(''); setManual(slotIds(selected).map((id) => analysis.teamsById.get(id)?.displayNumber ?? '')); }} style={{ flex: 1 }} /> : null}
             </View>
           </Section> : null}
-          {alliance('Red', effective.slice(0, 3).filter(Boolean))}
-          {alliance('Blue', effective.slice(3).filter(Boolean))}
+          <View style={{ flexDirection: wide ? 'row' : 'column', gap: 12 }}>
+            {alliance('Red', effective.slice(0, 3).filter(Boolean))}
+            {alliance('Blue', effective.slice(3).filter(Boolean))}
+          </View>
           
           <Section theme={theme} title="Strategy drawing">
             
-            {dirtyDrawing ? <Notice theme={theme}>Unsaved sketch</Notice> : null}
-            <StrategyCanvas theme={theme} strokes={strokes} flipped={flipped} onChange={changeSketch} fieldArt={FIELD_ART} onDrawingChange={drawingChange} />
+            <StrategyCanvas theme={theme} strokes={strokes} flipped={flipped} onChange={changeSketch} fieldArt={FIELD_ART[analysis.season.fieldArt.file]} onDrawingChange={drawingChange} />
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <Button theme={theme} secondary title={flipped ? 'Alliance view: flipped' : 'Flip alliance view'} onPress={() => setFlipped((value) => !value)} style={{ flex: 1 }} />
               <Button theme={theme} title={savingDrawing ? 'Saving…' : dirtyDrawing ? 'Save drawing' : 'Saved'} disabled={!writeDrawing || savingDrawing || !dirtyDrawing} onPress={() => { void saveDrawing(); }} style={{ flex: 1 }} />
@@ -1011,10 +1036,9 @@ function PayloadList({ theme, payload }: { theme: Palette; payload: Record<strin
 
 // ------------------------------------------------------------------ team profile
 
-const DRIVETRAINS = ['Swerve', 'Tank'];
-const SHOOTERS = ['Single Turret', 'Single Fixed Shooter', 'Double Wide Shooter', 'Dumper', 'No Shooter', 'Triple Wide Shooter', 'Dual Fixed Shooters', 'Double Turret'];
 
 export function TeamProfileScreen({ teamId }: { teamId: string }) {
+  const { wide } = useLayout();
   const app = useFeatureApp();
   const { theme } = app;
   const router = useRouter();
@@ -1022,11 +1046,14 @@ export function TeamProfileScreen({ teamId }: { teamId: string }) {
   const [scope, setScope] = useState<'competitive' | 'practice' | 'all'>('competitive');
   const [openMatch, setOpenMatch] = useState<string | null>(null);
   const [photoIndex, setPhotoIndex] = useState(0);
+  const [editRobot, setEditRobot] = useState(false);
   const [robotNotice, setRobotNotice] = useState<{ text: string; error: boolean } | null>(null);
   const [sourceBusy, setSourceBusy] = useState<string | null>(null);
   const [sourceNotice, setSourceNotice] = useState<{ text: string; error: boolean } | null>(null);
-  const [chartMetrics, setChartMetrics] = useState(['totalFuel', 'autoFuel', 'teleopFuel']);
+  const [chartMetrics, setChartMetrics] = useState<string[] | null>(null);
   if (!analysis) return <NoEvent theme={theme} />;
+  const { season } = analysis;
+  const shownMetrics = chartMetrics ?? season.stats.timeline.defaultSeries;
   const team = analysis.teamsById.get(teamId);
   if (!team) return <Screen theme={theme}><Notice theme={theme} tone="warning">That team is not part of the downloaded event.</Notice></Screen>;
 
@@ -1035,14 +1062,14 @@ export function TeamProfileScreen({ teamId }: { teamId: string }) {
   const sources = analysis.bundle.reportSources.filter((source) => source.team_id === teamId);
 
   // Timeline: scheduled matches the team plays, then manual reports with no scheduled slot.
-  type Slot = { key: string; label: string; type: string; alliance: 'red' | 'blue' | null; status: string; order: number; reports: NativeEntry[]; outcome?: 'win' | 'loss' | 'tie' | 'pending'; score?: string };
+  type Slot = { key: string; label: string; short: string; type: string; alliance: 'red' | 'blue' | null; status: string; order: number; reports: NativeEntry[]; outcome?: 'win' | 'loss' | 'tie' | 'pending'; score?: string };
   const slots: Slot[] = [];
   const byKey = new Map<string, NativeEntry[]>();
   mine.forEach((entry, index) => { const key = matchReportKey(entry, index); byKey.set(key, [...(byKey.get(key) ?? []), entry]); });
   for (const match of analysis.bundle.matches.filter((item) => [...item.red_teams, ...item.blue_teams].includes(teamId))) {
     const key = `scheduled:${match.id}`;
     const result = matchOutcome(match as ScoredMatch, teamId);
-    slots.push({ key, label: matchLabel(match), type: match.match_type, alliance: match.red_teams.includes(teamId) ? 'red' : 'blue', status: match.status, order: 0, reports: byKey.get(key) ?? [], outcome: result.outcome, score: result.score });
+    slots.push({ key, label: matchLabel(match), short: shortMatchLabel(match), type: match.match_type, alliance: match.red_teams.includes(teamId) ? 'red' : 'blue', status: match.status, order: 0, reports: byKey.get(key) ?? [], outcome: result.outcome, score: result.score });
     byKey.delete(key);
   }
   slots.sort((a, b) => analysis.matchesById.size && compareMatches(
@@ -1052,23 +1079,16 @@ export function TeamProfileScreen({ teamId }: { teamId: string }) {
   for (const [key, reports] of byKey) {
     const manual = asRecord(reports[0].payload.manual_match);
     const stage = typeof manual.stage === 'string' ? manual.stage.trim().toLowerCase() : 'other';
-    slots.push({ key, label: manualMatchLabel(manual), type: stage === 'qualification' || stage === 'practice' ? stage : ['quarterfinal', 'semifinal', 'final', 'playoff'].includes(stage) ? 'playoff' : 'other', alliance: manual.alliance === 'blue' ? 'blue' : manual.alliance === 'red' ? 'red' : null, status: 'manual', order: 1, reports });
+    slots.push({ key, label: manualMatchLabel(manual), short: manualMatchLabel(manual).replace('Qualification ', 'Q').replace('Practice ', 'P').replace('Semifinal ', 'SF').replace('Final ', 'F'), type: stage === 'qualification' || stage === 'practice' ? stage : ['quarterfinal', 'semifinal', 'final', 'playoff'].includes(stage) ? 'playoff' : 'other', alliance: manual.alliance === 'blue' ? 'blue' : manual.alliance === 'red' ? 'red' : null, status: 'manual', order: 1, reports });
   }
   const round = (slot: Slot) => slot.type === 'practice' ? 0 : slot.type === 'qualification' ? 1 : slot.label.startsWith('Semifinal') ? 3 : slot.label.startsWith('Final') ? 4 : slot.label.startsWith('Tiebreaker') ? 5 : slot.type === 'playoff' ? 2 : 6;
   slots.sort((a, b) => round(a) - round(b) || a.label.localeCompare(b.label, undefined, { numeric: true }));
   const visibleSlots = slots.filter((slot) => scope === 'all' || (scope === 'practice' ? slot.type === 'practice' : slot.type === 'qualification' || slot.type === 'playoff'));
-  const timelineMetrics = [
-    { key: 'totalFuel', label: 'Avg fuel', color: theme.red }, { key: 'autoFuel', label: 'Auto fuel', color: '#c79314' }, { key: 'teleopFuel', label: 'Teleop fuel', color: theme.blue },
-    { key: 'ferried', label: 'Avg ferried', color: '#1498a8' }, { key: 'autoFerried', label: 'Auto ferried', color: '#d78227' }, { key: 'teleopFerried', label: 'Teleop ferried', color: '#639627' },
-    { key: 'fouls', label: 'Fouls', color: '#ad77d3' }, { key: 'defense', label: 'Defense', color: theme.success }, { key: 'broken', label: 'Broken', color: '#d9668c' },
-  ];
-  const timelineValue = (slot: Slot, key: string) => {
+  const timelineMetrics = season.stats.timeline.series;
+  /** The counted reports of a match combined; null when nobody scouted it. */
+  const slotValues = (slot: Slot) => {
     const reports = selectedMatchReportEntries(slot.reports, sources);
-    if (!reports.length) return null;
-    const values = reports.map(report => reportValues(report.payload));
-    const read = (value: ReturnType<typeof reportValues>) => key === 'totalFuel' ? value.autoFuel + value.teleopFuel : key === 'ferried' ? value.autoFerried + value.teleopFerried : key === 'autoFerried' ? value.autoFerried : key === 'teleopFerried' ? value.teleopFerried : value[key as keyof typeof value];
-    if (key === 'broken') return Math.max(...values.map(read));
-    return values.reduce((sum, value) => sum + read(value), 0) / values.length;
+    return reports.length ? combineReports(season, reports.map((report) => report.payload)) : null;
   };
 
   const entriesFor = (kind: 'pit' | 'pre_scout') => eventEntries(analysis.bundle, app.records).filter(entry => entry.entry_type === kind && entry.team_id === teamId && entry.status === 'submitted');
@@ -1084,11 +1104,8 @@ export function TeamProfileScreen({ teamId }: { teamId: string }) {
   const scoredMatches = analysis.bundle.matches.filter((match) => [...match.red_teams, ...match.blue_teams].includes(teamId)) as ScoredMatch[];
   const playedMatches = scoredMatches.filter((match) => match.status === 'played' && match.match_type !== 'practice');
   const record = teamRecord(scoredMatches, teamId);
-  const fuel = officialFuelAverages(playedMatches, teamId);
-  const climb = officialClimb(playedMatches, teamId);
   const tbaTeam = officialForTeam(analysis.bundle.official, team.number, team.displayNumber);
   const robot = analysis.bundle.robotProfiles[teamId];
-  const robotRows = robot ? Object.entries(robot).filter(([, v]) => v !== null && v !== '' && typeof v !== 'object') : [];
   const current = photos[Math.min(photoIndex, Math.max(0, photos.length - 1))];
   const drivetrain = typeof robot?.drivetrain_type === 'string' ? robot.drivetrain_type : null;
   const shooter = typeof robot?.shooter_type === 'string' ? robot.shooter_type : null;
@@ -1107,18 +1124,18 @@ export function TeamProfileScreen({ teamId }: { teamId: string }) {
 
   const tiles: { label: string; value: string; detail: string }[] = [
     { label: 'Scouted matches', value: String(value.matches), detail: value.entries ? `${value.entries} report${value.entries === 1 ? '' : 's'}` : '' },
-    { label: 'Auto', value: `Avg ${formatStat(value.autoAvgScored)}`, detail: `Peak ${formatStat(value.autoMaxScored)} scored · avg ${formatStat(value.autoAvgFerried)} ferried` },
-    { label: 'Teleop', value: `Avg ${formatStat(value.teleopAvgScored)}`, detail: `Peak ${formatStat(value.teleopMaxScored)} scored · avg ${formatStat(value.teleopAvgFerried)} ferried` },
-    { label: 'Reliability', value: `${value.brokenPercent.toFixed(0)}% broken`, detail: `${formatStat(value.avgFouls)} fouls · defense ${formatStat(value.defense)}` },
-    { label: 'TBA rank', value: tbaTeam.rank ? `#${tbaTeam.rank}` : '—', detail: tbaTeam.record ? `${tbaTeam.record} record${tbaTeam.opr !== null ? ` · OPR ${formatStat(tbaTeam.opr)}` : ''}` : analysis.bundle.official?.apiError ? 'TBA unavailable' : 'not published' },
-    { label: 'Official record', value: `${record.wins}-${record.losses}-${record.ties}`, detail: 'W-L-T' },
-    ...(fuel ? [{ label: 'Official alliance fuel', value: `${formatStat(fuel.total)} avg`, detail: `Auto ${formatStat(fuel.auto)} · teleop ${formatStat(fuel.teleop)} · alliance totals over ${fuel.matches} match${fuel.matches === 1 ? '' : 'es'}` }] : []),
-    ...(climb.matches ? [{ label: 'Official climb', value: `Endgame ${climb.endgameClimb}`, detail: `${climb.endgameClimbRate.toFixed(0)}% endgame · auto ${climb.autoClimb} (${climb.autoClimbRate.toFixed(0)}%) · ${climb.matches} match${climb.matches === 1 ? '' : 'es'}` }] : []),
+    ...season.stats.appTiles(value),
+    { label: 'TBA rank', value: tbaTeam.rank ? `#${tbaTeam.rank}` : '—', detail: tbaTeam.record ? `${tbaTeam.record} record${tbaTeam.opr !== null ? ` · OPR ${formatStat(tbaTeam.opr)}` : ''}` : analysis.bundle.official?.apiError ? 'Not available' : 'Not published' },
+    { label: 'Official record', value: `${record.wins}-${record.losses}-${record.ties}`, detail: 'Wins, losses, ties' },
+    ...season.stats.officialTiles(season.stats.officialStats({ matches: playedMatches, teamId, sort: tbaTeam.sort })),
   ];
 
   return (
     <Screen theme={theme}>
-      <Text accessibilityRole="header" style={{ color: theme.text, fontSize: 26, fontWeight: '700' }}>{team.displayNumber} · {team.name}</Text>
+      <View accessible accessibilityRole="header" accessibilityLabel={`Team ${team.displayNumber}, ${team.name}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+        <TeamTag theme={theme} label={team.displayNumber} size="lg" />
+        <Text numberOfLines={2} style={{ flex: 1, color: theme.text, fontSize: 28, lineHeight: 32, fontFamily: DISPLAY_BOLD }}>{team.name}</Text>
+      </View>
       {team.displayNumber !== String(team.number) ? <Text style={{ color: theme.muted }}>Team {team.number}</Text> : null}
 
       {current ? (
@@ -1128,65 +1145,83 @@ export function TeamProfileScreen({ teamId }: { teamId: string }) {
         </View>
       ) : null}
 
-      <SourceNotice theme={theme} analysis={analysis} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {tiles.map((tile) => (
-          <Card key={tile.label} theme={theme} style={{ width: '48%', flexGrow: 0, padding: 12, gap: 2 }}>
+          <Card key={tile.label} theme={theme} style={{ flexBasis: wide ? '22%' : '45%', flexGrow: 1, padding: 14, gap: 2 }}>
             <Text style={{ color: theme.muted, fontSize: 12, fontWeight: '600' }}>{tile.label}</Text>
-            <Text style={{ color: theme.text, fontSize: 19, fontWeight: '700' }}>{tile.value}</Text>
+            <Text style={{ color: theme.text, fontSize: 24, lineHeight: 30, fontFamily: DISPLAY_BOLD }}>{tile.value}</Text>
             {tile.detail ? <Text style={{ color: theme.muted, fontSize: 12 }}>{tile.detail}</Text> : null}
           </Card>
         ))}
       </View>
-      
 
-      <Section theme={theme} title="Robot profile">
-        {robotRows.length ? <Card theme={theme}>{robotRows.map(([key, v]) => <Text key={key} style={{ color: theme.text, fontSize: 15 }}>{titleCase(key.replace(/_type$/, ''))}: {String(v)}</Text>)}</Card> : null}
-        {canEditRobot ? (
-          <Card theme={theme}>
-            <Text style={{ color: theme.text, fontWeight: '600' }}>Drivetrain</Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              {['', ...DRIVETRAINS].map((option) => <Choice key={option || 'unknown'} theme={theme} label={option || 'Unknown'} selected={(drivetrain ?? '') === option} onPress={() => void saveRobot({ drivetrain_type: option || null, shooter_type: shooter })} />)}
-            </View>
-            <Text style={{ color: theme.text, fontWeight: '600' }}>Shooter</Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              {['', ...SHOOTERS].map((option) => <Choice key={option || 'unknown'} theme={theme} label={option || 'Unknown'} selected={(shooter ?? '') === option} onPress={() => void saveRobot({ drivetrain_type: drivetrain, shooter_type: option || null })} />)}
-            </View>
-            {robotNotice ? <Notice theme={theme} tone={robotNotice.error ? 'danger' : 'success'}>{robotNotice.text}</Notice> : null}
-          </Card>
-        ) : <Text style={{ color: theme.muted, fontSize: 13 }}>Sign in to edit the robot profile.</Text>}
+      <SourceNotice theme={theme} analysis={analysis} />
+
+      <Section theme={theme} title="Robot">
+        <Card theme={theme}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            {[['Drivetrain', drivetrain], [season.robotMechanism.label, shooter]].map(([label, current]) => (
+              <View key={label} style={{ flex: 1, gap: 2 }}>
+                <Text style={{ color: theme.muted, fontSize: 12, fontWeight: '600' }}>{label}</Text>
+                <Text style={{ color: current ? theme.text : theme.muted, fontSize: 16, fontWeight: '600' }}>{current ?? 'Unknown'}</Text>
+              </View>
+            ))}
+            {canEditRobot ? <Pressable accessibilityRole="button" accessibilityLabel={editRobot ? 'Finish editing robot' : 'Edit robot'} accessibilityState={{ expanded: editRobot }} onPress={() => setEditRobot((open) => !open)} style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 16, borderRadius: 12, justifyContent: 'center', backgroundColor: theme.panel, opacity: pressed ? 0.8 : 1 })}><Text style={{ color: theme.text, fontWeight: '700', fontSize: 15 }}>{editRobot ? 'Done' : 'Edit'}</Text></Pressable> : null}
+          </View>
+          {canEditRobot && editRobot ? (
+            <>
+              <Text style={{ color: theme.text, fontWeight: '600' }}>Drivetrain</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {['', ...DRIVETRAINS].map((option) => <Choice key={option || 'unknown'} theme={theme} label={option || 'Unknown'} selected={(drivetrain ?? '') === option} onPress={() => void saveRobot({ drivetrain_type: option || null, shooter_type: shooter })} />)}
+              </View>
+              <Text style={{ color: theme.text, fontWeight: '600' }}>{season.robotMechanism.label}</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {['', ...season.robotMechanism.options].map((option) => <Choice key={option || 'unknown'} theme={theme} label={option || 'Unknown'} selected={(shooter ?? '') === option} onPress={() => void saveRobot({ drivetrain_type: drivetrain, shooter_type: option || null })} />)}
+              </View>
+              {robotNotice ? <Notice theme={theme} tone={robotNotice.error ? 'danger' : 'success'}>{robotNotice.text}</Notice> : null}
+            </>
+          ) : null}
+        </Card>
       </Section>
 
       <Section theme={theme} title="Match timeline">
         <Tabs theme={theme} value={scope} onChange={(id) => { setScope(id as typeof scope); setOpenMatch(null); }} items={[{ id: 'competitive', label: 'Qualifications + playoffs' }, { id: 'practice', label: 'Practice' }, { id: 'all', label: 'All' }]} />
         <Text style={{ color: theme.muted }}>{visibleSlots.filter((slot) => slot.reports.length).length} / {visibleSlots.length} scouted</Text>
         {visibleSlots.some(slot => slot.reports.length) ? <>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{timelineMetrics.map(metric => <Choice key={metric.key} theme={theme} label={metric.label} selected={chartMetrics.includes(metric.key)} onPress={() => setChartMetrics(current => current.includes(metric.key) ? current.length === 1 ? current : current.filter(key => key !== metric.key) : [...current, metric.key].slice(-4))} />)}</View>
-          <MetricChart theme={theme} labels={visibleSlots.map(slot => slot.label.replace('Qualification ', 'Q').replace('Practice ', 'P').replace('Playoff Match ', 'M'))} series={timelineMetrics.filter(metric => chartMetrics.includes(metric.key)).map(metric => ({ label: metric.label, color: metric.color, values: visibleSlots.map(slot => timelineValue(slot, metric.key)) }))} />
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8 }}>
+            {timelineMetrics.map((metric) => {
+              const on = shownMetrics.includes(metric.id);
+              return (
+                <Pressable key={metric.id} accessibilityRole="button" accessibilityLabel={`${metric.label} line`} accessibilityState={{ selected: on }} onPress={() => setChartMetrics(on ? shownMetrics.length === 1 ? shownMetrics : shownMetrics.filter((id) => id !== metric.id) : [...shownMetrics, metric.id].slice(-4))} style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: on ? theme.muted : theme.line, backgroundColor: on ? theme.surface : 'transparent', flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <View style={{ width: 10, height: 10, borderRadius: 5, borderWidth: 2, borderColor: metric.color, backgroundColor: on ? metric.color : 'transparent' }} />
+                  <Text style={{ color: on ? theme.text : theme.muted, fontSize: 15, fontWeight: '600' }}>{metric.label}</Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+          <MetricChart theme={theme} labels={visibleSlots.map(slot => slot.short)} series={timelineMetrics.filter(metric => shownMetrics.includes(metric.id)).map(metric => ({ label: metric.label, color: metric.color, values: visibleSlots.map(slot => slotValues(slot)?.[metric.id] ?? null) }))} />
         </> : <Text style={{ color: theme.muted }}>No submitted reports yet.</Text>}
         {sourceNotice ? <Notice theme={theme} tone={sourceNotice.error ? 'danger' : 'success'}>{sourceNotice.text}</Notice> : null}
         {visibleSlots.length ? visibleSlots.map((slot) => {
           const selectedId = sources.find((source) => source.match_key === slot.key)?.selected_entry_id;
-          const used = selectedMatchReportEntries(slot.reports, sources.map((source) => ({ ...source })));
+          const values = slotValues(slot);
           const open = openMatch === slot.key;
-          const sums = used.reduce((total, report) => { const v = reportValues(report.payload); return { scored: total.scored + v.autoScored + v.teleopScored, ferried: total.ferried + v.autoFerried + v.teleopFerried }; }, { scored: 0, ferried: 0 });
-          const n = used.length || 1;
           return (
             <View key={slot.key} style={{ backgroundColor: theme.surface, borderRadius: 14, padding: 12, gap: 6, borderLeftWidth: 5, borderLeftColor: slot.alliance === 'blue' ? theme.blue : slot.alliance === 'red' ? theme.red : theme.line }}>
               <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${slot.label}, ${slot.reports.length ? `${slot.reports.length} reports` : 'missing'}`} onPress={() => slot.reports.length && setOpenMatch(open ? null : slot.key)} style={{ minHeight: 48, justifyContent: 'center', gap: 2 }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                   <Text style={{ color: theme.text, fontWeight: '700', fontSize: 16, flex: 1 }}>{slot.label}</Text>
-                  <Badge theme={theme} tone={slot.reports.length ? 'success' : 'muted'} text={slot.reports.length ? `Scouted · ${slot.reports.length}` : 'Missing'} />
+                  <Badge theme={theme} inline tone={slot.reports.length ? 'success' : 'muted'} text={slot.reports.length ? `Scouted · ${slot.reports.length}` : 'Missing'} />
                 </View>
                 <Text style={{ color: theme.muted, fontSize: 13 }}>
                   {slot.alliance ? `${slot.alliance === 'red' ? 'Red' : 'Blue'} alliance · ` : ''}{slot.outcome && slot.outcome !== 'pending' ? `${slot.outcome === 'win' ? 'Won' : slot.outcome === 'loss' ? 'Lost' : 'Tied'} ${slot.score}` : slot.status === 'played' ? 'played' : slot.status === 'manual' ? 'manual report' : slot.status}
-                  {slot.reports.length ? ` · Scored ${formatStat(sums.scored / n)} · Ferried ${formatStat(sums.ferried / n)}` : ''}
+                  {values ? ` · ${season.stats.timeline.line(values)}` : ''}
                 </Text>
                 {selectedId ? <Text style={{ color: theme.tint, fontSize: 12 }}>Admin selected one report for this match.</Text> : null}
               </Pressable>
               {(() => {
                 const tbaKey = slot.key.startsWith('scheduled:') ? analysis.matchesById.get(slot.key.slice('scheduled:'.length))?.tba_match_key : null;
-                if (!tbaKey || tbaKey.startsWith('manual_')) return null;
+                if (!tbaKey || tbaKey.startsWith('manual_') || (!open && slot.reports.length)) return null;
                 return <Text accessibilityRole="link" onPress={() => void Linking.openURL(`https://www.thebluealliance.com/match/${tbaKey}`).catch(() => undefined)} style={{ color: theme.tint, fontSize: 13, fontWeight: '600' }}>View on The Blue Alliance ↗</Text>;
               })()}
               {app.viewer?.role === 'admin' && slot.reports.length > 1 ? (
@@ -1210,8 +1245,7 @@ export function TeamProfileScreen({ teamId }: { teamId: string }) {
               ) : null}
               {open ? slot.reports.map((report, index) => {
                 const payload = report.payload;
-                const auto = asRecord(payload.auto);
-                const teleop = asRecord(payload.teleop);
+                const reportStats = season.stats.reportValues(payload);
                 const issues = breakageIssues(payload);
                 const defended = Array.isArray(payload.defended_teams) ? payload.defended_teams.map((id) => analysis.teamsById.get(String(id))?.displayNumber ?? '?').join(', ') : '';
                 return (
@@ -1219,8 +1253,7 @@ export function TeamProfileScreen({ teamId }: { teamId: string }) {
                     <Text style={{ color: theme.text, fontWeight: '600' }}>Report {index + 1} of {slot.reports.length}{analysis.bundle.profiles?.[report.scout_user_id] ? ` · ${analysis.bundle.profiles[report.scout_user_id]}` : ''}{report.id === selectedId ? ' · selected' : ''}</Text>
                     {payload.no_show === true ? <Badge theme={theme} tone="danger" text="No show" /> : null}
                     <Text style={{ color: theme.text }}>Start: {readableSpot(payload.starting_spot)}</Text>
-                    <Text style={{ color: theme.text }}>Auto — scored {String(auto.shoot ?? payload.auto_fuel ?? 0)} · ferried {String(auto.ferry ?? 0)}</Text>
-                    <Text style={{ color: theme.text }}>Teleop — scored {String(teleop.shoot ?? payload.teleop_fuel ?? 0)} · ferried {String(teleop.ferry ?? 0)}</Text>
+                    {season.report.phases.map((phase) => <Text key={phase.key} style={{ color: theme.text }}>{phase.shortLabel} — {phase.values.map((item) => `${item.label.toLowerCase()} ${reportStats[item.stat]}`).join(' · ')}</Text>)}
                     <Text style={{ color: theme.text }}>Fouls {String(payload.fouls ?? 0)} · Defense {payload.defense === true ? `level ${String(payload.defense_level ?? '—')}/10${defended ? ` vs ${defended}` : ''}` : 'not played'}</Text>
                     <Text style={{ color: issues.length ? theme.danger : theme.text }}>Broken: {issues.length ? issues.map((issue) => `${issue.issue}${issue.timestamp ? ` (${issue.timestamp})` : ''}`).join(' · ') : payload.robot_broke === true ? 'Yes' : 'No'}</Text>
                     {typeof payload.comments === 'string' && payload.comments.trim() ? <Text style={{ color: theme.text }}>“{payload.comments.trim()}”</Text> : null}
@@ -1239,7 +1272,7 @@ export function TeamProfileScreen({ teamId }: { teamId: string }) {
             <Text style={{ color: theme.text, fontSize: 17, fontWeight: '700' }}>{group.title}</Text>
             {group.list.length ? group.list.map((entry) => (
               <View key={entry.id} style={{ gap: 8, paddingVertical: 6, borderTopWidth: 1, borderColor: theme.line }}>
-                <Text style={{ color: theme.muted, fontSize: 13 }}>{analysis.bundle.profiles?.[entry.scout_user_id] ? `${analysis.bundle.profiles[entry.scout_user_id]} · ` : ''}{entry.status === 'submitted' ? (entry.submitted_at ? new Date(entry.submitted_at).toLocaleString() : 'Submitted') : 'Draft'}</Text>
+                <Text style={{ color: theme.muted, fontSize: 13 }}>{analysis.bundle.profiles?.[entry.scout_user_id] ? `${analysis.bundle.profiles[entry.scout_user_id]} · ` : ''}{entry.status === 'submitted' ? (entry.submitted_at ? shortDateTime(entry.submitted_at) : 'Submitted') : 'Draft'}</Text>
                 <PayloadList theme={theme} payload={entry.payload} />
                 <Button theme={theme} secondary title="Open report" onPress={() => router.push(`/submission/${entry.id}` as never)} />
               </View>

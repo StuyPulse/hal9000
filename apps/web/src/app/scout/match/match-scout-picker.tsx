@@ -3,7 +3,7 @@
 import { teamNumberLabel } from "@/lib/tba-team-identity";
 
 import Link from "next/link";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { compactMatchLabel, compareMatchesChronologically, matchLabel } from "@/lib/match-label";
 
@@ -31,7 +31,7 @@ function SearchableMatchSelect({ value, onValueChange, matches, teams }: { value
   return <div className="searchable-team-select" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) closeMenu(); }}>
     <div className="searchable-team-input">
       <input id="scheduled-match" value={open ? query : selectedLabel} role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls={listId} placeholder="Search scheduled matches…" autoComplete="off" onFocus={openMenu} onChange={(event) => { setQuery(event.target.value); setOpen(true); if (value) onValueChange(""); }} onKeyDown={(event) => { if (event.key === "Escape") closeMenu(); if (event.key === "ArrowDown") openMenu(); if (event.key === "Enter" && results[0]) { event.preventDefault(); choose(results[0]); } }} />
-      <button type="button" aria-label={open ? "Close match choices" : "Show match choices"} aria-expanded={open} onMouseDown={(event) => event.preventDefault()} onClick={() => open ? closeMenu() : openMenu()}>⌄</button>
+      <button type="button" aria-label={open ? "Close match choices" : "Show match choices"} aria-expanded={open} onMouseDown={(event) => event.preventDefault()} onClick={() => open ? closeMenu() : openMenu()}><ChevronDown size={16} aria-hidden="true"/></button>
     </div>
     {open && <div className="searchable-team-results" id={listId} role="listbox">
       <button type="button" role="option" aria-selected={!value} onMouseDown={(event) => event.preventDefault()} onClick={() => choose()}>Choose a scheduled match…</button>

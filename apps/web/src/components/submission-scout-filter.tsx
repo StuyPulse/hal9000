@@ -1,6 +1,6 @@
 "use client";
 
-import { Search, X } from "lucide-react";
+import { ChevronDown, Search, X } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
@@ -46,7 +46,7 @@ export function SubmissionScoutFilter({ scouts, value }: { scouts: SubmissionSco
           if (event.key === "Enter" && results[0]) { event.preventDefault(); choose(results[0].id); }
         }}
       />
-      {selected ? <button type="button" aria-label="Clear scout filter" onMouseDown={(event) => event.preventDefault()} onClick={() => choose()}><X size={16} aria-hidden="true"/></button> : <button type="button" aria-label={open ? "Close scout choices" : "Show scout choices"} aria-expanded={open} onMouseDown={(event) => event.preventDefault()} onClick={() => { setQuery(""); setOpen((current) => !current); }}>⌄</button>}
+      {selected ? <button type="button" aria-label="Clear scout filter" onMouseDown={(event) => event.preventDefault()} onClick={() => choose()}><X size={16} aria-hidden="true"/></button> : <button type="button" aria-label={open ? "Close scout choices" : "Show scout choices"} aria-expanded={open} onMouseDown={(event) => event.preventDefault()} onClick={() => { setQuery(""); setOpen((current) => !current); }}><ChevronDown size={16} aria-hidden="true"/></button>}
     </div>
     {open && <div className="searchable-team-results" id={listId} role="listbox" aria-label="Scouts">
       <button type="button" role="option" aria-selected={!value} onMouseDown={(event) => event.preventDefault()} onClick={() => choose()}>All scouts</button>

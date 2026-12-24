@@ -1,3 +1,4 @@
+import { seasonForEvent } from "@wildcard/shared/src/seasons";
 import { fetchTbaRankings } from "@/lib/tba-event-stats";
 import { getEventTeamRemaps } from "@/lib/event-team-remaps";
 import { eventTeamNumber } from "@/lib/tba-team-identity";
@@ -35,7 +36,7 @@ export default async function PicklistPage({ params }: { params: Promise<{ event
   const canEdit = viewer.role === "global_scout" || viewer.role === "strategist" || viewer.role === "master" || viewerCanManage(viewer);
   // Mirrors the picklist_categories delete policy; tier creators may also delete their own tiers.
   const canDeleteAnyTier = viewer.role === "global_scout" || viewerCanManage(viewer);
-  const { data: event } = await supabase.from("events").select("id,name,event_key,is_manual").eq("event_key", eventKey).eq("organization_id", viewer.organizationId).maybeSingle();
+  const { data: event } = await supabase.from("events").select("id,name,event_key,starts_at,is_manual").eq("event_key", eventKey).eq("organization_id", viewer.organizationId).maybeSingle();
   if (!event) notFound();
   const remaps = await getEventTeamRemaps(event.id);
   const loadTba = async () => {
@@ -54,12 +55,13 @@ export default async function PicklistPage({ params }: { params: Promise<{ event
     getCompletePicklistHistory(supabase, event.id),
     loadTba(),
   ]);
+  const season = seasonForEvent(event);
   const statsByTeam = new Map<string, ReturnType<typeof calculateScoutStats>>();
   const reportsByTeam = groupByTeam<TeamScoutEntry>(matchReports);
   for (const row of eventTeamRows ?? []) {
     const reports = reportsByTeam.get(row.team_id) ?? [];
-    statsByTeam.set(row.team_id, calculateScoutStats(selectedMatchReportEntries(competitiveMatchEntries(reports), reportSources ?? [])));
+    statsByTeam.set(row.team_id, calculateScoutStats(selectedMatchReportEntries(competitiveMatchEntries(reports), reportSources ?? []), season));
   }
   const teams = (eventTeamRows ?? []).map((row: any) => row.teams ? { ...row.teams, displayNumber: eventTeamNumber(row.teams.team_number, remaps), opr: Number(oprs[`frc${row.teams.team_number}`] ?? 0), eventRank: eventRanks.get(row.teams.team_number) ?? null, scouting: statsByTeam.get(row.team_id) ?? null } : null).filter(Boolean).sort((a: any, b: any) => b.opr - a.opr || a.team_number - b.team_number);
-  return <AppShell active="Picklist"><LiveRefresh tables={["picklist_categories", "picklist_tags"]}/><LiveRefresh tables={["shared_picklist_rankings", "picklist_change_log", "scouting_entries", "match_report_sources"]} eventId={event.id}/><PageHeader eyebrow={event.name} title="Picklist."/><PicklistBoard organizationId={viewer.organizationId} eventId={event.id} eventKey={eventKey} userId={viewer.userId} canEdit={canEdit} canDeleteAnyTier={canDeleteAnyTier} categories={categoryRows ?? []} tags={tagRows ?? []} teams={teams} rankings={rankingRows ?? []} changes={changeRows.map((change: any) => ({ ...change, teams: change.teams ? { ...change.teams, displayNumber: eventTeamNumber(change.teams.team_number, remaps) } : null }))}/></AppShell>;
+  return <AppShell active="Picklist"><LiveRefresh tables={["picklist_categories", "picklist_tags"]}/><LiveRefresh tables={["shared_picklist_rankings", "picklist_change_log", "scouting_entries", "match_report_sources"]} eventId={event.id}/><PageHeader eyebrow={event.name} title="Picklist."/><PicklistBoard seasonId={season.id} organizationId={viewer.organizationId} eventId={event.id} eventKey={eventKey} userId={viewer.userId} canEdit={canEdit} canDeleteAnyTier={canDeleteAnyTier} categories={categoryRows ?? []} tags={tagRows ?? []} teams={teams} rankings={rankingRows ?? []} changes={changeRows.map((change: any) => ({ ...change, teams: change.teams ? { ...change.teams, displayNumber: eventTeamNumber(change.teams.team_number, remaps) } : null }))}/></AppShell>;
 }

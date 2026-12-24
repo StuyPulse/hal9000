@@ -183,7 +183,8 @@ test('picklist moves swap, cross tiers and sort', () => {
   assert.deepEqual(teamsInTier(teams, rankings, UNSORTED).map((t) => t.id), ['z']);
 });
 
-import { matchOutcome, officialClimb, officialFuelAverages, teamRecord } from './stats';
+import { REBUILT_2026 } from '@wildcard/shared/src/seasons';
+import { matchOutcome, teamRecord } from './stats';
 import { describeChange, groupRevisions, planRemoveTier, planRestore, validateMetaName, type FullRanking, type HistoryChange } from './picklist';
 import { parseStrokes, toDisplay, toStored } from './strategyDrawing';
 
@@ -201,13 +202,15 @@ test('official fuel and climb come from the alliance breakdown by slot', () => {
     red_teams: ['a', 'b', 'c'], blue_teams: ['d', 'e', 'f'],
     tba_score_breakdown: { red: { hubScore: { totalCount: 80, autoCount: 20, teleopCount: 60 }, endGameTowerRobot2: 'Level2', autoTowerRobot2: 'None' }, blue: {} },
   };
-  const fuel = officialFuelAverages([match, { ...match, tba_score_breakdown: { red: { hubScore: { totalCount: 40, autoCount: 10, teleopCount: 30 } } } }], 'b');
-  assert.deepEqual(fuel, { matches: 2, total: 60, auto: 15, teleop: 45 });
-  const climb = officialClimb([match], 'b');
-  assert.equal(climb.endgameClimb, 'Level2');
-  assert.equal(climb.endgameClimbRate, 100);
-  assert.equal(climb.autoClimbRate, 0);
-  assert.equal(officialFuelAverages([match], 'zzz'), null);
+  const official = (matches: Parameters<typeof REBUILT_2026.stats.officialStats>[0]['matches'], teamId: string) => REBUILT_2026.stats.officialStats({ matches, teamId, sort: () => null });
+  const two = official([match, { ...match, tba_score_breakdown: { red: { hubScore: { totalCount: 40, autoCount: 10, teleopCount: 30 } } } }], 'b');
+  assert.equal(two.officialScoringMatches, 2);
+  assert.deepEqual([two.tbaTotalFuel, two.tbaAutoFuel, two.tbaTeleopFuel], [60, 15, 45]);
+  const one = official([match], 'b');
+  assert.equal(one.endgameClimb, 'Level2');
+  assert.equal(one.endgameClimbRate, 100);
+  assert.equal(one.autoClimbRate, 0);
+  assert.equal(official([match], 'zzz').officialScoringMatches, 0);
 });
 
 test('picklist history groups sessions and restores prior boards', () => {
@@ -316,7 +319,9 @@ test('prescout gate: active event team OR assigned OR privileged; event status m
 
 test('official feed status explains failures and stays quiet when fine', () => {
   assert.equal(officialFeedStatus(undefined).state, 'not-downloaded');
-  assert.match(officialFeedStatus({ rankings: [], oprs: {}, apiError: 'TBA 503' }).message ?? '', /TBA 503/);
+  assert.equal(officialFeedStatus({ rankings: [], oprs: {}, apiError: 'TBA 503' }).detail, 'TBA 503');
+  assert.match(officialFeedStatus({ rankings: [], oprs: {}, apiError: 'TBA 503' }).message ?? '', /not available/);
+  assert.match(officialFeedStatus({ rankings: [{}], oprs: {}, apiError: 'TBA 503' }).message ?? '', /last download/);
   assert.equal(officialFeedStatus({ rankings: [], oprs: {}, apiError: '' }).state, 'unpublished');
   assert.equal(officialFeedStatus({ rankings: [{}], oprs: {}, apiError: '' }).message, null);
   assert.equal(officialFeedStatus(undefined, true).message, null);

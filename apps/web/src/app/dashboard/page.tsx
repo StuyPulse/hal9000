@@ -67,6 +67,9 @@ export default async function Dashboard() {
     ? { ...(schedule.find((match) => match.id === next.matches?.id) ?? { ...next.matches, red_score: null, blue_score: null }), mine: next.team_id }
     : onField ?? upcoming[0] ?? null;
   const laterMatches = upcoming.filter((match) => match.id !== boardMatch?.id).slice(0, 2);
+  // Late in the event nothing is left to come, so the panel shows how the last matches went instead of sitting empty.
+  const showResults = !laterMatches.length && played.length > 0;
+  const sideMatches = showResults ? played.filter((match) => match.id !== boardMatch?.id).slice(-2).reverse() : laterMatches;
   const hasScore = boardMatch ? boardMatch.red_score !== null && boardMatch.blue_score !== null && isDone(boardMatch) : false;
 
   const subtitle = [organization?.name, activeEvent ? `${played.length} of ${schedule.length} played` : null].filter(Boolean).join(" · ");
@@ -100,10 +103,10 @@ export default async function Dashboard() {
           {half("blue")}
         </section> : <section className="card home-sb-empty"><h2>{activeEvent ? "No matches yet" : "No active event"}</h2><p className="muted">{activeEvent ? "The schedule shows up here once it is posted." : "Pick an event to see its matches."}</p><Link className="button secondary" href={activeEvent ? scheduleHref : "/events"}>{activeEvent ? "Open schedule" : "Choose an event"}</Link></section>}
 
-        <section className="card home-later" aria-label="Then on the field">
-          <div className="card-head"><h2>Then</h2><Link className="link" href={scheduleHref}>Full schedule</Link></div>
-          {laterMatches.length ? laterMatches.map((match) => <Link key={match.id} className="home-later-match" href={matchHref(match.id)} aria-label={`${matchLabel(match)}`}>
-            <div className="home-later-head"><strong>{compactMatchLabel(match)}</strong>{match.scheduled_at ? <span className="muted"><LocalDateTime value={match.scheduled_at} format="time"/></span> : null}</div>
+        <section className="card home-later" aria-label={showResults ? "Latest results" : "Then on the field"}>
+          <div className="card-head"><h2>{showResults ? "Latest results" : "Then"}</h2><Link className="link" href={scheduleHref}>Full schedule</Link></div>
+          {sideMatches.length ? sideMatches.map((match) => <Link key={match.id} className="home-later-match" href={matchHref(match.id)} aria-label={`${matchLabel(match)}`}>
+            <div className="home-later-head"><strong>{compactMatchLabel(match)}</strong>{showResults && match.red_score !== null && match.blue_score !== null ? <span className="home-later-score"><b className="red">{match.red_score}</b> – <b className="blue">{match.blue_score}</b></span> : match.scheduled_at ? <span className="muted"><LocalDateTime value={match.scheduled_at} format="time"/></span> : null}</div>
             <div className="team-tag-row">{(match.red_teams ?? []).map((id) => <TeamTag key={id} number={numberOf(id)} alliance="red" size="sm"/>)}</div>
             <div className="team-tag-row">{(match.blue_teams ?? []).map((id) => <TeamTag key={id} number={numberOf(id)} alliance="blue" size="sm"/>)}</div>
           </Link>) : <p className="muted">{activeEvent ? "No more matches scheduled." : "Nothing scheduled."}</p>}

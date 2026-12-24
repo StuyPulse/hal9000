@@ -3,7 +3,7 @@ import { Image, Pressable, View } from 'react-native';
 import { Text } from '../src/components/AppText';
 import {useApp} from '../src/core/context';
 import {Screen} from '../src/components/Screen';
-import {Label,Section} from '../src/components/ui';
+import {DISPLAY_BOLD,Label,Section} from '../src/components/ui';
 import {useLayout} from '../src/components/layout';
 import {PhotoSubmissionQueue} from '../src/components/PhotoSubmissionQueue';
 import {useRouter} from 'expo-router';
@@ -24,7 +24,7 @@ export default function Photos(){
  const gallery=[...local.map(p=>({id:p.id,team:p.team_id,uri:p.localUri,status:p.status==='synced'?'':p.status==='failed'?'Failed':'Uploading'})),...bundle.photos.filter(p=>!localIds.has(p.id)).map(p=>({id:p.id,team:p.team_id,uri:p.localUri??p.signedUrl,status:''}))];
  return <Screen>
   <View style={{gap:8}}>
-   <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'baseline'}}><Text style={{color:theme.text,fontSize:22,fontWeight:'800'}}>{done} of {total} teams</Text><Text style={{color:theme.muted,fontSize:14}}>have a photo</Text></View>
+   <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'baseline'}}><Text style={{color:theme.text,fontSize:24,fontFamily:DISPLAY_BOLD}}>{done} of {total} teams</Text><Text style={{color:theme.muted,fontSize:14}}>have a photo</Text></View>
    <View style={{height:8,borderRadius:4,backgroundColor:theme.panel,overflow:'hidden'}}><View style={{width:`${total?Math.round(done/total*100):0}%`,height:'100%',backgroundColor:theme.success}}/></View>
   </View>
   <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
