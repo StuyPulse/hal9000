@@ -16,8 +16,15 @@ import { getViewerContext } from "@/lib/viewer-context";
 import { getCompleteEventMatchReports } from "@/lib/event-match-reports";
 import { MatchStrategyPanel } from "./match-strategy-panel";
 
-export default async function MatchStrategyPage({ params }: { params: Promise<{ eventId: string }> }) {
+export default async function MatchStrategyPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ eventId: string }>;
+  searchParams: Promise<{ match?: string }>;
+}) {
   const { eventId: eventKey } = await params;
+  const { match: requestedMatchId } = await searchParams;
   const [supabase, viewer] = await Promise.all([createClient(), getViewerContext()]);
   const { data: event } = await supabase
     .from("events")
@@ -107,6 +114,7 @@ export default async function MatchStrategyPage({ params }: { params: Promise<{ 
         eventKey={eventKey}
         organizationId={event.organization_id}
         userId={viewer?.userId ?? null}
+        requestedMatchId={requestedMatchId}
         initialStrokes={Array.isArray((drawing as any)?.strokes) ? (drawing as any).strokes : []}
       />
     </AppShell>

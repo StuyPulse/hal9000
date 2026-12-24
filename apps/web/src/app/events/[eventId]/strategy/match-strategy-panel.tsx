@@ -330,6 +330,7 @@ export function MatchStrategyPanel({
   eventKey,
   organizationId,
   userId,
+  requestedMatchId,
   initialStrokes,
 }: {
   seasonId: string;
@@ -339,14 +340,18 @@ export function MatchStrategyPanel({
   eventKey: string;
   organizationId: string;
   userId: string | null;
+  /** From a link such as home's "Open match plan". */
+  requestedMatchId?: string;
   initialStrokes: Stroke[];
 }) {
   const teamById = useMemo(() => new Map(teams.map((team) => [team.id, team])), [teams]);
-  // Open on the next unplayed match, the first entry of orderedMatches below.
-  const [matchId, setMatchId] = useState(() => defaultStrategyMatch(matches)?.id ?? "");
+  // Open on the match the link asked for, or the next unplayed match, the first entry of orderedMatches below.
+  const firstMatch = () =>
+    matches.find((match) => match.id === requestedMatchId) ?? defaultStrategyMatch(matches);
+  const [matchId, setMatchId] = useState(() => firstMatch()?.id ?? "");
   const [overrides, setOverrides] = useState<Record<string, string>>({});
   const [manualNumbers, setManualNumbers] = useState<Record<string, string>>(() =>
-    lineupNumbersFor(defaultStrategyMatch(matches), teamById),
+    lineupNumbersFor(firstMatch(), teamById),
   );
   const [manualError, setManualError] = useState("");
   const [flipped, setFlipped] = useState(false);

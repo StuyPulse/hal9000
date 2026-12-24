@@ -39,6 +39,7 @@ import {
   UNSORTED_TIER_ID,
   type RankingChange,
 } from "./picklist-types";
+import { seasonById } from "@wildcard/shared/src/seasons";
 import { TierTeamRow } from "./tier-team-row";
 import { RevisionCard } from "./revision-card";
 
@@ -138,6 +139,7 @@ export function PicklistBoard({
     [],
   );
   const [restoringRevisionId, setRestoringRevisionId] = useState<string | null>(null);
+  const [openTeamId, setOpenTeamId] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const orderedCategories = useMemo(
     () =>
@@ -256,6 +258,9 @@ export function PicklistBoard({
     return positions;
   }, [changes, rankings, teams]);
   const tierCategories = [unsortedTier, ...orderedCategories];
+  // Column names come from the season's own picklist stats, read off any team that has data.
+  const sampleStats = teams.find((team) => team.scouting?.matches)?.scouting;
+  const statColumns = sampleStats ? seasonById(seasonId).stats.picklist.chips(sampleStats) : null;
   const databaseCategoryId = (tierId: string) => (tierId === UNSORTED_TIER_ID ? null : tierId);
   const rankOf = (teamId: string) => byTeam.get(teamId)?.rank;
   const allTeamsInTier = (tierId: string) => {
@@ -948,12 +953,32 @@ export function PicklistBoard({
               onDrop={(event) => dropOn(event, category.id)}
             >
               <header className="pk-tier-head">
-                <span className="pk-dot" aria-hidden="true" />
-                <h2>{category.name}</h2>
-                <span className="pk-tier-count">
-                  {activeTagIds.length ? `${tierTeams.length} of ${allTierTeams.length}` : tierTeams.length}
-                  <span className="sr-only"> teams</span>
+                <span className="pk-tier-title">
+                  <span className="pk-dot" aria-hidden="true" />
+                  <h2>{category.name}</h2>
+                  <span className="pk-tier-count">
+                    {activeTagIds.length ? `${tierTeams.length} of ${allTierTeams.length}` : tierTeams.length}
+                    <span className="sr-only"> teams</span>
+                  </span>
                 </span>
+                {statColumns && tierTeams.length > 0 && (
+                  <span className="pk-stats pk-stats-head" aria-hidden="true">
+                    {statColumns.map((column) => (
+                      <span
+                        key={column.label}
+                        className={
+                          column.tone === "secondary"
+                            ? "pk-stat pk-stat-secondary"
+                            : column.tone
+                              ? "pk-stat pk-stat-broken"
+                              : "pk-stat"
+                        }
+                      >
+                        {column.label}
+                      </span>
+                    ))}
+                  </span>
+                )}
               </header>
               <div className="pk-tier-list">
                 {tierTeams.map((team) => (
@@ -968,6 +993,8 @@ export function PicklistBoard({
                     overallRank={overallRankByTeam.get(team.id) ?? 0}
                     tierIndex={allTierTeams.findIndex((item) => item.id === team.id)}
                     tierSize={allTierTeams.length}
+                    open={openTeamId === team.id}
+                    onToggle={() => setOpenTeamId((current) => (current === team.id ? null : team.id))}
                     canEdit={canEdit}
                     saving={savingIds.includes(team.id)}
                     dragging={draggingId === team.id}

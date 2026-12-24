@@ -117,4 +117,11 @@ export type PicklistChip = {
   title?: string;
   tone?: "secondary" | "broken" | "zero";
 };
-export type TeamCard = { label: string; value: string; detail: string; warn?: boolean };
+export type TeamCard = {
+  label: string;
+  value: string;
+  detail: string;
+  warn?: boolean;
+  /** The one or two numbers that decide a pick; the app shows these largest. */
+  headline?: boolean;
+};

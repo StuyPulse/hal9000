@@ -1,4 +1,4 @@
-import { formatTeamStat } from "@wildcard/shared/src/seasons";
+import { formatTeamStat, hasComparableValue } from "@wildcard/shared/src/seasons";
 import React, { useMemo, useState } from "react";
 import { Image, Pressable, View } from "react-native";
 import { Text } from "../../components/AppText";
@@ -224,61 +224,83 @@ export function CompareView({ analysis, theme }: { analysis: Analysis; theme: Pa
               })}
             </View>
             <>
-              {active.metrics.map((metric) => {
-                const values = chosen.map((team) =>
-                  metricValue(
-                    stats.get(team.id) ?? analysis.noStats,
-                    officialValues.get(team.id)!,
-                    metric.id,
+              {active.metrics
+                .filter((metric) =>
+                  hasComparableValue(
+                    analysis.season.stats,
+                    metric,
+                    chosen.map(
+                      (team) => (id: string) =>
+                        id === "rank" &&
+                        metricValue(
+                          stats.get(team.id) ?? analysis.noStats,
+                          officialValues.get(team.id)!,
+                          id,
+                        ) === UNRANKED
+                          ? null
+                          : metricValue(
+                              stats.get(team.id) ?? analysis.noStats,
+                              officialValues.get(team.id)!,
+                              id,
+                            ),
+                    ),
                   ),
-                );
-                const numeric = values.map(Number);
-                const best = bestCompared(metric, numeric);
-                return (
-                  <View
-                    key={metric.id}
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      paddingVertical: 6,
-                      borderTopWidth: 1,
-                      borderColor: theme.line,
-                    }}
-                  >
-                    <Text style={{ color: theme.muted, width: 110, fontSize: 14 }}>{metric.label}</Text>
-                    {chosen.map((team, index) => {
-                      const has = (stats.get(team.id)?.matches ?? 0) > 0;
-                      const isBest =
-                        (has || isOfficial(analysis.season, metric.id)) &&
-                        numeric[index] === best &&
-                        new Set(values).size > 1;
-                      return (
-                        <Text
-                          key={team.id}
-                          style={{
-                            flex: 1,
-                            minWidth: 0,
-                            textAlign: "center",
-                            fontSize: 17,
-                            fontWeight: isBest ? "800" : "600",
-                            color: isBest ? theme.success : theme.text,
-                          }}
-                        >
-                          {metric.id === "rank" && values[index] === UNRANKED
-                            ? "—"
-                            : formatTeamStat(analysis.season.stats, metric, (id) =>
-                                metricValue(
-                                  stats.get(team.id) ?? analysis.noStats,
-                                  officialValues.get(team.id)!,
-                                  id,
-                                ),
-                              )}
-                        </Text>
-                      );
-                    })}
-                  </View>
-                );
-              })}
+                )
+                .map((metric) => {
+                  const values = chosen.map((team) =>
+                    metricValue(
+                      stats.get(team.id) ?? analysis.noStats,
+                      officialValues.get(team.id)!,
+                      metric.id,
+                    ),
+                  );
+                  const numeric = values.map(Number);
+                  const best = bestCompared(metric, numeric);
+                  return (
+                    <View
+                      key={metric.id}
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        paddingVertical: 6,
+                        borderTopWidth: 1,
+                        borderColor: theme.line,
+                      }}
+                    >
+                      <Text style={{ color: theme.muted, width: 110, fontSize: 14 }}>{metric.label}</Text>
+                      {chosen.map((team, index) => {
+                        const has = (stats.get(team.id)?.matches ?? 0) > 0;
+                        const isBest =
+                          (has || isOfficial(analysis.season, metric.id)) &&
+                          numeric[index] === best &&
+                          new Set(values).size > 1;
+                        return (
+                          <Text
+                            key={team.id}
+                            style={{
+                              flex: 1,
+                              minWidth: 0,
+                              textAlign: "center",
+                              fontSize: 17,
+                              fontWeight: isBest ? "800" : "600",
+                              color: isBest ? theme.success : theme.text,
+                            }}
+                          >
+                            {metric.id === "rank" && values[index] === UNRANKED
+                              ? "—"
+                              : formatTeamStat(analysis.season.stats, metric, (id) =>
+                                  metricValue(
+                                    stats.get(team.id) ?? analysis.noStats,
+                                    officialValues.get(team.id)!,
+                                    id,
+                                  ),
+                                )}
+                          </Text>
+                        );
+                      })}
+                    </View>
+                  );
+                })}
             </>
           </View>
           {group !== groups[0].id ? (

@@ -9,6 +9,7 @@ import {
   emptyTeamStats,
   eventKeyYear,
   formatTeamStat,
+  hasComparableValue,
   isArchivedEvent,
   seasonForEvent,
   seasonForForm,
@@ -193,4 +194,16 @@ test("shared code never names a game piece, field element or season", () => {
       code.split("\n").forEach((line) => words.test(line) && found.push(`${path}: ${line.trim()}`));
     }
   assert.deepEqual(found, []);
+});
+
+test("Compare hides a metric only when no team has anything to show for it", () => {
+  const { stats } = CURRENT_SEASON;
+  const fuel = { id: "totalFuel" };
+  const official = { id: "tbaTotalFuel" };
+  const scouted = (id: string) => ({ matches: 4, totalFuel: 0, tbaTotalFuel: 0 })[id];
+  const unseen = (id: string) => ({ matches: 0, totalFuel: 0, tbaTotalFuel: 0 })[id];
+  // A scouted zero is real information; an official zero just means nothing was published.
+  assert.equal(hasComparableValue(stats, fuel, [scouted, unseen]), true);
+  assert.equal(hasComparableValue(stats, fuel, [unseen, unseen]), false);
+  assert.equal(hasComparableValue(stats, official, [scouted, scouted]), false);
 });

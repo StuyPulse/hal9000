@@ -199,18 +199,21 @@ const compareGroups: StatGroup[] = [
   {
     id: "overview",
     label: "Summary",
+    // The robot's own numbers first. Whole-alliance numbers come last: strong partners lift a weak robot there.
     columns: [
+      c("totalFuel", "Scored per match"),
+      c("autoAvgScored", "Auto scored"),
+      c("teleopAvgScored", "Teleop scored"),
+      c("peakFuel", "Best match"),
+      c("endgameClimbRate", "Endgame climb", { format: "percent" }),
+      broken("Broken down"),
       rank,
       c("record", "W–L–T", { format: "text", sortable: false, better: "none" }),
       c("opr", "OPR"),
       allianceFuel[0]!,
       allianceFuel[1]!,
-      c("tbaTransitionFuel", "Alliance transition"),
       allianceFuel[2]!,
-      c("tbaEndgameFuel", "Alliance endgame"),
-      c("matches", "Matches", { format: "count", better: "none" }),
-      c("entries", "Reports", { format: "count", better: "none" }),
-      c("totalFuel", "Scout total fuel"),
+      c("matches", "Matches scouted", { format: "count", better: "none" }),
     ],
   },
   {
@@ -254,6 +257,7 @@ function teamCards(stats: StatValues): ReturnType<SeasonStats["teamCards"]> {
   return [
     {
       label: "Fuel per match",
+      headline: true,
       value: stats.matches ? one(stats.totalFuel) : "—",
       detail: stats.matches ? `Peak ${whole(stats.peakFuel)}` : "No match data yet",
     },
@@ -273,6 +277,7 @@ function teamCards(stats: StatValues): ReturnType<SeasonStats["teamCards"]> {
     },
     {
       label: "Reliability",
+      headline: true,
       value: reliability === null ? "—" : `${Math.round(reliability)}%`,
       detail:
         reliability === null
@@ -387,7 +392,7 @@ export const REBUILT_2026_STATS: SeasonStats = {
   teamCards,
   // Same words and numbers as the website's team page, plus fouls and defense.
   appTiles: (stats) => [
-    ...teamCards(stats).map(({ label, value, detail }) => ({ label, value, detail })),
+    ...teamCards(stats),
     ...(stats.matches
       ? [
           { label: "Fouls", value: stats.avgFouls.toFixed(2), detail: "Average per match" },

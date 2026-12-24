@@ -86,6 +86,20 @@ export function formatTeamStat(
   return known ? formatStatValue(column, valueOf(column.id)) : "—";
 }
 
+/** Whether any compared team has something to show for a metric; official numbers nobody published count as empty. */
+export function hasComparableValue(
+  stats: { officialLabels: Record<string, string> },
+  column: Pick<StatColumn, "id" | "format" | "digits">,
+  teams: ((id: string) => unknown)[],
+): boolean {
+  const official = column.id in stats.officialLabels && column.format !== "text";
+  return teams.some((valueOf) =>
+    official
+      ? statNumber(valueOf(column.id)) > 0
+      : !["—", ""].includes(formatTeamStat(stats, column, valueOf)),
+  );
+}
+
 /** A starting spot's label. Ids the season no longer lists ("line-1") are made readable. */
 export function startingSpotLabel(season: Season, value: unknown): string {
   if (typeof value !== "string" || !value) return "Not recorded";

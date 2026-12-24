@@ -42,6 +42,14 @@ export default async function MatchScoutPage({
       <PageHeader eyebrow={event?.name ?? "No active event"} title="Pick a robot." />
       {event ? (
         <div className="sc-pick-layout">
+          <nav className="sc-modes" aria-label="Other scouting forms">
+            <span className="on" aria-current="page">
+              Match
+            </span>
+            <Link href="/scout/pit">Pit</Link>
+            <Link href="/scout/pre-scout">Pre-scout</Link>
+            <Link href="/scout/global">Global</Link>
+          </nav>
           <MatchScoutPicker
             matches={(matches ?? []).map((match) => ({
               id: match.id,
@@ -57,17 +65,7 @@ export default async function MatchScoutPage({
               (matches ?? []).some((match) => match.id === requestedMatchId) ? requestedMatchId : ""
             }
           />
-          <div className="sc-pick-side">
-            <nav className="sc-modes" aria-label="Other scouting forms">
-              <span className="on" aria-current="page">
-                Match
-              </span>
-              <Link href="/scout/pit">Pit</Link>
-              <Link href="/scout/pre-scout">Pre-scout</Link>
-              <Link href="/scout/global">Global</Link>
-            </nav>
-            <ManualMatchPicker teams={teams} />
-          </div>
+          <ManualMatchPicker teams={teams} startOpen={!matches?.length} />
         </div>
       ) : (
         <section className="card sc-empty">

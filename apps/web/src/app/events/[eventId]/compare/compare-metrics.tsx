@@ -5,7 +5,13 @@ import { teamNumberLabel } from "@/lib/tba-team-identity";
 import { useState, type CSSProperties } from "react";
 import { formatStat, type ScoutStats } from "@/lib/scouting-stats";
 import { StatsGraph } from "@/components/stats-graph";
-import { formatTeamStat, seasonById, type StatColumn, type TeamValues } from "@wildcard/shared/src/seasons";
+import {
+  formatTeamStat,
+  hasComparableValue,
+  seasonById,
+  type StatColumn,
+  type TeamValues,
+} from "@wildcard/shared/src/seasons";
 
 type TeamData = {
   number: number;
@@ -54,6 +60,14 @@ export function CompareMetrics({ seasonId, teams }: { seasonId: string; teams: T
   const groups = season.stats.compareGroups;
   const [view, setView] = useState(groups[0].id);
   const current = groups.find((group) => group.id === view) ?? groups[0];
+  // A row with nothing to compare only pushes the useful ones down.
+  const columns = current.columns.filter((column) =>
+    hasComparableValue(
+      season.stats,
+      column,
+      teams.map((team) => (id: string) => team.values[id]),
+    ),
+  );
   const teamCard = (team: TeamData, side: "a" | "b") => (
     <div className={`st-cmp-team ${side}`}>
       <div className="st-cmp-photo">
@@ -121,7 +135,7 @@ export function CompareMetrics({ seasonId, teams }: { seasonId: string; teams: T
                 </tr>
               </thead>
               <tbody>
-                {current.columns.map((column) => {
+                {columns.map((column) => {
                   const values = teams.map((team) =>
                       formatTeamStat(season.stats, column, (id) => team.values[id]),
                     ),
@@ -167,7 +181,7 @@ export function CompareMetrics({ seasonId, teams }: { seasonId: string; teams: T
             <span role="columnheader">Metric</span>
             <strong role="columnheader">{teamNumberLabel(right)}</strong>
           </div>
-          {current.columns.map((column) => {
+          {columns.map((column) => {
             const a = formatTeamStat(season.stats, column, (id) => left.values[id]),
               b = formatTeamStat(season.stats, column, (id) => right.values[id]);
             const winner = better(column, a, b);

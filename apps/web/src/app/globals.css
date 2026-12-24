@@ -29,6 +29,9 @@
     --sp-error: 220 38 38;
     --sp-allianceRed: 255 61 85;
     --sp-allianceBlue: 59 115 255;
+    /* Filled alliance surfaces: flat and dark enough for white text in bright light. */
+    --sp-solidRed: #d3182f;
+    --sp-solidBlue: #1f55e6;
     --sp-redText: 224 35 61;
     --sp-blueText: 31 85 230;
     --sp-brand: 75 85 99;

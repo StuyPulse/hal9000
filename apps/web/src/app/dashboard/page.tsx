@@ -26,26 +26,8 @@ type ScheduleMatch = {
 const isDone = (match: { status?: string | null }) =>
   match.status === "played" || match.status === "complete";
 
-function Ring({
-  percent,
-  tone,
-  children,
-}: {
-  percent: number;
-  tone?: "live" | "warn";
-  children: React.ReactNode;
-}) {
-  const clamped = Math.max(0, Math.min(100, Math.round(percent)));
-  return (
-    <div
-      className={`home-ring${tone ? ` ${tone}` : ""}`}
-      style={{ "--p": clamped } as React.CSSProperties}
-      aria-hidden="true"
-    >
-      <i>{children}</i>
-    </div>
-  );
-}
+// This is StuyPulse's own tool, so home follows our team even when the viewer has nothing assigned.
+const OUR_TEAM = "694";
 
 export default async function Dashboard() {
   const viewer = await getViewerContext();
@@ -152,7 +134,12 @@ export default async function Dashboard() {
   const scheduleHref = activeEvent ? `/events/${activeEvent.event_key}/matches` : "/events";
   const matchHref = (id: string) => `${scheduleHref}#match-${id}`;
 
-  // The scoreboard shows your next assignment, or else the match on the field or next up.
+  const nameById = new Map<string, string>(
+    ((eventTeams ?? []) as any[]).map((row) => [row.team_id, row.teams?.name ?? ""]),
+  );
+  const inMatch = (match: ScheduleMatch) => [...(match.red_teams ?? []), ...(match.blue_teams ?? [])];
+  const ourNext = upcoming.find((match) => inMatch(match).some((id) => numberOf(id) === OUR_TEAM)) ?? null;
+  // The scoreboard shows your next assignment, or else our next match, or else whatever is on the field or next up.
   const boardMatch: (ScheduleMatch & { mine?: string }) | null = next
     ? {
         ...(schedule.find((match) => match.id === next.matches?.id) ?? {
@@ -162,7 +149,7 @@ export default async function Dashboard() {
         }),
         mine: next.team_id,
       }
-    : (onField ?? upcoming[0] ?? null);
+    : (ourNext ?? onField ?? upcoming[0] ?? null);
   const laterMatches = upcoming.filter((match) => match.id !== boardMatch?.id).slice(0, 2);
   // Late in the event nothing is left to come, so the panel shows how the last matches went instead of sitting empty.
   const showResults = !laterMatches.length && played.length > 0;
@@ -175,6 +162,58 @@ export default async function Dashboard() {
   const hasScore = boardMatch
     ? boardMatch.red_score !== null && boardMatch.blue_score !== null && isDone(boardMatch)
     : false;
+
+  // How well we know the robots in the match we are preparing for.
+  const prepMatch = ourNext ?? boardMatch;
+  const prepIds = prepMatch ? inMatch(prepMatch).filter((id) => numberOf(id) !== OUR_TEAM) : [];
+  const { data: prepEntries } =
+    activeEvent && prepIds.length
+      ? await supabase
+          .from("scouting_entries")
+          .select("team_id,match_id,entry_type")
+          .eq("event_id", activeEvent.id)
+          .eq("status", "submitted")
+          .in("entry_type", ["match", "pit"])
+          .in("team_id", prepIds)
+      : { data: [] };
+  const playedIds = new Set(played.map((match) => match.id));
+  const prepTeam = (id: string) => {
+    const reports = ((prepEntries ?? []) as any[]).filter((entry) => entry.team_id === id);
+    const scouted = new Set(
+      reports
+        .filter((entry) => entry.entry_type === "match" && playedIds.has(entry.match_id))
+        .map((entry) => entry.match_id),
+    ).size;
+    const matches = played.filter((match) => inMatch(match).includes(id)).length;
+    return {
+      id,
+      name: nameById.get(id) ?? "",
+      scouted,
+      matches,
+      hasPit: reports.some((entry) => entry.entry_type === "pit"),
+      // Under half of its matches seen is too little to plan around.
+      thin: matches > 0 && scouted * 2 < matches,
+    };
+  };
+  const ourSide = prepMatch?.red_teams?.some((id) => numberOf(id) === OUR_TEAM)
+    ? "red"
+    : prepMatch?.blue_teams?.some((id) => numberOf(id) === OUR_TEAM)
+      ? "blue"
+      : null;
+  const prepSides = prepMatch
+    ? (ourSide === "red" ? (["blue", "red"] as const) : (["red", "blue"] as const)).map((alliance) => ({
+        alliance,
+        label: ourSide
+          ? alliance === ourSide
+            ? "With us"
+            : "Against us"
+          : `${alliance === "red" ? "Red" : "Blue"} alliance`,
+        teams: ((alliance === "red" ? prepMatch.red_teams : prepMatch.blue_teams) ?? [])
+          .filter((id) => numberOf(id) !== OUR_TEAM)
+          .map(prepTeam),
+      }))
+    : [];
+  const thinCount = prepSides.flatMap((side) => side.teams).filter((team) => team.thin).length;
 
   const subtitle = [organization?.name, activeEvent ? `${played.length} of ${schedule.length} played` : null]
     .filter(Boolean)
@@ -202,8 +241,12 @@ export default async function Dashboard() {
         <div className={`home-sb-teams${!boardMatch.mine && !hasScore ? " large" : ""}`}>
           {ids.length ? (
             ids.map((id) => (
-              <span key={id} className={id === scouting ? "us" : undefined}>
+              <span
+                key={id}
+                className={(scouting ? id === scouting : numberOf(id) === OUR_TEAM) ? "us" : undefined}
+              >
                 {numberOf(id)}
+                {!boardMatch.mine && !hasScore ? <small>{nameById.get(id)}</small> : null}
               </span>
             ))
           ) : (
@@ -261,7 +304,13 @@ export default async function Dashboard() {
                       On field
                     </span>
                   ) : (
-                    <span className="tag">{isDone(boardMatch) ? "Last match" : "Next match"}</span>
+                    <span className="tag">
+                      {isDone(boardMatch)
+                        ? "Last match"
+                        : boardMatch === ourNext
+                          ? "Our next match"
+                          : "Next match"}
+                    </span>
                   )}
                   <span className="home-sb-q" title={matchLabel(boardMatch)}>
                     {compactMatchLabel(boardMatch)}
@@ -351,46 +400,48 @@ export default async function Dashboard() {
             </section>
           </div>
 
-          <div className="home-kpis">
-            <div className="card home-kpi">
-              <Ring
-                percent={robotsInPlayed ? ((submissionCount ?? 0) / robotsInPlayed) * 100 : 0}
-                tone="live"
-              >
-                {submissionCount ?? 0}
-              </Ring>
-              <div>
-                <div className="home-kpi-title">Submissions received</div>
-                <div className="muted">
-                  {robotsInPlayed
-                    ? `Match reports for ${robotsInPlayed} robots in played matches`
-                    : "Match reports in played matches"}
-                </div>
+          {prepIds.length > 0 && prepMatch && activeEvent ? (
+            <section className="card home-prep" aria-labelledby="home-prep-title">
+              <div className="card-head">
+                <h2 id="home-prep-title">
+                  {thinCount
+                    ? `${thinCount} ${thinCount === 1 ? "team needs" : "teams need"} more scouting before ${compactMatchLabel(prepMatch)}`
+                    : played.length
+                      ? `Every team in ${compactMatchLabel(prepMatch)} is well scouted`
+                      : `Who plays in ${compactMatchLabel(prepMatch)}`}
+                </h2>
+                <Link
+                  className="link"
+                  href={`/events/${activeEvent.event_key}/strategy?match=${prepMatch.id}`}
+                >
+                  Open match plan
+                </Link>
               </div>
-            </div>
-            <div className="card home-kpi">
-              <Ring percent={schedule.length ? (played.length / schedule.length) * 100 : 0}>
-                {played.length}
-              </Ring>
-              <div>
-                <div className="home-kpi-title">Matches played</div>
-                <div className="muted">
-                  {schedule.length ? `${upcoming.length} of ${schedule.length} left` : "No schedule yet"}
-                </div>
+              <div className="home-prep-sides">
+                {prepSides.map((side) => (
+                  <div key={side.alliance}>
+                    <h3>{side.label}</h3>
+                    {side.teams.map((team) => (
+                      <Link
+                        key={team.id}
+                        className="home-prep-row"
+                        href={`/events/${activeEvent.event_key}/teams/${numberOf(team.id)}`}
+                      >
+                        <TeamTag number={numberOf(team.id)} alliance={side.alliance} size="sm" />
+                        <span className="home-prep-name">{team.name}</span>
+                        <span className={team.thin ? "home-prep-count thin" : "home-prep-count"}>
+                          {team.matches
+                            ? `${team.scouted} of ${team.matches} matches seen`
+                            : "Not played yet"}
+                          {team.hasPit ? null : <small>No pit report</small>}
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                ))}
               </div>
-            </div>
-            <div className="card home-kpi">
-              <Ring percent={queue.length ? 100 : 0} tone="warn">
-                {queue.length}
-              </Ring>
-              <div>
-                <div className="home-kpi-title">Assigned to you</div>
-                <div className="muted">
-                  {next ? `Next: ${compactMatchLabel(next.matches ?? {})}` : "Nothing waiting"}
-                </div>
-              </div>
-            </div>
-          </div>
+            </section>
+          ) : null}
 
           <section className="card home-queue">
             <div className="card-head">
@@ -429,6 +480,13 @@ export default async function Dashboard() {
               </div>
             )}
           </section>
+
+          {robotsInPlayed ? (
+            <p className="home-progress muted">
+              {submissionCount ?? 0} match reports in, for {robotsInPlayed} robots across {played.length}{" "}
+              played matches.
+            </p>
+          ) : null}
         </div>
       )}
     </AppShell>

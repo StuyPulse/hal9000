@@ -217,13 +217,15 @@ export function TeamProfileScreen({ teamId }: { teamId: string }) {
     }
   }
 
-  const tiles: { label: string; value: string; detail: string }[] = [
+  const cards = season.stats.appTiles(value);
+  const headlines = cards.filter((card) => card.headline);
+  const facts: { label: string; value: string; detail: string }[] = [
+    ...cards.filter((card) => !card.headline),
     {
       label: "Scouted matches",
       value: String(value.matches),
       detail: value.entries ? `${value.entries} report${value.entries === 1 ? "" : "s"}` : "",
     },
-    ...season.stats.appTiles(value),
     {
       label: "TBA rank",
       value: tbaTeam.rank ? `#${tbaTeam.rank}` : "—",
@@ -276,23 +278,71 @@ export function TeamProfileScreen({ teamId }: { teamId: string }) {
         </View>
       ) : null}
 
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-        {tiles.map((tile) => (
-          <Card
-            key={tile.label}
-            theme={theme}
-            style={{ flexBasis: wide ? "22%" : "45%", flexGrow: 1, padding: 14, gap: 2 }}
-          >
-            <Text style={{ color: theme.muted, fontSize: 12, fontWeight: "600" }}>{tile.label}</Text>
-            <Text style={{ color: theme.text, fontSize: 24, lineHeight: 30, fontFamily: DISPLAY_BOLD }}>
-              {tile.value}
-            </Text>
-            {tile.detail ? <Text style={{ color: theme.muted, fontSize: 12 }}>{tile.detail}</Text> : null}
-          </Card>
-        ))}
-      </View>
-
       <SourceNotice theme={theme} analysis={analysis} />
+
+      {/* What it scores and whether it holds up come first; everything else is a list to look things up in. */}
+      <Card theme={theme} style={{ padding: 0, gap: 0 }}>
+        <View style={{ flexDirection: "row" }}>
+          {headlines.map((card, index) => (
+            <View
+              key={card.label}
+              accessible
+              accessibilityLabel={`${card.label}: ${card.value}. ${card.detail}`}
+              style={{
+                flex: 1,
+                minWidth: 0,
+                padding: 16,
+                gap: 2,
+                borderLeftWidth: index ? 1 : 0,
+                borderColor: theme.line,
+              }}
+            >
+              <Text style={{ color: theme.muted, fontSize: 14, fontWeight: "600" }}>{card.label}</Text>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                style={{
+                  color: card.warn ? theme.warning : theme.text,
+                  fontSize: 52,
+                  lineHeight: 58,
+                  fontFamily: DISPLAY_BOLD,
+                }}
+              >
+                {card.value}
+              </Text>
+              <Text style={{ color: theme.muted, fontSize: 13 }}>{card.detail}</Text>
+            </View>
+          ))}
+        </View>
+        <View style={{ flexDirection: wide ? "row" : "column", flexWrap: "wrap" }}>
+          {facts.map((fact) => (
+            <View
+              key={fact.label}
+              accessible
+              accessibilityLabel={`${fact.label}: ${fact.value}. ${fact.detail}`}
+              style={{
+                width: wide ? "50%" : "100%",
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 12,
+                minHeight: 52,
+                paddingHorizontal: 16,
+                paddingVertical: 8,
+                borderTopWidth: 1,
+                borderColor: theme.line,
+              }}
+            >
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={{ color: theme.text, fontSize: 15, fontWeight: "600" }}>{fact.label}</Text>
+                {fact.detail ? <Text style={{ color: theme.muted, fontSize: 13 }}>{fact.detail}</Text> : null}
+              </View>
+              <Text style={{ color: theme.text, fontSize: 24, lineHeight: 28, fontFamily: DISPLAY_BOLD }}>
+                {fact.value}
+              </Text>
+            </View>
+          ))}
+        </View>
+      </Card>
 
       <Section theme={theme} title="Robot">
         <Card theme={theme}>

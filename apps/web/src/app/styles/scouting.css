@@ -161,11 +161,6 @@
   gap: 14px;
   align-items: start;
 }
-.sc-pick-side {
-  display: grid;
-  gap: 14px;
-  min-width: 0;
-}
 .sc-pick {
   display: flex;
   flex-direction: column;
@@ -227,12 +222,10 @@
     box-shadow 0.12s;
 }
 .sc-robot.red {
-  background: radial-gradient(120% 120% at 0% 0%, #ff6b7e, #e0233d);
-  box-shadow: 0 10px 22px -14px rgb(224 35 61 / 0.8);
+  background: var(--sp-solidRed);
 }
 .sc-robot.blue {
-  background: radial-gradient(120% 120% at 100% 0%, #6c95ff, #1f55e6);
-  box-shadow: 0 10px 22px -14px rgb(31 85 230 / 0.8);
+  background: var(--sp-solidBlue);
 }
 .sc-robot:hover {
   filter: brightness(1.06);
@@ -332,6 +325,40 @@
 }
 
 /* manual setup */
+.sc-manual-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: rgb(var(--sp-textMuted));
+  font-size: 0.875rem;
+  text-align: left;
+  cursor: pointer;
+}
+.sc-manual-toggle b {
+  font-weight: 650;
+  color: rgb(var(--sp-text));
+}
+.sc-manual-toggle svg {
+  flex: none;
+}
+.sc-manual-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.sc-manual-form {
+  display: grid;
+  gap: 14px;
+  max-width: 640px;
+  padding-top: 10px;
+}
+.sc-panel.sc-manual {
+  padding-block: 8px;
+}
 .sc-manual-row {
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
@@ -368,11 +395,11 @@
   color: rgb(var(--sp-blueText));
 }
 .sc-alliance-toggle button.red.on {
-  background: radial-gradient(120% 120% at 0% 0%, #ff6b7e, #e0233d);
+  background: var(--sp-solidRed);
   color: #fff;
 }
 .sc-alliance-toggle button.blue.on {
-  background: radial-gradient(120% 120% at 100% 0%, #6c95ff, #1f55e6);
+  background: var(--sp-solidBlue);
   color: #fff;
 }
 .sc-team-results {
@@ -428,8 +455,7 @@
 
 @media (min-width: 901px) {
   .sc-pick-layout {
-    grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr);
-    gap: 16px;
+    gap: 14px;
   }
   .sc-pick {
     padding: 22px;
@@ -439,18 +465,18 @@
     font-size: 3rem;
   }
   .sc-robot {
-    min-height: 128px;
-    padding: 14px 16px;
+    min-height: 168px;
+    padding: 16px 18px;
     border-radius: 20px;
   }
   .sc-robot-station {
-    font-size: 0.7812rem;
+    font-size: 0.9375rem;
   }
   .sc-robot-number {
-    font-size: 2.375rem;
+    font-size: 3.5rem;
   }
   .sc-robot-name {
-    font-size: 0.8125rem;
+    font-size: 0.9375rem;
   }
 }
 
