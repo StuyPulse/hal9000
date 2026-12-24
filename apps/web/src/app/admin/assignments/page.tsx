@@ -2,13 +2,12 @@ import { getEventTeamRemaps } from "@/lib/event-team-remaps";
 import { eventTeamNumber } from "@/lib/tba-team-identity";
 import Link from "next/link";
 import { AppShell, PageHeader } from "@/components/app-shell";
+import { AssignmentEditor, PrescoutAssignmentEditor } from "@/components/admin/assignment-editors";
 import {
-  AssignmentEditor,
   ClearEventAssignmentsForm,
   GenerateAssignmentsForm,
-  PrescoutAssignmentEditor,
   ScoutAssignmentRosters,
-} from "@/components/admin-forms";
+} from "@/components/admin/assignment-rosters";
 import { LocalDateTime } from "@/components/local-date-time";
 import { AccessNeeded, AdminStat } from "@/components/admin-ui";
 import { AppSelect } from "@/components/app-select";

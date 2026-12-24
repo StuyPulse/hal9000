@@ -1,6 +1,6 @@
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { createClient } from "@/lib/supabase/server";
-import { FormPublisher } from "@/components/admin-forms";
+import { FormPublisher } from "@/components/admin/form-publisher";
 import { LocalDateTime } from "@/components/local-date-time";
 
 export default async function FormsPage() {

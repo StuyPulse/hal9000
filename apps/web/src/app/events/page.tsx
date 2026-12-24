@@ -8,7 +8,7 @@ import {
   EventDateTile,
   SetActiveEventForm,
   TbaImportForm,
-} from "@/components/admin-forms";
+} from "@/components/admin/event-forms";
 import { LocalDateTime } from "@/components/local-date-time";
 import { redirect } from "next/navigation";
 import { eventKeyYear, isArchivedEvent } from "@wildcard/shared/src/seasons";

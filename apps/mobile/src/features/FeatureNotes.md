@@ -1,4 +1,4 @@
-# Feature notes: ManualScouting / StrategyViews
+# Feature notes: ManualScouting / strategy
 
 Honest record of what these screens can and cannot do. Source semantics are in `docs/mobile-feature-matrix.md`.
 
@@ -45,7 +45,7 @@ Honest record of what these screens can and cannot do. Source semantics are in `
 | --- | --- | --- |
 | Strategy drawing | `StrategyCanvas.tsx`, match strategy | Loads the viewer's `bundle.strategyDrawings` row; strokes are normalized 0..1 `{color, points}` (same as the website); flip view; save via `saveStrategyDrawing`, which queues locally first (one revision per save, `core/strategy-queue.ts`), replays on sync, never retires a newer revision, and is overlaid onto refreshed bundles. Demo never uploads. |
 | Picklist history | `picklist.ts` `groupRevisions/describeChange/planRestore` | Sessions = same actor within 5 minutes; restore walks back through newer sessions and writes full states per team. |
-| Tier/tag management | `StrategyViews.tsx` picklist | Add (name <= 48, hex colour, unique), reorder tiers by swapping `sort_order`, delete. Tier delete moves its teams first and rolls them back if the delete is refused. |
+| Tier/tag management | `strategy/PicklistView.tsx` | Add (name <= 48, hex colour, unique), reorder tiers by swapping `sort_order`, delete. Tier delete moves its teams first and rolls them back if the delete is refused. |
 | Robot profile | team profile | Chips shown only for admin/developer. |
 | Official stats | `stats.ts` | `matchOutcome` treats -1 scores as pending; `teamRecord`, `officialFuelAverages` (alliance hub totals), `officialClimb` (per-robot slot). |
 

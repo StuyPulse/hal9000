@@ -2,7 +2,7 @@ import { getEventTeamRemaps } from "@/lib/event-team-remaps";
 import { eventTeamNumber } from "@/lib/tba-team-identity";
 import Link from "next/link";
 import { AppShell, PageHeader } from "@/components/app-shell";
-import { GenerateAssignmentsForm } from "@/components/admin-forms";
+import { GenerateAssignmentsForm } from "@/components/admin/assignment-rosters";
 import { LiveRefresh } from "@/components/live-refresh";
 import { ScheduleOfflineCache } from "@/components/schedule-offline-cache";
 import { createClient } from "@/lib/supabase/server";

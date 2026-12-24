@@ -1,5 +1,5 @@
 import { AppShell, PageHeader } from "@/components/app-shell";
-import { InviteMemberForm, OrganizationMemberList } from "@/components/admin-forms";
+import { InviteMemberForm, OrganizationMemberList } from "@/components/admin/member-forms";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { AccessNeeded } from "@/components/admin-ui";

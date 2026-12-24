@@ -1,6 +1,6 @@
 import React from "react";
 import { Stack, useLocalSearchParams } from "expo-router";
-import { StrategyScreen } from "../../src/features/StrategyViews";
+import { StrategyScreen } from "../../src/features/strategy/StrategyScreen";
 export default function Strategy() {
   const { mode } = useLocalSearchParams<{ mode: string }>();
   const selected = (["summary", "compare", "picklist", "strategy"].includes(mode) ? mode : "summary") as
