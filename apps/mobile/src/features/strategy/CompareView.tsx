@@ -1,4 +1,4 @@
-import { formatTeamStat, hasComparableValue } from "@wildcard/shared/src/seasons";
+import { formatTeamStat, hasComparableValue, withExtraColumns } from "@wildcard/shared/src/seasons";
 import React, { useMemo, useState } from "react";
 import { Image, Pressable, View } from "react-native";
 import { Text } from "../../components/AppText";
@@ -114,7 +114,10 @@ export function CompareView({ analysis, theme }: { analysis: Analysis; theme: Pa
   const stats = useStatsByTeam(analysis, "competitive");
   const [selected, setSelected] = useState<string[]>([]);
   const [picking, setPicking] = useState(true);
-  const groups = useMemo(() => metricGroups(analysis.season.stats.compareGroups), [analysis.season]);
+  const groups = useMemo(
+    () => metricGroups(withExtraColumns(analysis.season.stats.compareGroups, analysis.extraColumns)),
+    [analysis.season, analysis.extraColumns],
+  );
   const [group, setGroup] = useState(groups[0].id);
   const active = groups.find((item) => item.id === group) ?? groups[0];
   const officialValues = useMemo(

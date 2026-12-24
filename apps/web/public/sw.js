@@ -49,7 +49,7 @@ function fetchWithin(request, milliseconds) {
 /** Forms are for one robot, so their saved copies must match the whole URL, query included. */
 function savedPage(request) {
   const url = new URL(request.url);
-  const forOneRobot = /^\/scout\/(match\/|manual|pit|pre-scout|global)/.test(url.pathname);
+  const forOneRobot = /^\/scout\/(match\/(?!any)|manual|pit|pre-scout|global)/.test(url.pathname);
   return caches
     .match(request, { cacheName: SCHEDULE_CACHE })
     .then(
@@ -57,6 +57,21 @@ function savedPage(request) {
         exact ??
         (forOneRobot ? undefined : caches.match(request, { cacheName: SCHEDULE_CACHE, ignoreSearch: true })),
     );
+}
+
+/** With no saved copy of this robot's form, open the saved form that works for any robot. */
+async function savedFormFor(request) {
+  const url = new URL(request.url);
+  if (url.searchParams.has("edit")) return undefined;
+  const cache = await caches.open(SCHEDULE_CACHE);
+  const match = url.pathname.match(/^\/scout\/match\/([^/]+)\/?$/)?.[1];
+  if (match && match !== "any") {
+    if (!(await cache.match("/scout/match/any"))) return undefined;
+    if (match !== "manual") url.searchParams.set("m", match);
+    return Response.redirect(`/scout/match/any?${url.searchParams}`);
+  }
+  const other = url.pathname.match(/^\/scout\/(?:pit|pre-scout)(?=\/?$)/)?.[0];
+  return other && url.search && (await cache.match(other)) ? Response.redirect(other) : undefined;
 }
 
 const offlinePage = () =>
@@ -75,10 +90,12 @@ async function navigate(event) {
   const slow = new Promise((resolve) => setTimeout(resolve, NETWORK_WAIT_MS, "slow"));
   const first = await Promise.race([network, slow]).catch(() => "failed");
   if (first instanceof Response) return first;
-  const saved = await savedPage(request);
+  const saved = (await savedPage(request)) ?? (await savedFormFor(request));
   if (saved) return saved;
   if (first === "failed") return offlinePage();
-  return network.catch(async () => (await savedPage(request)) ?? offlinePage());
+  return network.catch(
+    async () => (await savedPage(request)) ?? (await savedFormFor(request)) ?? offlinePage(),
+  );
 }
 
 self.addEventListener("fetch", (event) => {

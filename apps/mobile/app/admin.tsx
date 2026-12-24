@@ -234,7 +234,7 @@ export default function Admin() {
           "Rosters",
           "Prescout",
           "Events",
-          "Forms",
+          "Questions",
           "Users",
           "Email access",
           "TBA import",
@@ -258,7 +258,9 @@ export default function Admin() {
       )}
       {task === "Teams" && (
         <View style={{ gap: 12 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+          <View
+            style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 16 }}
+          >
             <Text style={{ color: theme.text, fontSize: 20, fontWeight: "800" }}>
               {bundle.teams.length} teams
             </Text>

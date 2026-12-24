@@ -16,7 +16,6 @@ import {
   aliasInput,
   resultInput,
   rosterInput,
-  editableFormSchema,
   planAssignments,
   assertSetupIdentity,
   eventTeamNumberFromInput,
@@ -28,6 +27,7 @@ import {
   assertAssignableRole,
 } from "./setup-model";
 import { apiRequest } from "./mobile-api";
+import { extraFormSchema, type EntryKind, type FormDefinition } from "@wildcard/shared";
 
 // Setup changes are intentional online actions, not background-replayed mutations.
 // Persist the attempted operation first so failures remain recoverable on this device.
@@ -408,32 +408,48 @@ export async function setNativeRole(viewer: Viewer, input: unknown) {
     await apiRequest("/api/mobile/admin/members", "PATCH", v, identity);
   });
 }
-export async function publishNativeForm(viewer: Viewer, input: unknown) {
-  const form = editableFormSchema.parse(input);
-  await setupWrite(viewer, "publish-form", form, async () => {
+/** Publish one form's extra questions, or take them all off with null. The website does the same in members-forms.ts. */
+export async function publishExtraForm(viewer: Viewer, kind: EntryKind, input: FormDefinition | null) {
+  const form = input && extraFormSchema.parse(input);
+  await setupWrite(viewer, "publish-form", { kind, form }, async () => {
     const c = requireClient();
-    const { data: latest, error: readError } = await c
+    let publishedId: string | null = null;
+    if (form) {
+      const { data: latest, error: readError } = await c
+        .from("form_definitions")
+        .select("version")
+        .eq("organization_id", viewer.organizationId)
+        .eq("name", form.title)
+        .order("version", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (readError) throw readError;
+      publishedId = Crypto.randomUUID();
+      const { data, error } = await c
+        .from("form_definitions")
+        .insert({
+          id: publishedId,
+          organization_id: viewer.organizationId,
+          name: form.title,
+          version: (latest?.version ?? 0) + 1,
+          schema_json: form,
+          is_active: true,
+          form_type: kind,
+        })
+        .select("id");
+      if (error) throw error;
+      if (data?.length !== 1) throw Error("The server did not publish the questions.");
+    }
+    let archive = c
       .from("form_definitions")
-      .select("version")
+      .update({ is_active: false })
       .eq("organization_id", viewer.organizationId)
-      .eq("name", form.title)
-      .order("version", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (readError) throw readError;
-    const { data, error } = await c
-      .from("form_definitions")
-      .insert({
-        id: Crypto.randomUUID(),
-        organization_id: viewer.organizationId,
-        name: form.title,
-        version: (latest?.version ?? 0) + 1,
-        schema_json: form,
-        is_active: true,
-      })
-      .select("id");
-    if (error) throw error;
-    if (data?.length !== 1) throw Error("The server did not publish the form.");
+      .eq("form_type", kind)
+      .eq("is_active", true);
+    if (publishedId) archive = archive.neq("id", publishedId);
+    const { error: archiveError } = await archive;
+    // Scouts already get the newest version, so a leftover older one only matters when removing them all.
+    if (archiveError && !publishedId) throw archiveError;
   });
 }
 export async function saveRoster(viewer: Viewer, name: string, id?: string) {

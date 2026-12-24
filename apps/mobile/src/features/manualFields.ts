@@ -16,7 +16,7 @@ import {
   type ManualFormKind,
   type ManualMultiChoiceField,
 } from "@wildcard/shared/src/seasons/manual-form-types";
-import { CURRENT_SEASON } from "@wildcard/shared/src/seasons";
+import { CURRENT_SEASON, EXTRA_ANSWERS_KEY } from "@wildcard/shared/src/seasons";
 import type { Payload } from "../core/types";
 
 export type ManualKind = ManualFormKind;
@@ -116,5 +116,5 @@ export function unknownKeys(
   form: ManualFormDefinition = CURRENT_SEASON.manualForms[kind],
 ) {
   const known = manualFormKeys(form);
-  return Object.keys(payload).filter((key) => !known.has(key));
+  return Object.keys(payload).filter((key) => key !== EXTRA_ANSWERS_KEY && !known.has(key));
 }

@@ -1,82 +1,90 @@
 "use server";
 import { z } from "zod";
 import { isAuthorizedEmail } from "@/lib/auth/authorized-email-server";
-import { CURRENT_SEASON, formDefinitionSchema, organizationRoleSchema } from "@wildcard/shared";
+import {
+  CURRENT_SEASON,
+  EXTRA_FORM_NAMES,
+  cleanQuestions,
+  extraFormSchema,
+  formFieldSchema,
+  organizationRoleSchema,
+  type EntryKind,
+  type ExtraQuestion,
+} from "@wildcard/shared";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { revalidatePath } from "next/cache";
 import { adminContext, type ActionState } from "@/lib/admin/shared";
 import { SiteUrlError, siteOrigin } from "@/lib/auth/site-url";
 
-type AdminSupabase = Awaited<ReturnType<typeof adminContext>>["supabase"];
-/** Publishes a new match-form version and archives every other match-form version, so exactly one stays active. */
-async function publishMatchFormVersion(
-  supabase: AdminSupabase,
-  organizationId: string,
-  title: string,
-  schema: unknown,
-): Promise<ActionState> {
-  const { data: latest } = await supabase
-    .from("form_definitions")
-    .select("version")
-    .eq("organization_id", organizationId)
-    .eq("name", title)
-    .order("version", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  const version = (latest?.version ?? 0) + 1;
-  const { data: created, error } = await supabase
-    .from("form_definitions")
-    .insert({
-      organization_id: organizationId,
-      name: title,
-      version,
-      schema_json: schema,
-      is_active: true,
-      form_type: "match",
-    })
-    .select("id")
-    .single();
-  if (error || !created) return { error: "Couldn’t publish the form." };
-  const { error: archiveError } = await supabase
-    .from("form_definitions")
-    .update({ is_active: false })
-    .eq("organization_id", organizationId)
-    .eq("form_type", "match")
-    .eq("is_active", true)
-    .neq("id", created.id);
-  revalidatePath("/admin/forms");
-  return archiveError
-    ? { error: `Published ${title} v${version}, but older versions could not be archived.` }
-    : { success: `Published ${title} v${version}. Older versions were archived.` };
-}
+const extraQuestionsInput = z.object({
+  kind: z.enum(["match", "pit", "pre_scout"]),
+  questions: z.array(formFieldSchema.extend({ label: z.string().max(160) })),
+});
 
-export async function publishDefaultForm(_: ActionState): Promise<ActionState> {
+/**
+ * Publishes an admin's extra questions for one kind of report. Scouts see the newest active
+ * version; an empty list takes the extra questions off the form. Saved reports never change.
+ */
+export async function publishExtraQuestions(input: {
+  kind: EntryKind;
+  questions: ExtraQuestion[];
+}): Promise<ActionState> {
   try {
+    const parsed = extraQuestionsInput.safeParse(input);
+    if (!parsed.success) return { error: "Those questions are not valid." };
+    const { kind, questions } = parsed.data;
     const { supabase, organizationId } = await adminContext();
-    return await publishMatchFormVersion(
-      supabase,
-      organizationId,
-      CURRENT_SEASON.defaultForm.title,
-      CURRENT_SEASON.defaultForm,
-    );
-  } catch {
-    return { error: "Admin access is required." };
-  }
-}
-
-export async function publishFormDefinition(_: ActionState, formData: FormData): Promise<ActionState> {
-  try {
-    const raw = String(formData.get("schema") ?? "");
-    let json: unknown;
-    try {
-      json = JSON.parse(raw);
-    } catch {
-      return { error: "The form schema must be valid JSON." };
+    let publishedId: string | null = null;
+    if (questions.length) {
+      const name = EXTRA_FORM_NAMES[kind];
+      const form = extraFormSchema.safeParse({
+        kind: "extra",
+        title: name,
+        gameYear: CURRENT_SEASON.year,
+        fields: cleanQuestions(questions),
+      });
+      if (!form.success) return { error: form.error.issues[0]?.message ?? "Those questions are not valid." };
+      const { data: latest, error: readError } = await supabase
+        .from("form_definitions")
+        .select("version")
+        .eq("organization_id", organizationId)
+        .eq("name", name)
+        .order("version", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (readError) return { error: "Couldn’t publish the questions. Check your connection and try again." };
+      const { data: created, error } = await supabase
+        .from("form_definitions")
+        .insert({
+          organization_id: organizationId,
+          name,
+          version: (latest?.version ?? 0) + 1,
+          schema_json: form.data,
+          is_active: true,
+          form_type: kind,
+        })
+        .select("id")
+        .single();
+      if (error || !created)
+        return { error: "Couldn’t publish the questions. Reload the page and try again." };
+      publishedId = created.id;
     }
-    const form = formDefinitionSchema.safeParse(json);
-    if (!form.success) return { error: "The schema needs a title, game year, and valid field definitions." };
-    const { supabase, organizationId } = await adminContext();
-    return await publishMatchFormVersion(supabase, organizationId, form.data.title, form.data);
+    let archive = supabase
+      .from("form_definitions")
+      .update({ is_active: false })
+      .eq("organization_id", organizationId)
+      .eq("form_type", kind)
+      .eq("is_active", true);
+    if (publishedId) archive = archive.neq("id", publishedId);
+    const { error: archiveError } = await archive;
+    revalidatePath("/admin/forms");
+    // Scouts already get the newest version, so a leftover older one only matters when removing them all.
+    if (archiveError && !publishedId) return { error: "Couldn’t remove the questions. Try again." };
+    return {
+      success: questions.length
+        ? `Published ${questions.length} question${questions.length === 1 ? "" : "s"}. Scouts see them the next time they open the form.`
+        : "Extra questions removed. Saved answers are kept.",
+    };
   } catch {
     return { error: "Admin access is required." };
   }

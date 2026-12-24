@@ -17,24 +17,24 @@ are accessed only through the existing server-only `createAdminClient` helper.
 The proxy bypasses cookie-login redirects specifically for `/api/mobile/`; each
 protected route performs its own authorization. JSON body limits are 512 KB.
 
-| Method and path | Request | Response |
-| --- | --- | --- |
-| GET `/api/mobile/capabilities` | none | `apiVersion`, `configured`, `operations`, `limitations` |
-| PATCH `/api/mobile/reports` | `{entry: NativeEntry, expectedUpdatedAt}` | `{entry}` |
-| PATCH `/api/mobile/manual-report` | `{entryId,eventId,teamId,payload,expectedUpdatedAt}` | `{entry}` |
-| DELETE `/api/mobile/reports` | `{entryId,eventId,expectedUpdatedAt}` | `{deleted,alreadyDeleted?,assignmentReopened?,warning?}` |
-| GET `/api/mobile/tba?eventId=UUID` | event query | `{rankings,sortInfo,oprs,apiError}` |
-| PATCH `/api/mobile/robot-profile` | `{eventId,teamId,drivetrain_type,shooter_type}` | `{profile}` |
-| GET `/api/mobile/admin/members` | none | `{members:[{id,name,email,role}]}` |
-| PATCH `/api/mobile/admin/members` | `{userId,role}` | `{role}` |
-| POST `/api/mobile/admin/members` | `{email,role}` | `{invitationSent,roleAssigned,warning?}` |
-| GET `/api/mobile/admin/email-access` | none | `{emails:[{email}]}` |
-| POST `/api/mobile/admin/email-access` | `{email}` | `{authorized,alreadyAuthorized,invitationSent:false}` |
-| POST `/api/mobile/admin/tba-import` | `{eventKey}` | `{eventId,teams,matches,message}` |
-| POST `/api/mobile/admin/activation` | `{eventId}` | `{activeEventId}` |
-| POST `/api/mobile/devices` | `{deviceId,publicKey,name}` | `{registered,deviceId,alreadyRegistered?}` |
-| DELETE `/api/mobile/devices` | `{deviceId}` | `{revoked,deviceId}` |
-| POST `/api/mobile/relay` | `SignedRelayProof` | `{entry,alreadyReceived}` |
+| Method and path                       | Request                                              | Response                                                 |
+| ------------------------------------- | ---------------------------------------------------- | -------------------------------------------------------- |
+| GET `/api/mobile/capabilities`        | none                                                 | `apiVersion`, `configured`, `operations`, `limitations`  |
+| PATCH `/api/mobile/reports`           | `{entry: NativeEntry, expectedUpdatedAt}`            | `{entry}`                                                |
+| PATCH `/api/mobile/manual-report`     | `{entryId,eventId,teamId,payload,expectedUpdatedAt}` | `{entry}`                                                |
+| DELETE `/api/mobile/reports`          | `{entryId,eventId,expectedUpdatedAt}`                | `{deleted,alreadyDeleted?,assignmentReopened?,warning?}` |
+| GET `/api/mobile/tba?eventId=UUID`    | event query                                          | `{rankings,sortInfo,oprs,apiError}`                      |
+| PATCH `/api/mobile/robot-profile`     | `{eventId,teamId,drivetrain_type,shooter_type}`      | `{profile}`                                              |
+| GET `/api/mobile/admin/members`       | none                                                 | `{members:[{id,name,email,role}]}`                       |
+| PATCH `/api/mobile/admin/members`     | `{userId,role}`                                      | `{role}`                                                 |
+| POST `/api/mobile/admin/members`      | `{email,role}`                                       | `{invitationSent,roleAssigned,warning?}`                 |
+| GET `/api/mobile/admin/email-access`  | none                                                 | `{emails:[{email}]}`                                     |
+| POST `/api/mobile/admin/email-access` | `{email}`                                            | `{authorized,alreadyAuthorized,invitationSent:false}`    |
+| POST `/api/mobile/admin/tba-import`   | `{eventKey}`                                         | `{eventId,teams,matches,message}`                        |
+| POST `/api/mobile/admin/activation`   | `{eventId}`                                          | `{activeEventId}`                                        |
+| POST `/api/mobile/devices`            | `{deviceId,publicKey,name}`                          | `{registered,deviceId,alreadyRegistered?}`               |
+| DELETE `/api/mobile/devices`          | `{deviceId}`                                         | `{revoked,deviceId}`                                     |
+| POST `/api/mobile/relay`              | `SignedRelayProof`                                   | `{entry,alreadyReceived}`                                |
 
 Errors are JSON `{error,code}` with HTTP 401/403/404/409/422/503 as appropriate.
 Never treat 404 from an undeployed route, missing migrations, or 503 as permission

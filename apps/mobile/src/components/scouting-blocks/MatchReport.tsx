@@ -6,6 +6,15 @@ import { Text } from "../AppText";
 import { Button, Choice, DISPLAY_BOLD, Input, Section, Status, TeamTag } from "../ui";
 import { useApp } from "../../core/context";
 import { friendlyError } from "../../core/friendly-error";
+import {
+  EXTRA_ANSWERS_KEY,
+  activeExtraQuestions,
+  finishExtraAnswers,
+  missingExtraAnswers,
+  readExtraAnswers,
+  seasonForEvent,
+  type ExtraAnswer,
+} from "@wildcard/shared/src/seasons";
 import { staleAcknowledgedCopy } from "../../core/sync-model";
 import type { Palette, Payload } from "../../core/types";
 
@@ -103,14 +112,31 @@ export function useMatchDraft(
     saveTimer.current = setTimeout(persist, 400);
   };
   const set = (key: string, value: unknown) => change({ ...latest.current!, [key]: value });
+  const extraQuestions = activeExtraQuestions(
+    bundle?.forms ?? [],
+    "match",
+    seasonForEvent(bundle?.event).year,
+  );
+  const changeExtra = (update: (answers: readonly ExtraAnswer[]) => ExtraAnswer[]) =>
+    set(EXTRA_ANSWERS_KEY, update(readExtraAnswers(latest.current)));
   // Background autosave must never block Submit: the final save writes the latest values anyway.
   const submit = async () => {
     if (submitting) return;
+    const answers = readExtraAnswers(latest.current),
+      noShow = latest.current?.no_show === true;
+    const missing = noShow ? null : missingExtraAnswers(extraQuestions, answers);
+    if (missing) {
+      setError(missing);
+      return;
+    }
+    const { [EXTRA_ANSWERS_KEY]: _, ...rest } = normalize(latest.current!);
+    const extra = noShow ? [] : finishExtraAnswers(extraQuestions, answers, { newReport: !editing });
+    const final: Payload = extra.length ? { ...rest, [EXTRA_ANSWERS_KEY]: extra } : rest;
     setSubmitting(true);
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = null;
     try {
-      await saveDraft(id, normalize(latest.current!), true);
+      await saveDraft(id, final, true);
       setSaving(false);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
       if (editing && router.canGoBack()) router.back();
@@ -134,6 +160,8 @@ export function useMatchDraft(
     change,
     set,
     submit,
+    extraQuestions,
+    changeExtra,
   };
 }
 

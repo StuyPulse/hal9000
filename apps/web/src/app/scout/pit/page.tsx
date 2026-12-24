@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getViewerContext } from "@/lib/viewer-context";
 import { notFound } from "next/navigation";
+import { getExtraQuestionForms } from "@/lib/extra-questions";
 import { PitScoutingTabs } from "./pit-scouting-tabs";
 
 export default async function PitPage({
@@ -62,13 +63,16 @@ export default async function PitPage({
     notFound();
   const returnTo =
     requestedReturnTo?.startsWith("/") && !requestedReturnTo.startsWith("//") ? requestedReturnTo : undefined;
+  const season = seasonForEvent(event);
+  const extra = await getExtraQuestionForms(supabase, viewer?.organizationId, season);
 
   return (
     <AppShell active="Pit scouting">
       <PageHeader eyebrow={event?.name ?? "No active event"} title="Pit scouting." />
       {event && viewer?.organizationId ? (
         <PitScoutingTabs
-          seasonId={seasonForEvent(event).id}
+          seasonId={season.id}
+          extraQuestions={extra.pit}
           eventId={event.id}
           organizationId={viewer.organizationId}
           scoutUserId={viewer.userId}

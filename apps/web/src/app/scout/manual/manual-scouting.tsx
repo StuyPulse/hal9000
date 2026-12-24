@@ -1,8 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { seasonById } from "@wildcard/shared/src/seasons";
+import {
+  EXTRA_ANSWERS_KEY,
+  finishExtraAnswers,
+  missingExtraAnswers,
+  readExtraAnswers,
+  seasonById,
+  type ExtraAnswer,
+  type ExtraQuestion,
+} from "@wildcard/shared/src/seasons";
 import { useRouter } from "next/navigation";
+import { ExtraQuestions } from "@/components/scouting-blocks/extra-questions";
 import { SearchableTeamSelect } from "@/components/searchable-team-select";
 import {
   queueScoutingEntry,
@@ -26,6 +35,7 @@ function initialPayloadValue(value: Record<string, unknown> | undefined): Payloa
 
 export function ManualScouting({
   seasonId,
+  extraQuestions = [],
   eventId,
   organizationId,
   scoutUserId,
@@ -39,6 +49,7 @@ export function ManualScouting({
   returnTo,
 }: {
   seasonId: string;
+  extraQuestions?: ExtraQuestion[];
   eventId: string;
   organizationId: string;
   scoutUserId: string;
@@ -56,6 +67,7 @@ export function ManualScouting({
   const router = useRouter();
   const [teamId, setTeamId] = useState(initialTeamId);
   const [payload, setPayload] = useState<Payload>(() => initialPayloadValue(initialPayload));
+  const [extraAnswers, setExtraAnswers] = useState<ExtraAnswer[]>(() => readExtraAnswers(initialPayload));
   const [message, setMessage] = useState("");
   const [messageIsError, setMessageIsError] = useState(false);
   const [entryId, setEntryId] = useState(
@@ -67,6 +79,7 @@ export function ManualScouting({
   const resetForNewReport = (nextMessage: string) => {
     setTeamId("");
     setPayload({});
+    setExtraAnswers([]);
     setEntryId(crypto.randomUUID());
     setMessage(nextMessage);
   };
@@ -77,6 +90,10 @@ export function ManualScouting({
     setMessageIsError(true);
     if (!teamId) return setMessage("Choose a team.");
     if (!entryId || !organizationId || !scoutUserId) return setMessage("Sign in again before submitting.");
+    const missing = missingExtraAnswers(extraQuestions, extraAnswers);
+    if (missing) return setMessage(missing);
+    const extra = finishExtraAnswers(extraQuestions, extraAnswers, { newReport: !editingEntryId });
+    const fullPayload = { ...payload, ...(extra.length ? { [EXTRA_ANSWERS_KEY]: extra } : {}) };
     const entry = {
       id: entryId,
       organization_id: organizationId,
@@ -87,7 +104,7 @@ export function ManualScouting({
       scout_user_id: scoutUserId,
       entry_type: type,
       form_version: form.formVersion,
-      payload,
+      payload: fullPayload,
       status: "submitted" as const,
       submitted_at: new Date().toISOString(),
     };
@@ -95,8 +112,13 @@ export function ManualScouting({
     try {
       const { error, shouldQueue } = editingEntryId
         ? {
-            error: (await updateManualScoutingEntry({ entryId: editingEntryId, entryType: type, payload }))
-              .error,
+            error: (
+              await updateManualScoutingEntry({
+                entryId: editingEntryId,
+                entryType: type,
+                payload: fullPayload,
+              })
+            ).error,
             shouldQueue: false,
           }
         : await tryUpsertScoutingEntry(entry);
@@ -199,6 +221,12 @@ export function ManualScouting({
           <ManualFields form={form} fieldArt={season.fieldArt} payload={payload} setPayload={setPayload} />
         </div>
       </div>
+      <ExtraQuestions
+        questions={extraQuestions}
+        answers={extraAnswers}
+        onChange={setExtraAnswers}
+        disabled={saving}
+      />
       <div className="sc-action-dock">
         {message && (
           <p

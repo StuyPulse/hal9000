@@ -1,7 +1,14 @@
 // Grouped, human-readable view of a saved report payload for the report detail screen.
 // Pure so it can be tested; the raw JSON stays available next to it.
 import type { Payload } from "../core/types";
-import { CURRENT_SEASON, startingSpotLabel, type Season } from "@wildcard/shared/src/seasons";
+import {
+  CURRENT_SEASON,
+  EXTRA_ANSWERS_KEY,
+  extraAnswerText,
+  readExtraAnswers,
+  startingSpotLabel,
+  type Season,
+} from "@wildcard/shared/src/seasons";
 import { reviewRows, splitPayload, unknownKeys } from "./manualFields";
 import { breakageIssues, manualMatchLabel, record } from "./stats";
 
@@ -23,6 +30,7 @@ const short = (value: unknown): string => {
 };
 
 const MATCH_KNOWN = new Set([
+  EXTRA_ANSWERS_KEY,
   "no_show",
   "starting_spot",
   "starting_spot_confirmed",
@@ -45,6 +53,15 @@ export function reportGroups(
   teamName: (id: string) => string = (id) => id,
   season: Season = CURRENT_SEASON,
 ): DetailGroup[] {
+  const answers = readExtraAnswers(payload);
+  const extraGroup: DetailGroup[] = answers.length
+    ? [
+        {
+          title: "Extra questions",
+          rows: answers.map((answer) => ({ label: answer.label, value: extraAnswerText(answer) })),
+        },
+      ]
+    : [];
   if (entryType === "pit" || entryType === "pre_scout") {
     const kind = entryType;
     const { fields } = splitPayload(payload);
@@ -73,7 +90,7 @@ export function reportGroups(
             ? "Saved"
             : "Not recorded",
       });
-    return groups;
+    return [...groups, ...extraGroup];
   }
   const manual = payload.manual_match ? manualMatchLabel(record(payload.manual_match)) : null;
   const noShow = payload.no_show === true;
@@ -131,6 +148,7 @@ export function reportGroups(
       })),
     ],
   });
+  groups.push(...extraGroup);
   groups.push({ title: "Notes", rows: [{ label: "Comments", value: text(payload.comments) }] });
   const extra = Object.keys(payload).filter(
     (key) =>

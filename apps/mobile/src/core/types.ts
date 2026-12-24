@@ -103,7 +103,14 @@ export type EventBundle = {
   teams: Team[];
   matches: Match[];
   assignments: Assignment[];
-  forms: { id: string; version: number; name: string; definition: FormDefinition }[];
+  forms: {
+    id: string;
+    version: number;
+    name: string;
+    /** match, pit or pre_scout; missing on packages downloaded by older builds. */
+    form_type?: string;
+    definition: FormDefinition;
+  }[];
   entries: NativeEntry[];
   photos: PhotoRecord[];
   rankings: PicklistRanking[];

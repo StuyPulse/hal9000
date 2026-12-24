@@ -10,6 +10,7 @@ import { notFound } from "next/navigation";
 import { seasonForEvent } from "@wildcard/shared/src/seasons";
 import { SeasonMatchForm } from "@/components/scouting-blocks/match-forms";
 import { manualMatchLabel } from "@/lib/match-label";
+import { getExtraQuestionForms } from "@/lib/extra-questions";
 
 const stageNames: Record<string, string> = {
   qualification: "Qualification",
@@ -205,6 +206,8 @@ export default async function ManualMatchFormPage({
   const returnTo =
     requestedReturnTo?.startsWith("/") && !requestedReturnTo.startsWith("//") ? requestedReturnTo : undefined;
   if (!viewer?.organizationId) notFound();
+  const season = seasonForEvent(event);
+  const extra = await getExtraQuestionForms(supabase, viewer.organizationId, season);
   return (
     <AppShell active="Scout">
       <PageHeader
@@ -212,7 +215,8 @@ export default async function ManualMatchFormPage({
         title={`${team ? eventTeamNumber(team.team_number, remaps) : "—"} · ${team?.name}`}
       />
       <SeasonMatchForm
-        seasonId={seasonForEvent(event).id}
+        seasonId={season.id}
+        extraQuestions={extra.match}
         eventId={event.id}
         organizationId={viewer.organizationId}
         scoutUserId={viewer.userId}

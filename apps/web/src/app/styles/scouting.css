@@ -2221,3 +2221,174 @@ body:has(.sc-action-dock) .offline-banner {
     min-height: 44px;
   }
 }
+
+/* Extra questions an admin added */
+fieldset.sc-section.xq {
+  gap: 18px;
+  margin: 0;
+  padding: 16px;
+  border: 0;
+}
+.xq-item {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.xq-item .field-hint {
+  margin: 0;
+}
+.xq-label {
+  font-size: 1rem;
+  font-weight: 600;
+}
+.xq-label em {
+  margin-left: 6px;
+  font-size: 0.8125rem;
+  font-style: normal;
+  font-weight: 550;
+  color: rgb(var(--sp-textMuted));
+}
+.xq-item textarea {
+  width: 100%;
+}
+.xq-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+.xq-choices.boolean {
+  grid-template-columns: 1fr 1fr;
+}
+.xq-choices.rating {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.xq-choices button {
+  min-height: 52px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 14px;
+  background: rgb(var(--sp-elevated));
+  color: rgb(var(--sp-text));
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.xq-choices button[aria-pressed="true"] {
+  background: rgb(var(--sp-text));
+  color: rgb(var(--sp-surface));
+}
+.xq:disabled {
+  opacity: 0.5;
+}
+
+/* Offline readiness */
+.off-ready {
+  margin-bottom: 14px;
+}
+.off-checks {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.off-checks li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  border-top: 1px solid rgb(var(--sp-border));
+}
+.off-checks svg {
+  flex: none;
+}
+.off-checks .ok,
+.off-line.ready svg {
+  color: rgb(var(--sp-success));
+}
+.off-checks .todo,
+.off-line svg {
+  color: rgb(var(--sp-warningText));
+}
+.off-checks span {
+  flex: 1;
+  min-width: 0;
+  font-weight: 550;
+}
+.off-checks small {
+  color: rgb(var(--sp-textMuted));
+  font-variant-numeric: tabular-nums;
+}
+.off-drill summary {
+  min-height: 44px;
+  padding-top: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.off-drill ol {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0 0;
+  padding-left: 22px;
+}
+.off-line {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 8px;
+  min-height: 44px;
+  font-weight: 600;
+  color: rgb(var(--sp-textMuted));
+}
+/* A question's text is longer than a built-in counter's name, so phones stack the count under it. */
+.xq .tally-label {
+  font-size: 1rem;
+  color: rgb(var(--sp-text));
+}
+.xq .tally.wide {
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}
+@media (max-width: 640px) {
+  .xq .tally.wide {
+    flex-direction: column;
+  }
+  .xq .tally.wide .tally-tile {
+    min-height: 64px;
+  }
+  .xq .tally.wide .tally-steps {
+    width: 100%;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .xq .tally.wide .tally-steps input[type="text"] {
+    grid-column: auto;
+    width: 100%;
+    min-width: 0;
+  }
+}
+@media (max-width: 400px) {
+  .match-action-bar > button {
+    padding: 0 6px;
+    font-size: 0.875rem;
+  }
+}
+.sc-any-head {
+  max-width: 760px;
+  margin: 0 auto 12px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  color: #fff;
+  background: var(--sp-solidRed);
+}
+.sc-any-head.blue {
+  background: var(--sp-solidBlue);
+}
+.sc-any-head h2 {
+  margin: 0;
+  color: inherit;
+  font-size: 1.5rem;
+}
+.sc-any-head p {
+  margin: 2px 0 0;
+}

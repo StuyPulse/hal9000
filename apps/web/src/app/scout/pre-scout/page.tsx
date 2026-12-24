@@ -5,6 +5,8 @@ import { AppShell, PageHeader } from "@/components/app-shell";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getViewerContext, viewerCanManage } from "@/lib/viewer-context";
 import { notFound } from "next/navigation";
+import { getExtraQuestionForms } from "@/lib/extra-questions";
+import { createClient } from "@/lib/supabase/server";
 import { ManualScouting } from "../manual/manual-scouting";
 
 export default async function PreScoutPage({
@@ -55,12 +57,15 @@ export default async function PreScoutPage({
     notFound();
   const returnTo =
     requestedReturnTo?.startsWith("/") && !requestedReturnTo.startsWith("//") ? requestedReturnTo : undefined;
+  const season = seasonForEvent(event);
+  const extra = await getExtraQuestionForms(await createClient(), viewer?.organizationId, season);
   return (
     <AppShell active="Pre-scouting">
       <PageHeader eyebrow={event?.name ?? "No active event"} title="Pre-scouting." />
       {event && viewer?.organizationId ? (
         <ManualScouting
-          seasonId={seasonForEvent(event).id}
+          seasonId={season.id}
+          extraQuestions={extra.pre_scout}
           eventId={event.id}
           organizationId={viewer.organizationId}
           scoutUserId={viewer.userId}

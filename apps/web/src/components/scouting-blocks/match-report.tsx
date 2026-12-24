@@ -1,5 +1,13 @@
-import { useEffect, useState, type ComponentType } from "react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
 import { useRouter } from "next/navigation";
+import {
+  EXTRA_ANSWERS_KEY,
+  finishExtraAnswers,
+  missingExtraAnswers,
+  readExtraAnswers,
+  type ExtraAnswer,
+  type ExtraQuestion,
+} from "@wildcard/shared/src/seasons";
 import { AppSelect } from "@/components/app-select";
 import { SearchableTeamSelect, type TeamOption } from "@/components/searchable-team-select";
 import {
@@ -36,9 +44,16 @@ export type MatchFormProps = {
   /** The viewer's reports for this slot that are already past draft; their IDs are never reused for a new report. */
   submittedEntryIds?: string[];
   initialPayload?: Record<string, unknown>;
+  /** Questions an admin added to the match form. */
+  extraQuestions?: ExtraQuestion[];
   returnTo?: string;
+  /** The page may be an old saved copy, so it cannot know which drafts the server has. */
+  mayBeOutdated?: boolean;
 };
-export type MatchFormBodyProps = Omit<MatchFormProps, "draftEntryId" | "submittedEntryIds"> & {
+export type MatchFormBodyProps = Omit<
+  MatchFormProps,
+  "draftEntryId" | "submittedEntryIds" | "mayBeOutdated"
+> & {
   entryId: string;
   storageKey: string | null;
   initiallySubmitted: boolean;
@@ -92,6 +107,7 @@ export function MatchEntryLoader({
   body: Body,
   draftEntryId,
   submittedEntryIds,
+  mayBeOutdated,
   ...props
 }: MatchFormProps & { body: ComponentType<MatchFormBodyProps> }) {
   const { editingEntryId, scoutUserId, matchId, teamId, manualMatch } = props;
@@ -104,7 +120,7 @@ export function MatchEntryLoader({
         manualStage: manualMatch?.stage,
         manualLabel: manualMatch?.label,
       });
-  const [entryId] = useState(() => {
+  const [entryId, setEntryId] = useState(() => {
     if (typeof window === "undefined") return "";
     const { id } = chooseMatchEntryId({
       editingEntryId,
@@ -116,6 +132,7 @@ export function MatchEntryLoader({
     writeStoredId(storageKey, id);
     return id;
   });
+  const checkedStoredId = useRef(false);
   // A version saved on this device but not uploaded yet is newer than anything the server sent.
   const [queued, setQueued] = useState<{ payload: Record<string, unknown>; submitted: boolean } | null>(null);
   useEffect(() => {
@@ -123,17 +140,25 @@ export function MatchEntryLoader({
     let cancelled = false;
     getQueuedScoutingEntry(entryId)
       .then((entry) => {
-        if (!cancelled && entry?.entry_type === "match")
+        if (cancelled) return;
+        if (entry?.entry_type === "match")
           setQueued({ payload: entry.payload, submitted: entry.status === "submitted" });
+        else if (mayBeOutdated && !checkedStoredId.current) {
+          // This ID may belong to a draft only the server has; saving a blank form under it would erase that draft.
+          const id = crypto.randomUUID();
+          writeStoredId(storageKey, id);
+          setEntryId(id);
+        }
+        checkedStoredId.current = true;
       })
       .catch(() => undefined);
     return () => {
       cancelled = true;
     };
-  }, [entryId, editingEntryId]);
+  }, [entryId, editingEntryId, mayBeOutdated, storageKey]);
   return (
     <Body
-      key={queued ? "queued" : "initial"}
+      key={queued ? "queued" : entryId}
       {...props}
       entryId={entryId}
       storageKey={storageKey}
@@ -160,6 +185,7 @@ export function useMatchReport(props: MatchFormBodyProps, formVersion: number) {
     manualMatch,
     editingEntryId,
     initialPayload = {},
+    extraQuestions = [],
     returnTo,
     entryId,
     storageKey,
@@ -173,6 +199,7 @@ export function useMatchReport(props: MatchFormBodyProps, formVersion: number) {
       : "",
   );
   const [messageIsError, setMessageIsError] = useState(false);
+  const [extraAnswers, setExtraAnswers] = useState<ExtraAnswer[]>(() => readExtraAnswers(initialPayload));
   const [saving, setSaving] = useState(false);
   const [submitted, setSubmitted] = useState(initiallySubmitted);
 
@@ -190,10 +217,21 @@ export function useMatchReport(props: MatchFormBodyProps, formVersion: number) {
       setMessageIsError(true);
       return;
     }
+    const built = buildPayload();
+    const missing = finalize && !built.no_show ? missingExtraAnswers(extraQuestions, extraAnswers) : null;
+    if (missing) {
+      setMessage(missing);
+      setMessageIsError(true);
+      return;
+    }
+    const extra = built.no_show
+      ? []
+      : finishExtraAnswers(extraQuestions, extraAnswers, { newReport: finalize && !editingEntryId });
     setSaving(true);
     const existingManualMatch = asRecord(initialPayload.manual_match);
     const payload = {
-      ...buildPayload(),
+      ...built,
+      ...(extra.length ? { [EXTRA_ANSWERS_KEY]: extra } : {}),
       // Keep the original manual label when an automatically linked report is
       // edited from the scheduled-match view.
       report_source: manualMatch || Object.keys(existingManualMatch).length ? "manual" : "scheduled",
@@ -318,6 +356,9 @@ export function useMatchReport(props: MatchFormBodyProps, formVersion: number) {
     messageIsError,
     saving,
     submitted,
+    extraQuestions,
+    extraAnswers,
+    setExtraAnswers,
     save,
   };
 }

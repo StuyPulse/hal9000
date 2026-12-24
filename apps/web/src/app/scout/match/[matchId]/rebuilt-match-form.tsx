@@ -11,6 +11,7 @@ import {
 } from "@/components/scouting-blocks/breakage-block";
 import { CommentsField } from "@/components/scouting-blocks/comments-field";
 import { DefenseBlock } from "@/components/scouting-blocks/defense-block";
+import { ExtraQuestions } from "@/components/scouting-blocks/extra-questions";
 import { FormSection, SectionJumpNav, scrollToSection } from "@/components/scouting-blocks/form-section";
 import {
   allianceTone,
@@ -39,7 +40,6 @@ const jumps = [
   ["sc-teleop", "Teleop"],
   ["sc-defense", "Defense"],
   ["breakage-section", "Breakage"],
-  ["sc-comments", "Notes"],
 ] as const;
 
 const asNumber = (value: unknown, fallback = 0) =>
@@ -123,7 +123,13 @@ function RebuiltMatchBody(props: MatchFormBodyProps) {
 
   return (
     <section className={`sc-form tone-${tone}`}>
-      <SectionJumpNav sections={jumps} />
+      <SectionJumpNav
+        sections={[
+          ...jumps,
+          ...(report.extraQuestions.length ? [["sc-extra", "Extra"] as const] : []),
+          ["sc-comments", "Notes"],
+        ]}
+      />
       <ManualMatchDetails props={props} report={report} />
       <FormSection
         id="sc-start"
@@ -184,6 +190,12 @@ function RebuiltMatchBody(props: MatchFormBodyProps) {
           tags={tags}
         />
       </fieldset>
+      <ExtraQuestions
+        questions={report.extraQuestions}
+        answers={report.extraAnswers}
+        onChange={report.setExtraAnswers}
+        disabled={disabled}
+      />
       <CommentsField value={comments} onChange={setComments} disabled={saving || submitted} />
       <MatchActionDock
         report={report}

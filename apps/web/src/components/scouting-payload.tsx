@@ -3,7 +3,10 @@
 import type { ReactNode } from "react";
 import {
   CURRENT_SEASON,
+  EXTRA_ANSWERS_KEY,
   asObject,
+  extraAnswerText,
+  readExtraAnswers,
   seasonById,
   startingSpotLabel,
   type ReportPhase,
@@ -157,6 +160,7 @@ export function PayloadGrid({
           hasPeriodBreakdown &&
           [...season.report.derivedKeys, "starting_spot_confirmed", "report_source"].includes(key)
         ) &&
+        key !== EXTRA_ANSWERS_KEY &&
         !(key === "no_show" && value === false) &&
         !(key === "robot_broke" && !robotBroke) &&
         !(["breakage_issues", "break_tag", "break_timestamp"].includes(key) && !robotBroke) &&
@@ -165,7 +169,9 @@ export function PayloadGrid({
         !(["defense_level", "defended_teams"].includes(key) && !playedDefense),
     )
     .sort(([firstKey], [secondKey]) => (displayOrder[firstKey] ?? 100) - (displayOrder[secondKey] ?? 100));
-  if (!fields.length) return <p className="muted">No field values were saved for this entry.</p>;
+  const extra = readExtraAnswers(payload);
+  if (!fields.length && !extra.length)
+    return <p className="muted">No field values were saved for this entry.</p>;
   return (
     <dl
       className={compact ? "submission-detail-grid submission-detail-grid-compact" : "submission-detail-grid"}
@@ -192,6 +198,14 @@ export function PayloadGrid({
             ) : (
               <PayloadValue value={value} fieldKey={key} season={season} teamNames={teamNames} />
             )}
+          </dd>
+        </div>
+      ))}
+      {extra.map((answer) => (
+        <div key={`extra-${answer.id}`} className={answer.type === "notes" ? "payload-comments" : undefined}>
+          <dt>{answer.label}</dt>
+          <dd>
+            <span>{extraAnswerText(answer)}</span>
           </dd>
         </div>
       ))}
@@ -299,6 +313,11 @@ export function MatchReportSummary({
             ))}
           </FactLine>
         )}
+        {readExtraAnswers(payload).map((answer) => (
+          <FactLine key={answer.id} label={answer.label}>
+            {extraAnswerText(answer)}
+          </FactLine>
+        ))}
         {comments && <FactLine label="Comments">{comments}</FactLine>}
       </div>
     </div>

@@ -1,4 +1,4 @@
-import { seasonForEvent } from "@wildcard/shared/src/seasons";
+import { seasonForEvent, summarizeExtraAnswers } from "@wildcard/shared/src/seasons";
 import { getEventTeamRemaps } from "@/lib/event-team-remaps";
 import { eventTeamNumber, eventTeamNumberFromInput } from "@/lib/tba-team-identity";
 import { fetchTbaRankings } from "@/lib/tba-event-stats";
@@ -164,13 +164,12 @@ export default async function TeamDetail({
   // Drafts are excluded in the query, so pit, pre-scout and match lists only show submitted reports.
   const submittedEntries = (entries ?? []).filter((entry: any) => entry.entry_type === "match");
   const byType = (type: string) => (entries ?? []).filter((entry: any) => entry.entry_type === type);
-  const stats = calculateScoutStats(
-    selectedMatchReportEntries(
-      competitiveMatchEntries(submittedEntries),
-      (reportSources ?? []).map((source: any) => ({ ...source, team_id: team.id })),
-    ),
-    season,
+  const countedEntries = selectedMatchReportEntries(
+    competitiveMatchEntries(submittedEntries),
+    (reportSources ?? []).map((source: any) => ({ ...source, team_id: team.id })),
   );
+  const stats = calculateScoutStats(countedEntries, season);
+  const extraAnswers = summarizeExtraAnswers(countedEntries.map((entry: any) => entry.payload));
   const teamMatches = ((localMatches ?? []) as LocalMatch[]).filter((match) =>
     [...(match.red_teams ?? []), ...(match.blue_teams ?? [])].includes(team.id),
   );
@@ -358,6 +357,23 @@ export default async function TeamDetail({
               </div>
             ))}
           </section>
+
+          {extraAnswers.length > 0 && (
+            <section className="card st-extra">
+              <h2>Extra questions</h2>
+              <dl>
+                {extraAnswers.map((answer) => (
+                  <div key={answer.id}>
+                    <dt>
+                      {answer.label}
+                      <small>{answer.detail}</small>
+                    </dt>
+                    <dd>{answer.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
 
           <TeamMatchTimeline
             seasonId={season.id}

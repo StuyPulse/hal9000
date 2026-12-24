@@ -12,7 +12,7 @@ import {
   selectedMatchReportEntries,
 } from "@/lib/scouting-stats";
 import { PreScoutTable } from "./pre-scout-table";
-import { seasonForEvent } from "@wildcard/shared/src/seasons";
+import { extraStatColumns, seasonForEvent } from "@wildcard/shared/src/seasons";
 import { SummaryTable } from "./summary-table";
 import { TeamFilterProvider } from "./team-filter";
 import { getCompleteEventMatchReports } from "@/lib/event-match-reports";
@@ -102,6 +102,7 @@ export default async function SummaryPage({ params, searchParams }: PageProps) {
       }),
     };
   });
+  const extraColumns = extraStatColumns(entries.map((entry) => entry.payload));
   const latestPreScout = new Map<string, any>();
   for (const entry of preScoutEntries ?? [])
     if (!latestPreScout.has(entry.team_id)) latestPreScout.set(entry.team_id, entry.payload);
@@ -140,7 +141,8 @@ export default async function SummaryPage({ params, searchParams }: PageProps) {
             eventKey={eventKey}
             seasonId={season.id}
             rows={rows}
-            sort={query.sort ?? "opr"}
+            extraColumns={extraColumns}
+            sort={query.sort ?? season.stats.timeline.headline}
             dir={query.dir === "asc" ? "asc" : "desc"}
           />
         </section>

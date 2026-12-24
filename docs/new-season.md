@@ -78,7 +78,15 @@ See [frc-season-patterns.md](frc-season-patterns.md) for how each game from 2022
 
 - **The production database still has the 2026-only checks.** Apply `supabase/migrations/20261214000000_season_agnostic_payload_checks.sql` before the first 2027 report. Until then the database rejects any starting spot or endgame it doesn't know.
 - **Old app builds don't know new form versions.** Everyone needs the new build before the first event.
-- `form_definitions` (the admin form publisher) stores forms, but no scouting page reads them.
+
+### Extra questions, no code needed
+
+Admins can add up to 12 questions to the end of the match, pit and pre-scout forms, on the site (Admin, Form questions) or in the app (Organization setup, Questions). Use them for anything the season's own form misses. A new game still needs its own match form.
+
+- Each publish adds a version to `form_definitions` for that season. Scouts get the newest one; phones get it on the next event refresh, and saved website pages when they are saved again.
+- Answers are stored in the report as `extra_answers`, with the question's wording, so old reports still read correctly after a question changes.
+- Counts, ratings and yes/no answers become columns on Data and Compare. A report without an answer is left out of the average, not counted as zero.
+- The code is `packages/shared/src/seasons/extra-questions.ts`.
 
 ### What a season module holds
 

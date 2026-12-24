@@ -1,4 +1,4 @@
-import { seasonForEvent, type Season } from "@wildcard/shared/src/seasons";
+import { extraStatColumns, seasonForEvent, type Season, type StatColumn } from "@wildcard/shared/src/seasons";
 import { useMemo } from "react";
 import type { EventBundle, Match, NativeEntry, Team } from "../../core/types";
 import { type BundleExtras, useFeatureApp } from "../common";
@@ -12,6 +12,8 @@ export type Analysis = {
   noStats: ScoutStats;
   matchTypes: Map<string, string>;
   entries: NativeEntry[];
+  /** Questions an admin added, one table column each. */
+  extraColumns: StatColumn[];
   matchesById: Map<string, Match>;
   playedQualification: Set<string>;
   localUnsynced: number;
@@ -41,6 +43,9 @@ export function useAnalysis(): Analysis | null {
       noStats: emptyStats(season),
       matchTypes: new Map(bundle.matches.map((match) => [match.id, match.match_type])),
       entries: submitted,
+      extraColumns: extraStatColumns(
+        submitted.filter((entry) => entry.entry_type === "match").map((entry) => entry.payload),
+      ),
       matchesById: new Map(bundle.matches.map((match) => [match.id, match])),
       playedQualification: played,
       localUnsynced,

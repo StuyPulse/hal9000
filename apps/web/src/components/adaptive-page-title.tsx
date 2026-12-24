@@ -26,7 +26,7 @@ function pageName(pathname: string) {
   if (pathname.includes("/scout/global")) return "Global notes";
   if (pathname === "/submissions") return "Reports";
   if (pathname.includes("/admin/assignments")) return "Assignments";
-  if (pathname.includes("/admin/forms")) return "Form versions";
+  if (pathname.includes("/admin/forms")) return "Form questions";
   if (pathname.includes("/admin/users")) return "Users and roles";
   if (pathname.includes("/admin/sync")) return "Event import";
   if (pathname.includes("/auth/login")) return "Sign in";

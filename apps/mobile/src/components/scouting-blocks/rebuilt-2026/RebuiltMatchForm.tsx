@@ -1,4 +1,4 @@
-import { REBUILT_2026 } from "@wildcard/shared/src/seasons";
+import { REBUILT_2026, readExtraAnswers } from "@wildcard/shared/src/seasons";
 import React, { useRef, useState } from "react";
 import { View } from "react-native";
 import * as Haptics from "expo-haptics";
@@ -24,6 +24,7 @@ import { MirrorToggle, StartingSpotMap } from "../StartingSpotMap";
 import { NoShowToggle } from "../NoShowToggle";
 import { BreakageBlock, type BreakageIssue } from "../BreakageBlock";
 import { DefenseBlock } from "../DefenseBlock";
+import { ExtraQuestions } from "../ExtraQuestions";
 import { CommentsField } from "../CommentsField";
 
 // The 2026 REBUILT match form: it arranges the shared scouting blocks and
@@ -44,14 +45,35 @@ export function RebuiltMatchForm() {
   const { viewer, theme } = useApp();
   const router = useRouter();
   const { contentWidth, height, wide, compactHeight } = useLayout();
-  const { record, bundle, payload, latest, saving, submitting, error, editing, change, set, submit } =
-    useMatchDraft(id, { prepare, normalize: normalizeRebuilt });
+  const {
+    record,
+    bundle,
+    payload,
+    latest,
+    saving,
+    submitting,
+    error,
+    editing,
+    change,
+    set,
+    submit,
+    extraQuestions,
+    changeExtra,
+  } = useMatchDraft(id, { prepare, normalize: normalizeRebuilt });
   const [mirror, setMirror] = useState(false);
   const breakageY = useRef(0),
     scroll = useRef<{
       scrollTo: (o: { y: number; animated: boolean }) => void;
       scrollToEnd: (o: { animated: boolean }) => void;
     }>(null);
+  if (!record && bundle)
+    return (
+      <Screen>
+        <Label theme={theme}>
+          This report isn't on this device. Open the match from the schedule to start one.
+        </Label>
+      </Screen>
+    );
   if (!record || !payload || !bundle)
     return (
       <Screen>
@@ -219,6 +241,13 @@ export function RebuiltMatchForm() {
             teams={defendable}
             defended={(payload.defended_teams as string[]) ?? []}
             onDefendedChange={(next) => set("defended_teams", next)}
+            theme={theme}
+          />
+
+          <ExtraQuestions
+            questions={extraQuestions}
+            answers={readExtraAnswers(payload)}
+            onChange={changeExtra}
             theme={theme}
           />
         </>

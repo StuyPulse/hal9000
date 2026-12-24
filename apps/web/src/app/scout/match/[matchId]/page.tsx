@@ -8,6 +8,7 @@ import { seasonForEvent } from "@wildcard/shared/src/seasons";
 import { SeasonMatchForm } from "@/components/scouting-blocks/match-forms";
 import { getViewerContext, viewerCanManage } from "@/lib/viewer-context";
 import { matchLabel } from "@/lib/match-label";
+import { getExtraQuestionForms } from "@/lib/extra-questions";
 
 export default async function ScoutMatchPage({
   params,
@@ -135,6 +136,8 @@ export default async function ScoutMatchPage({
   const returnTo =
     requestedReturnTo?.startsWith("/") && !requestedReturnTo.startsWith("//") ? requestedReturnTo : undefined;
   if (!viewer?.organizationId) notFound();
+  const season = seasonForEvent(event);
+  const extra = await getExtraQuestionForms(supabase, viewer.organizationId, season);
   return (
     <AppShell active={assignmentRow ? "My assignments" : "Manual scouting"}>
       <div className={`match-page-header ${red ? "red" : "blue"}`}>
@@ -144,7 +147,8 @@ export default async function ScoutMatchPage({
         />
       </div>
       <SeasonMatchForm
-        seasonId={seasonForEvent(event).id}
+        seasonId={season.id}
+        extraQuestions={extra.match}
         eventId={match.event_id}
         organizationId={viewer.organizationId}
         scoutUserId={viewer.userId}

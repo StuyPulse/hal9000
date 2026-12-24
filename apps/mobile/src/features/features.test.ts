@@ -22,7 +22,6 @@ import {
   compareMatches,
   latestPreScout,
   officialMetrics,
-  STRATEGY_DEFAULT_SORT,
   strategyMatchOrder,
   matchLabel,
   matchReportKey,
@@ -33,7 +32,6 @@ import {
 import type { Match, NativeEntry } from "../core/types";
 
 test("website strategist defaults sort by OPR and unranked picklist order uses OPR before number", () => {
-  assert.equal(STRATEGY_DEFAULT_SORT, "opr");
   const teams = [
     { id: "a", number: 1, opr: 10 },
     { id: "b", number: 2, opr: 50 },

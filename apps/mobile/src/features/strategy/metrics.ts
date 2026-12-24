@@ -1,4 +1,4 @@
-import type { Season, StatColumn, StatGroup } from "@wildcard/shared/src/seasons";
+import { isExtraStat, type Season, type StatColumn, type StatGroup } from "@wildcard/shared/src/seasons";
 import { officialMetrics, type ScoutStats } from "../stats";
 
 type OfficialValues = ReturnType<typeof officialMetrics>;
@@ -24,7 +24,8 @@ export function metricValue(
   number = 0,
 ): number | string {
   if (id === "team") return number;
-  return stats[id] ?? official[id] ?? 0;
+  // A question nobody answered for this team is a gap, not a zero.
+  return stats[id] ?? official[id] ?? (isExtraStat(id) ? "—" : 0);
 }
 
 export const isOfficial = (season: Season, id: string) =>

@@ -11,6 +11,7 @@ import { AppSelect } from "@/components/app-select";
 import {
   formatTeamStat,
   seasonById,
+  withExtraColumns,
   type StatColumn,
   type StatGroup,
   type TeamValues,
@@ -94,17 +95,20 @@ export function SummaryTable({
   eventKey,
   seasonId,
   rows,
+  extraColumns,
   sort,
   dir,
 }: {
   eventKey: string;
   seasonId: string;
   rows: Row[];
+  /** Questions an admin added, one column each. */
+  extraColumns: StatColumn[];
   sort: string;
   dir: string;
 }) {
   const { stats } = seasonById(seasonId);
-  const groups = stats.summaryGroups;
+  const groups = useMemo(() => withExtraColumns(stats.summaryGroups, extraColumns), [stats, extraColumns]);
   const sortOptions = useMemo(() => sortOptionsFor(groups), [groups]);
   const [group, setGroup] = useState(groups[0].id);
   const [teamFilter, setTeamFilter] = useTeamFilter();

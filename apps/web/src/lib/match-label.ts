@@ -1,4 +1,4 @@
-type MatchLabelInput = {
+export type MatchLabelInput = {
   match_number: number | null;
   match_type: string | null;
   tba_match_key?: string | null;

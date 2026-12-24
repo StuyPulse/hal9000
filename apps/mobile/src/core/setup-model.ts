@@ -1,6 +1,14 @@
 import { z } from "zod";
 import type { Viewer, EventBundle } from "./types";
-import { formDefinitionSchema, organizationRoleSchema } from "@wildcard/shared";
+import {
+  EXTRA_FORM_NAMES,
+  cleanQuestions,
+  extraFormSchema,
+  organizationRoleSchema,
+  type EntryKind,
+  type ExtraQuestion,
+  type FormDefinition,
+} from "@wildcard/shared";
 const eventDate = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -145,23 +153,14 @@ export const resultInput = z.object({
   blueScore: z.coerce.number().int().min(0).max(100000),
 });
 export const rosterInput = z.string().trim().min(1).max(80);
-export const editableFormSchema = formDefinitionSchema.superRefine((form, ctx) => {
-  const ids = new Set<string>();
-  for (const [i, f] of form.fields.entries()) {
-    if (ids.has(f.id))
-      ctx.addIssue({ code: "custom", path: ["fields", i, "id"], message: "Field IDs must be unique." });
-    ids.add(f.id);
-    if (
-      f.type === "select" &&
-      (!f.options?.length || f.options.some((v) => !v.trim()) || new Set(f.options).size !== f.options.length)
-    )
-      ctx.addIssue({
-        code: "custom",
-        path: ["fields", i, "options"],
-        message: "Select fields need distinct, nonempty choices.",
-      });
-  }
-});
+/** Extra questions for one form, checked and ready to publish. */
+export const extraFormFor = (kind: EntryKind, gameYear: number, fields: ExtraQuestion[]): FormDefinition =>
+  extraFormSchema.parse({
+    kind: "extra",
+    title: EXTRA_FORM_NAMES[kind],
+    gameYear,
+    fields: cleanQuestions(fields),
+  });
 // Mirrors apps/web/src/lib/admin/assignment-plan.ts so the preview shows what the server creates.
 export const UNASSIGNABLE_MATCH_STATUSES: ReadonlySet<string> = new Set(["played", "complete", "cancelled"]);
 export function isAssignableMatch(match: { status?: string | null }) {

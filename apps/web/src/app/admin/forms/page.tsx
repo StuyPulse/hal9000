@@ -1,90 +1,46 @@
-import { CURRENT_SEASON } from "@wildcard/shared/src/seasons";
+import { formDefinitionSchema } from "@wildcard/shared";
+import { CURRENT_SEASON, type EntryKind } from "@wildcard/shared/src/seasons";
 import { AppShell, PageHeader } from "@/components/app-shell";
+import { QuestionEditor, type QuestionVersion } from "@/components/admin/question-editor";
 import { createClient } from "@/lib/supabase/server";
-import { FormPublisher } from "@/components/admin/form-publisher";
-import { LocalDateTime } from "@/components/local-date-time";
+import { getViewerContext } from "@/lib/viewer-context";
 
 export default async function FormsPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  const { data: member } = user
+  const [supabase, viewer] = await Promise.all([createClient(), getViewerContext()]);
+  const { data } = viewer?.organizationId
     ? await supabase
-        .from("organization_members")
-        .select("role")
-        .eq("user_id", user.id)
-        .in("role", ["admin", "developer"])
-        .limit(1)
-        .maybeSingle()
-    : { data: null };
-  const { data } = await supabase
-    .from("form_definitions")
-    .select("name,version,is_active,schema_json,created_at")
-    .order("version", { ascending: false });
-  const versions = (data ?? []) as any[];
+        .from("form_definitions")
+        .select("id,form_type,version,is_active,schema_json,created_at")
+        .eq("organization_id", viewer.organizationId)
+        .order("version", { ascending: false })
+    : { data: [] };
+  const versions = (data ?? []).flatMap((row): QuestionVersion[] => {
+    const parsed = formDefinitionSchema.safeParse(row.schema_json);
+    // Forms published before extra questions existed were never shown to scouts, so they are not listed.
+    if (!parsed.success || parsed.data.kind !== "extra" || parsed.data.gameYear !== CURRENT_SEASON.year)
+      return [];
+    return [
+      {
+        id: row.id,
+        kind: row.form_type as EntryKind,
+        version: row.version,
+        active: row.is_active,
+        createdAt: row.created_at,
+        questions: parsed.data.fields,
+      },
+    ];
+  });
   return (
-    <AppShell active="Form versions">
-      <PageHeader eyebrow="Season fields live in versioned JSON" title="Form versions" />
-      <div className="adm-notice" role="note">
-        <span className="adm-notice-dot" aria-hidden="true" />
-        <p>
-          <strong>Heads up:</strong> scouts still use the built-in {CURRENT_SEASON.name} match form.
-          Publishing here saves a new version but does not change the live form yet.
-        </p>
-      </div>
-      <div className={member ? "adm-split" : "adm-stack"}>
-        {member && (
-          <section className="card adm-publisher">
-            <div className="card-head adm-head">
-              <div>
-                <h2>Publish a form version</h2>
-                <p className="muted">
-                  Each publish makes a new, locked version. Older match-form versions are archived.
-                </p>
-              </div>
-            </div>
-            <FormPublisher />
-          </section>
-        )}
-        <section className={`card adm-versions${member ? " adm-side" : ""}`}>
-          <div className="card-head adm-head">
-            <h2>Versions</h2>
-            {versions.length > 0 && <span className="adm-count">{versions.length}</span>}
-          </div>
-          {versions.length ? (
-            <div className="adm-version-list">
-              {versions.map((form, index) => (
-                <div className={`adm-version${form.is_active ? " is-active" : ""}`} key={index}>
-                  <span className="adm-version-num">v{form.version}</span>
-                  <div className="adm-version-copy">
-                    <strong>{form.name}</strong>
-                    <span>
-                      {Array.isArray(form.schema_json?.fields)
-                        ? `${form.schema_json.fields.length} fields`
-                        : "Schema pending"}
-                      {form.created_at ? (
-                        <>
-                          {" "}
-                          · <LocalDateTime value={form.created_at} format="date" />
-                        </>
-                      ) : null}
-                    </span>
-                  </div>
-                  <span className={`tag ${form.is_active ? "complete" : ""}`}>
-                    {form.is_active ? "Active" : "Archived"}
-                  </span>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="adm-none">
-              No versions yet.{" "}
-              {member ? "Publish the game form to start." : "Ask an admin to publish the game form."}
-            </p>
-          )}
-        </section>
-      </div>
+    <AppShell active="Form questions">
+      <PageHeader eyebrow={`${CURRENT_SEASON.year} ${CURRENT_SEASON.name}`} title="Form questions" />
+      <p className="qe-intro">
+        Add your own questions to the end of a scouting form. Counts, ratings and yes/no answers also get a
+        column on the Data and Compare pages.
+      </p>
+      <QuestionEditor
+        versions={versions}
+        canEdit={viewer?.role === "admin" || viewer?.role === "developer"}
+      />
     </AppShell>
   );
 }

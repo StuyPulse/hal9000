@@ -20,6 +20,7 @@ import {
 } from "../src/components/ui";
 import { getMobileCapabilities, type MobileCapabilities } from "../src/core/mobile-api";
 import { registerRelayDevice, relayDeviceStatus, revokeRelayDevice } from "../src/core/relay-device";
+import { isOfflineReady, readinessChecks } from "../src/core/readiness";
 import { picklistQueue } from "../src/core/picklist-sync";
 import { useLayout } from "../src/components/layout";
 import { safetyQueue } from "../src/core/safety-sync";
@@ -27,6 +28,16 @@ import type { QueuedSafetyReport } from "../src/core/safety-queue";
 
 // Matches the server limit in apps/web/src/lib/mobile/device-operations.ts.
 const DEVICE_NAME_MAX = 80;
+
+/** The drill from the competition-readiness checklist, one phone at a time. */
+const DRILL = [
+  "Refresh the event while you are online.",
+  "Turn on airplane mode.",
+  "Submit a report for a practice match.",
+  "Show its QR code from the Outbox and scan it with a master phone.",
+  "Turn the connection back on and wait for the report to send.",
+  "Check that All reports lists it once.",
+];
 
 export default function Settings() {
   const { largeText } = useLayout();
@@ -59,6 +70,7 @@ export default function Settings() {
   const [pendingSafety, setPendingSafety] = useState(0),
     [failedSafety, setFailedSafety] = useState<QueuedSafetyReport[]>([]);
   // Finished seasons stay downloadable but fold away; the downloaded and active events always show.
+  const [showDrill, setShowDrill] = useState(false);
   const [showPast, setShowPast] = useState(false);
   const pastEvents = events.filter(
       (event) => isArchivedEvent(event) && event.status !== "active" && bundle?.event.id !== event.id,
@@ -273,7 +285,10 @@ export default function Settings() {
       (r) => r.entry.status === "submitted" && r.status !== "synced",
     ).length,
     pendingPhotos = photos.filter((p) => p.status !== "synced").length;
-  const packageReady = !!bundle && bundle.teams.length > 0 && !!bundle.downloadedAt;
+  const checks = viewer
+    ? readinessChecks({ bundle, viewer, signing: nativeLive && deviceLoaded ? registered : null })
+    : [];
+  const ready = isOfflineReady(checks);
   const labels: Record<string, string> = {
     masterRelay: "Signed scout-to-Master relay",
     deviceRegistration: "Native device registration",
@@ -318,6 +333,43 @@ export default function Settings() {
           disabled={busy || (!online && !viewer?.demo)}
           onPress={() => void download()}
         />
+      </Section>
+      <Section title="Offline check" theme={theme}>
+        <Card theme={theme}>
+          <Status
+            theme={theme}
+            tone={ready ? "ok" : "warn"}
+            label={ready ? "Offline ready" : "Not ready to work offline"}
+          />
+          {checks.map((check) => (
+            <Row
+              key={check.label}
+              theme={theme}
+              title={check.label}
+              subtitle={check.detail}
+              tail={
+                <Status
+                  theme={theme}
+                  tone={check.state === "todo" ? "warn" : check.state === "ok" ? "ok" : "quiet"}
+                  label={check.state === "todo" ? "To do" : check.state === "ok" ? "Ready" : "Empty"}
+                />
+              }
+            />
+          ))}
+          <Button
+            title={showDrill ? "Hide the test" : "Test this device before the event"}
+            secondary
+            theme={theme}
+            onPress={() => setShowDrill((value) => !value)}
+          />
+          {showDrill
+            ? DRILL.map((step, index) => (
+                <Label key={step} theme={theme}>
+                  {index + 1}. {step}
+                </Label>
+              ))
+            : null}
+        </Card>
       </Section>
       <Section title="Delivery" theme={theme}>
         <Card theme={theme}>

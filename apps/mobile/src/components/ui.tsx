@@ -131,8 +131,11 @@ export function Button({
   disabled = false,
   style,
   icon,
+  accessibilityLabel,
 }: {
   title: string;
+  /** Say more than the title when several buttons share one. */
+  accessibilityLabel?: string;
   onPress: () => void;
   theme: Palette;
   secondary?: boolean;
@@ -144,7 +147,7 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={title}
+      accessibilityLabel={accessibilityLabel ?? title}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}

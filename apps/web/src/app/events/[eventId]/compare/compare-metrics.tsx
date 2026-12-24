@@ -9,6 +9,7 @@ import {
   formatTeamStat,
   hasComparableValue,
   seasonById,
+  withExtraColumns,
   type StatColumn,
   type TeamValues,
 } from "@wildcard/shared/src/seasons";
@@ -54,10 +55,18 @@ function bestOf(column: StatColumn, values: string[]) {
   return column.better === "lower" ? Math.min(...numbers) : Math.max(...numbers);
 }
 
-export function CompareMetrics({ seasonId, teams }: { seasonId: string; teams: TeamData[] }) {
+export function CompareMetrics({
+  seasonId,
+  teams,
+  extraColumns,
+}: {
+  seasonId: string;
+  teams: TeamData[];
+  extraColumns: StatColumn[];
+}) {
   const [left, right] = teams;
   const season = seasonById(seasonId);
-  const groups = season.stats.compareGroups;
+  const groups = withExtraColumns(season.stats.compareGroups, extraColumns);
   const [view, setView] = useState(groups[0].id);
   const current = groups.find((group) => group.id === view) ?? groups[0];
   // A row with nothing to compare only pushes the useful ones down.

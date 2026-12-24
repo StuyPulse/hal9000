@@ -3,7 +3,7 @@ import { View } from "react-native";
 import { Text } from "../../components/AppText";
 import { SvgXml } from "react-native-svg";
 import type { Palette } from "../../core/types";
-import type { Season } from "@wildcard/shared/src/seasons";
+import { extraAnswerText, readExtraAnswers, type Season } from "@wildcard/shared/src/seasons";
 import { NOT_RECORDED } from "@wildcard/shared/src/seasons/manual-form-types";
 import { reviewRows, unknownKeys, type ManualKind } from "../manualFields";
 
@@ -37,6 +37,11 @@ export function PayloadList({
         label: titleCase(key),
         value: typeof payload[key] === "object" ? JSON.stringify(payload[key]) : String(payload[key]),
       })),
+    ...readExtraAnswers(payload).map((answer) => ({
+      id: answer.id,
+      label: answer.label,
+      value: extraAnswerText(answer),
+    })),
   ];
   return (
     <View style={{ gap: 8 }}>

@@ -1,4 +1,13 @@
-import { seasonForEvent } from "@wildcard/shared/src/seasons";
+import {
+  EXTRA_ANSWERS_KEY,
+  activeExtraQuestions,
+  extraAnswerText,
+  finishExtraAnswers,
+  missingExtraAnswers,
+  readExtraAnswers,
+  seasonForEvent,
+} from "@wildcard/shared/src/seasons";
+import { ExtraQuestions } from "../components/scouting-blocks/ExtraQuestions";
 import { FIELD_ART } from "../components/scouting-blocks/StartingSpotMap";
 import { friendlyError } from "../core/friendly-error";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -45,6 +54,10 @@ export function ManualScoutingScreen({ kind, entryId }: { kind: ManualKind; entr
   const { theme, bundle, viewer, records } = app;
   const season = seasonForEvent(bundle?.event);
   const form = season.manualForms[kind];
+  const extraQuestions = useMemo(
+    () => activeExtraQuestions(bundle?.forms ?? [], kind, season.year),
+    [bundle?.forms, kind, season.year],
+  );
   const fieldArt = FIELD_ART[season.fieldArt.file];
   const router = useRouter();
 
@@ -106,8 +119,16 @@ export function ManualScoutingScreen({ kind, entryId }: { kind: ManualKind; entr
 
   const persist = useCallback(
     async (finalize: boolean) => {
-      const { teamId: team, fields: current, extras: other } = latest.current;
+      const { teamId: team, fields: current, extras } = latest.current;
       if (!team) return null;
+      const other = finalize
+        ? {
+            ...extras,
+            [EXTRA_ANSWERS_KEY]: finishExtraAnswers(extraQuestions, readExtraAnswers(extras), {
+              newReport: !entryId,
+            }),
+          }
+        : extras;
       const payload = joinPayload(current, other);
       try {
         if (!recordIdRef.current) {
@@ -151,7 +172,7 @@ export function ManualScoutingScreen({ kind, entryId }: { kind: ManualKind; entr
         return null;
       }
     },
-    [app, kind],
+    [app, kind, extraQuestions, entryId],
   );
 
   // Autosave: every edit is written through the context to local storage after a short pause.
@@ -262,7 +283,14 @@ export function ManualScoutingScreen({ kind, entryId }: { kind: ManualKind; entr
     return team ? `${team.displayNumber} · ${team.name}` : "Unknown team";
   };
   const validation = validateManual(kind, teamId, fields, form);
-  const rows = reviewRows(kind, fields, form);
+  const missingExtra = missingExtraAnswers(extraQuestions, readExtraAnswers(extras));
+  if (missingExtra && teamId) validation.errors.push(missingExtra);
+  const rows = [
+    ...reviewRows(kind, fields, form),
+    ...finishExtraAnswers(extraQuestions, readExtraAnswers(extras), { newReport: !entryId }).map(
+      (answer) => ({ id: answer.id, label: answer.label, value: extraAnswerText(answer) }),
+    ),
+  ];
   const drawingField = findManualField(form, "drawing");
   const unknown = unknownKeys(kind, joinPayload(fields, extras), form);
   const record = records.find((item) => item.entry.id === recordId);
@@ -714,6 +742,19 @@ export function ManualScoutingScreen({ kind, entryId }: { kind: ManualKind; entr
               {sectionFields.map(renderField)}
             </Section>
           ))}
+
+          <ExtraQuestions
+            questions={extraQuestions}
+            answers={readExtraAnswers(extras)}
+            theme={theme}
+            onChange={(update) => {
+              setExtras((current) => ({
+                ...current,
+                [EXTRA_ANSWERS_KEY]: update(readExtraAnswers(current)),
+              }));
+              schedule();
+            }}
+          />
 
           {validation.errors.map((message) => (
             <Notice key={message} theme={theme} tone="danger">

@@ -7,6 +7,8 @@ import { getViewerContext } from "@/lib/viewer-context";
 import { compactMatchLabel, compareMatchesChronologically, matchLabel } from "@/lib/match-label";
 import { TeamTag } from "@/components/team-tag";
 import { LocalDateTime } from "@/components/local-date-time";
+import { OfflineReadyLine } from "@/components/offline-readiness";
+import { offlineGroups } from "@/lib/offline-pages";
 import { ScheduleOfflineCache } from "@/components/schedule-offline-cache";
 
 type ScheduleMatch = {
@@ -118,6 +120,9 @@ export default async function Dashboard() {
     return alliance ? `${alliance === "red" ? "Red" : "Blue"} ${index + 1}` : null;
   };
   const scoutHref = (assignment: any) => `/scout/match/${assignment.matches?.id}?assignment=${assignment.id}`;
+  const offline = offlineGroups(
+    queue.map((assignment) => ({ id: assignment.id, matchId: assignment.matches?.id })),
+  );
   const next = queue[0];
   const nextAlliance = next ? allianceOf(next) : null;
 
@@ -259,16 +264,7 @@ export default async function Dashboard() {
 
   return (
     <AppShell active="Home">
-      <ScheduleOfflineCache
-        paths={[
-          "/scout/match",
-          "/scout/offline",
-          "/scout/qr",
-          ...(assignments ?? [])
-            .slice(0, 24)
-            .map((assignment: any) => `/scout/match/${assignment.matches?.id}?assignment=${assignment.id}`),
-        ]}
-      />
+      <ScheduleOfflineCache paths={offline.flatMap((group) => group.paths)} />
       <PageHeader eyebrow={subtitle || "HAL9000"} title={organization ? "Home" : "You’re almost ready"}>
         {viewer?.organizationId ? (
           <Link className="button" href="/scout/match">
@@ -480,6 +476,8 @@ export default async function Dashboard() {
               </div>
             )}
           </section>
+
+          <OfflineReadyLine groups={offline} />
 
           {robotsInPlayed ? (
             <p className="home-progress muted">

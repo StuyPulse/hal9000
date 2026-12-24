@@ -164,7 +164,7 @@ export function Sidebar({ active, canManage, canManageEmailAccess, eventHref, ev
         ["Events", "/events", LayoutGrid],
         ["Assignments", "/admin/assignments", UserCog],
         ["Users and roles", "/admin/users", ShieldCheck],
-        ["Form versions", "/admin/forms", Settings],
+        ["Form questions", "/admin/forms", Settings],
       ]
     : [];
   if (canManageEmailAccess) admin.push(["Email access", "/admin/email-access", ShieldCheck]);

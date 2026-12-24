@@ -30,7 +30,7 @@ export function AdminTools({ task }: { task: string }) {
           {message}
         </Text>
       )}
-      {task === "Forms" && <FormsPanel tools={tools} />}
+      {task === "Questions" && <FormsPanel tools={tools} />}
       {task === "Teams" && <TeamsPanel tools={tools} />}
       {task === "Events" && <EventsPanel tools={tools} />}
       {task === "Matches" && <MatchesPanel tools={tools} />}

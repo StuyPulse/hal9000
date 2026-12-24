@@ -10,7 +10,7 @@ import {
   groupByTeam,
   selectedMatchReportEntries,
 } from "@/lib/scouting-stats";
-import { seasonForEvent } from "@wildcard/shared/src/seasons";
+import { extraStatColumns, seasonForEvent } from "@wildcard/shared/src/seasons";
 import { CompareMetrics } from "./compare-metrics";
 import { CompareTeamPicker } from "./compare-team-picker";
 import { type TbaRanking, type TbaSortInfo, fetchTbaRankings, teamEventValues } from "@/lib/tba-event-stats";
@@ -161,6 +161,7 @@ export default async function ComparePage({
       {chosen.length >= 2 ? (
         <CompareMetrics
           seasonId={season.id}
+          extraColumns={extraStatColumns((entries ?? []).map((entry: TeamScoutEntry) => entry.payload))}
           teams={chosen.map((row: any, index: number) => formatTeam(row, TEAM_COLORS[index]))}
         />
       ) : (

@@ -2,18 +2,13 @@ import { friendlyError } from "../../core/friendly-error";
 import { useEffect, useRef, useState } from "react";
 import { Alert } from "react-native";
 import * as Crypto from "expo-crypto";
-import { type FormDefinition } from "@wildcard/shared";
+import { type EntryKind, type FormDefinition } from "@wildcard/shared";
 import { useApp } from "../../core/context";
 import { getValue, putValue } from "../../core/storage";
 import { scopedIdentity } from "../../core/sync-model";
 import { apiRequest } from "../../core/mobile-api";
-import { loadSetupState, publishNativeForm, setRosterMember, type SetupState } from "../../core/setup";
-import {
-  assignableRoles,
-  editableFormSchema,
-  planAssignments,
-  successAfterRefresh,
-} from "../../core/setup-model";
+import { loadSetupState, publishExtraForm, setRosterMember, type SetupState } from "../../core/setup";
+import { assignableRoles, planAssignments, successAfterRefresh } from "../../core/setup-model";
 
 /** Form state, saved data and guarded actions shared by every setup panel. Lives above the panels so switching tasks keeps selections and Undo. */
 export function useAdminTools(task: string) {
@@ -189,23 +184,34 @@ export function useAdminTools(task: string) {
       );
     else void run(write, "Scout added to the roster.");
   };
-  const publish = async (form: FormDefinition) => {
-    await run(async () => {
-      const definition = editableFormSchema.parse(form);
-      if (viewer.demo) {
-        const latest = Math.max(
-          0,
-          ...bundle.forms.filter((f) => f.name === definition.title).map((f) => f.version),
-        );
-        await updatePractice({
-          ...bundle,
-          forms: [
-            ...bundle.forms,
-            { id: Crypto.randomUUID(), name: definition.title, version: latest + 1, definition },
-          ],
-        });
-      } else await publishNativeForm(viewer, definition);
-    }, "New form version published. Existing reports retain their version.");
+  const publish = async (kind: EntryKind, form: FormDefinition | null) => {
+    await run(
+      async () => {
+        if (viewer.demo) {
+          const others = bundle.forms.filter((item) => item.form_type !== kind);
+          const latest = Math.max(
+            0,
+            ...bundle.forms.filter((item) => item.form_type === kind).map((item) => item.version),
+          );
+          await updatePractice({
+            ...bundle,
+            forms: form
+              ? [
+                  ...others,
+                  {
+                    id: Crypto.randomUUID(),
+                    name: form.title,
+                    version: latest + 1,
+                    form_type: kind,
+                    definition: form,
+                  },
+                ]
+              : others,
+          });
+        } else await publishExtraForm(viewer, kind, form);
+      },
+      form ? "Questions published to scouts." : "Extra questions removed. Saved answers are kept.",
+    );
   };
   return {
     viewer,

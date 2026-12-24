@@ -169,7 +169,9 @@ export async function loadBundle(
     assignments: assignments.filter((a) => eventIds.has(a.match_id)),
     forms: forms.flatMap((f) => {
       const parsed = formDefinitionSchema.safeParse(f.schema_json);
-      return parsed.success ? [{ id: f.id, version: f.version, name: f.name, definition: parsed.data }] : [];
+      return parsed.success
+        ? [{ id: f.id, version: f.version, name: f.name, form_type: f.form_type, definition: parsed.data }]
+        : [];
     }),
     entries,
     photos,

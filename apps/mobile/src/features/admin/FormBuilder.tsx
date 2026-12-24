@@ -1,256 +1,194 @@
-import { friendlyError } from "../../core/friendly-error";
+import * as Crypto from "expo-crypto";
 import React, { useState } from "react";
 import { Switch, View } from "react-native";
-import { CURRENT_SEASON, type FormDefinition } from "@wildcard/shared";
-import type { Palette, EventBundle } from "../../core/types";
-import { Button, Choice, Input, Label, Row, Section } from "../../components/ui";
-import { editableFormSchema } from "../../core/setup-model";
+import { EXTRA_QUESTIONS_MAX, type FormDefinition } from "@wildcard/shared";
+import {
+  EXTRA_TYPE_LABELS,
+  activeExtraQuestions,
+  sameQuestions,
+  type EntryKind,
+  type ExtraQuestion,
+} from "@wildcard/shared/src/seasons";
+import { Button, Choice, Input, Label, Section } from "../../components/ui";
+import { extraFormFor } from "../../core/setup-model";
+import { friendlyError } from "../../core/friendly-error";
+import type { EventBundle, Palette } from "../../core/types";
 
-type Field = FormDefinition["fields"][number];
-const cloneForm = (form: FormDefinition): FormDefinition => ({
-  ...form,
-  fields: form.fields.map((field) => ({ ...field, options: field.options ? [...field.options] : undefined })),
-});
+const KINDS: { id: EntryKind; label: string }[] = [
+  { id: "match", label: "Match" },
+  { id: "pit", label: "Pit" },
+  { id: "pre_scout", label: "Pre-scout" },
+];
+const TYPES = Object.entries(EXTRA_TYPE_LABELS) as [ExtraQuestion["type"], string][];
+const newId = () => `q_${Crypto.randomUUID().slice(0, 8)}`;
+
+/** Extra questions for each scouting form, the same ones the website edits. */
 export function FormBuilder({
   theme,
   forms,
+  gameYear,
   busy,
   onPublish,
 }: {
   theme: Palette;
   forms: EventBundle["forms"];
+  gameYear: number;
   busy: boolean;
-  onPublish: (form: FormDefinition) => Promise<void>;
+  onPublish: (kind: EntryKind, form: FormDefinition | null) => Promise<void>;
 }) {
-  const [form, setForm] = useState<FormDefinition>(() => cloneForm(CURRENT_SEASON.defaultForm)),
-    [selected, setSelected] = useState(0),
-    [error, setError] = useState(""),
-    [preview, setPreview] = useState(false);
-  const field = form.fields[selected];
-  const patch = (v: Partial<Field>) =>
-    setForm((f) => ({
-      ...f,
-      fields: f.fields.map((field, i) => (i === selected ? { ...field, ...v } : field)),
-    }));
-  const move = (delta: number) => {
-    const to = selected + delta;
-    if (to < 0 || to >= form.fields.length) return;
-    setForm((f) => {
-      const fields = [...f.fields];
-      [fields[selected], fields[to]] = [fields[to], fields[selected]];
-      return { ...f, fields };
-    });
-    setSelected(to);
+  const [kind, setKind] = useState<EntryKind>("match");
+  // Unpublished edits per form, so switching between forms never drops them.
+  const [drafts, setDrafts] = useState<Partial<Record<EntryKind, ExtraQuestion[]>>>({});
+  const [error, setError] = useState("");
+  const published = activeExtraQuestions(forms, kind, gameYear);
+  const questions = drafts[kind] ?? published;
+  const changed = !sameQuestions(questions, published);
+  const edit = (next: ExtraQuestion[]) => {
+    setDrafts((current) => ({ ...current, [kind]: next }));
+    setError("");
+  };
+  const patch = (index: number, value: Partial<ExtraQuestion>) =>
+    edit(questions.map((question, at) => (at === index ? { ...question, ...value } : question)));
+  const move = (index: number, delta: number) => {
+    const next = [...questions];
+    [next[index], next[index + delta]] = [next[index + delta], next[index]];
+    edit(next);
   };
   const publish = async () => {
     try {
-      const checked = editableFormSchema.parse(form);
+      const form = questions.length ? extraFormFor(kind, gameYear, questions) : null;
       setError("");
-      await onPublish(checked);
+      await onPublish(kind, form);
     } catch (e) {
       setError(friendlyError(e));
     }
   };
   return (
-    <Section title="Versioned form builder" theme={theme}>
+    <Section title="Extra questions" theme={theme}>
       <Label theme={theme} muted>
-        Publishing creates a new immutable version. Scouts still use the built-in season forms, so this does
-        not change what they see.
+        Add your own questions to the end of a scouting form. Phones get them the next time they refresh the
+        event.
       </Label>
-      {forms.map((f) => (
-        <Row
-          key={f.id}
-          theme={theme}
-          title={`Use ${f.name} v${f.version} as a starting point`}
-          onPress={() => {
-            setForm(cloneForm(f.definition));
-            setSelected(0);
-          }}
-        />
-      ))}
-      <Input
-        label="Form title"
-        theme={theme}
-        value={form.title}
-        onChangeText={(title) => setForm((f) => ({ ...f, title }))}
-      />
-      <Input
-        label="Game year"
-        theme={theme}
-        value={String(form.gameYear)}
-        keyboardType="number-pad"
-        onChangeText={(gameYear) => setForm((f) => ({ ...f, gameYear: Number(gameYear) }))}
-      />
-      <Button
-        secondary
-        title={preview ? "Edit fields" : "Preview the form"}
-        theme={theme}
-        onPress={() => setPreview((v) => !v)}
-      />
-      {preview ? (
-        form.fields.map((f, i) => (
-          <Section
-            title={`${f.section} · ${f.label}${f.required ? " *" : ""}`}
-            theme={theme}
-            key={`${f.id}:${i}`}
-          >
-            <Label theme={theme} muted>
-              {f.helpText || f.type}
-            </Label>
-            {f.type === "select" ? (
-              <Label theme={theme}>{(f.options ?? []).join(" / ")}</Label>
-            ) : (
-              <Input
-                editable={false}
-                theme={theme}
-                label={`Preview ${f.label}`}
-                placeholder={
-                  f.type === "notes"
-                    ? "Scout notes"
-                    : f.type === "boolean"
-                      ? "Yes / No"
-                      : f.type === "rating"
-                        ? "Rating"
-                        : "0"
-                }
-              />
-            )}
-          </Section>
-        ))
-      ) : (
-        <>
-          <Label theme={theme}>Fields · {form.fields.length}/100</Label>
-          {form.fields.map((f, i) => (
-            <Row
-              key={`${f.id}:${i}`}
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        {KINDS.map((item) => (
+          <View key={item.id} style={{ flex: 1 }}>
+            <Choice
               theme={theme}
-              title={`${i + 1}. ${f.label}${i === selected ? " · editing" : ""}`}
-              subtitle={`${f.section} · ${f.type}`}
-              onPress={() => setSelected(i)}
+              label={item.label}
+              selected={kind === item.id}
+              onPress={() => {
+                setKind(item.id);
+                setError("");
+              }}
             />
-          ))}
-          <Button
-            secondary
-            title="Add field"
+          </View>
+        ))}
+      </View>
+      {questions.map((question, index) => (
+        <View
+          key={question.id}
+          style={{ backgroundColor: theme.surface, borderRadius: 16, padding: 14, gap: 12 }}
+        >
+          <Input
+            label={`Question ${index + 1}`}
             theme={theme}
-            disabled={form.fields.length >= 100}
-            onPress={() => {
-              setSelected(form.fields.length);
-              setForm((f) => ({
-                ...f,
-                fields: [
-                  ...f.fields,
-                  {
-                    id: `field_${Date.now()}`,
-                    label: "New field",
-                    type: "counter",
-                    section: "auto",
-                    required: false,
-                  },
-                ],
-              }));
-            }}
+            value={question.label}
+            maxLength={160}
+            placeholder="Did it tip over?"
+            onChangeText={(label) => patch(index, { label })}
           />
-          {field && (
-            <Section title="Edit field" theme={theme}>
-              <Input
-                label="Stable field ID"
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            {TYPES.map(([type, label]) => (
+              <Choice
+                key={type}
                 theme={theme}
-                value={field.id}
-                autoCapitalize="none"
-                onChangeText={(id) => patch({ id })}
-              />
-              <Input
-                label="Label"
-                theme={theme}
-                value={field.label}
-                onChangeText={(label) => patch({ label })}
-              />
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-                {(["counter", "boolean", "select", "rating", "notes"] as const).map((type) => (
-                  <Choice
-                    key={type}
-                    theme={theme}
-                    label={type}
-                    selected={field.type === type}
-                    onPress={() => patch({ type })}
-                  />
-                ))}
-              </View>
-              <View style={{ flexDirection: "row", gap: 8 }}>
-                {(["auto", "teleop", "notes"] as const).map((section) => (
-                  <Choice
-                    key={section}
-                    theme={theme}
-                    label={section}
-                    selected={field.section === section}
-                    onPress={() => patch({ section })}
-                  />
-                ))}
-              </View>
-              <Row
-                theme={theme}
-                title="Required"
-                tail={
-                  <Switch
-                    accessibilityLabel="Field required"
-                    value={field.required}
-                    onValueChange={(required) => patch({ required })}
-                  />
-                }
-              />
-              {field.type === "select" && (
-                <Input
-                  label="Choices · one per line"
-                  multiline
-                  theme={theme}
-                  value={(field.options ?? []).join("\n")}
-                  onChangeText={(v) => patch({ options: v.split("\n") })}
-                />
-              )}
-              <Input
-                label="Help text"
-                theme={theme}
-                value={field.helpText ?? ""}
-                onChangeText={(helpText) => patch({ helpText })}
-              />
-              <View style={{ flexDirection: "row", gap: 8 }}>
-                <Button
-                  secondary
-                  title="Move earlier"
-                  theme={theme}
-                  disabled={selected === 0}
-                  onPress={() => move(-1)}
-                  style={{ flex: 1 }}
-                />
-                <Button
-                  secondary
-                  title="Move later"
-                  theme={theme}
-                  disabled={selected === form.fields.length - 1}
-                  onPress={() => move(1)}
-                  style={{ flex: 1 }}
-                />
-              </View>
-              <Button
-                secondary
-                title="Remove field"
-                theme={theme}
-                disabled={form.fields.length === 1}
+                label={label}
+                selected={question.type === type}
                 onPress={() => {
-                  setForm((f) => ({ ...f, fields: f.fields.filter((_, i) => i !== selected) }));
-                  setSelected(Math.max(0, selected - 1));
+                  if (type === question.type) return;
+                  patch(index, {
+                    type,
+                    // A different kind of answer is a different question to the statistics.
+                    id: published.some((item) => item.id === question.id) ? newId() : question.id,
+                    options: type === "select" ? (question.options ?? []) : undefined,
+                  });
                 }}
               />
-            </Section>
-          )}
-        </>
-      )}
-      {error && <Label theme={theme}>{error}</Label>}
+            ))}
+          </View>
+          {question.type === "select" ? (
+            <Input
+              label="Choices, one per line"
+              multiline
+              theme={theme}
+              value={(question.options ?? []).join("\n")}
+              onChangeText={(value) => patch(index, { options: value.split("\n") })}
+            />
+          ) : null}
+          {question.type !== "counter" ? (
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+              <Label theme={theme}>Required</Label>
+              <Switch
+                accessibilityLabel={`Question ${index + 1} required`}
+                value={question.required}
+                onValueChange={(required) => patch(index, { required })}
+              />
+            </View>
+          ) : null}
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            <Button
+              secondary
+              title="Up"
+              accessibilityLabel={`Move question ${index + 1} up`}
+              theme={theme}
+              disabled={index === 0}
+              onPress={() => move(index, -1)}
+              style={{ flex: 1 }}
+            />
+            <Button
+              secondary
+              title="Down"
+              accessibilityLabel={`Move question ${index + 1} down`}
+              theme={theme}
+              disabled={index === questions.length - 1}
+              onPress={() => move(index, 1)}
+              style={{ flex: 1 }}
+            />
+            <Button
+              secondary
+              title="Remove"
+              accessibilityLabel={`Remove question ${index + 1}`}
+              theme={theme}
+              onPress={() => edit(questions.filter((_, at) => at !== index))}
+              style={{ flex: 1.3 }}
+            />
+          </View>
+        </View>
+      ))}
+      {!questions.length ? (
+        <Label theme={theme} muted>
+          No extra questions on this form.
+        </Label>
+      ) : null}
       <Button
-        title={busy ? "Publishing…" : "Publish new version"}
+        secondary
+        title={
+          questions.length >= EXTRA_QUESTIONS_MAX ? `${EXTRA_QUESTIONS_MAX} is the most` : "Add a question"
+        }
         theme={theme}
-        disabled={busy}
+        disabled={questions.length >= EXTRA_QUESTIONS_MAX}
+        onPress={() =>
+          edit([...questions, { id: newId(), label: "", type: "boolean", required: false, section: "notes" }])
+        }
+      />
+      {error ? <Label theme={theme}>{error}</Label> : null}
+      {changed ? (
+        <Button secondary title="Undo changes" theme={theme} onPress={() => edit(published)} />
+      ) : null}
+      <Button
+        title={busy ? "Publishing…" : "Publish to scouts"}
+        theme={theme}
+        disabled={busy || !changed}
         onPress={() => void publish()}
       />
     </Section>

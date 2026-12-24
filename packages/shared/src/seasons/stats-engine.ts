@@ -1,4 +1,5 @@
 import type { OfficialMatch, StatColumn, StatValues } from "./stats-types";
+import { averageExtraStats, extraStatValues } from "./extra-questions";
 import type { Season } from "./types";
 
 /** Season-independent math for turning reports into team stats. */
@@ -16,17 +17,25 @@ export const asObject = (value: unknown): Record<string, unknown> =>
 export function combineReports(season: Season, payloads: Record<string, unknown>[]): StatValues {
   const values = payloads.map((payload) => season.stats.reportValues(payload));
   const ids = [...new Set(values.flatMap((value) => Object.keys(value)))];
-  return Object.fromEntries(
-    ids.map((id) => {
-      const column = values.map((value) => value[id] ?? 0);
-      return [id, season.stats.combine?.[id] === "max" ? peak(column) : mean(column)];
-    }),
-  );
+  return {
+    ...Object.fromEntries(
+      ids.map((id) => {
+        const column = values.map((value) => value[id] ?? 0);
+        return [id, season.stats.combine?.[id] === "max" ? peak(column) : mean(column)];
+      }),
+    ),
+    ...averageExtraStats(payloads.map(extraStatValues)),
+  };
 }
 
 /** Team stats from per-match values, with the shared match and report counts. */
 export function teamStatsFor(season: Season, matches: StatValues[], entries: number) {
-  return { ...season.stats.teamStats(matches), entries, matches: matches.length } as StatValues & {
+  return {
+    ...season.stats.teamStats(matches),
+    ...averageExtraStats(matches),
+    entries,
+    matches: matches.length,
+  } as StatValues & {
     entries: number;
     matches: number;
   };

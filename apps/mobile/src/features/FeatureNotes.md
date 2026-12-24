@@ -4,14 +4,14 @@ Honest record of what these screens can and cannot do. Source semantics are in `
 
 ## Status
 
-| Area | Written | Run on device | Notes |
-| --- | --- | --- | --- |
-| `stats.ts`, `picklist.ts`, `autoPath.ts`, `manualFields.ts` | yes | unit-tested (`features.test.ts`, 12 tests, Node) | Pure TS; ports of website logic. |
-| `ManualScoutingScreen` (pit, pre-scout) | yes | **no** | Typechecks against `FeatureContext`. Not exercised on iOS/Android. |
-| `AutoPathCanvas` | yes | **no** | PanResponder + react-native-svg. Touch coordinates (`locationX/Y`) unverified on hardware. |
-| Photo capture | yes | **no** | Uses `expo-image-picker`; depends on `context.addPhoto` for compression/upload. |
-| `StrategyScreen` (summary/compare/picklist/strategy) | yes | **no** | Reads `bundle` + `records` only. |
-| `TeamProfileScreen` | yes | **no** | |
+| Area                                                        | Written | Run on device                                    | Notes                                                                                      |
+| ----------------------------------------------------------- | ------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| `stats.ts`, `picklist.ts`, `autoPath.ts`, `manualFields.ts` | yes     | unit-tested (`features.test.ts`, 12 tests, Node) | Pure TS; ports of website logic.                                                           |
+| `ManualScoutingScreen` (pit, pre-scout)                     | yes     | **no**                                           | Typechecks against `FeatureContext`. Not exercised on iOS/Android.                         |
+| `AutoPathCanvas`                                            | yes     | **no**                                           | PanResponder + react-native-svg. Touch coordinates (`locationX/Y`) unverified on hardware. |
+| Photo capture                                               | yes     | **no**                                           | Uses `expo-image-picker`; depends on `context.addPhoto` for compression/upload.            |
+| `StrategyScreen` (summary/compare/picklist/strategy)        | yes     | **no**                                           | Reads `bundle` + `records` only.                                                           |
+| `TeamProfileScreen`                                         | yes     | **no**                                           |                                                                                            |
 
 ## Data-format facts that differ from the task statement
 
@@ -20,17 +20,16 @@ Honest record of what these screens can and cannot do. Source semantics are in `
 
 ## Unavailable backend fields / behaviours
 
-- **TBA rank and OPR**: need the TBA key and are not on device. Not shown, not invented. W-L-T, win/loss and official fuel/climb *are* computed from `matches.red_score/blue_score/tba_score_breakdown`.
+- **TBA rank and OPR**: need the TBA key and are not on device. Not shown, not invented. W-L-T, win/loss and official fuel/climb _are_ computed from `matches.red_score/blue_score/tba_score_breakdown`.
 - **Prescout assignments**: not in the bundle. Pre-scout shows a warning when the event is not active; the server (RLS) is the real gate.
 - **Picklist history, tier/tag management, strategy drawings, robot profile**: now implemented against `savePicklistMeta`, `deletePicklistMeta`, `saveStrategyDrawing`, `saveRobotProfile` and `bundle.picklistHistory`/`profiles` (see "Second pass" below). Robot profile editing is admin/developer only because `event_teams` writes are restricted by RLS; ordinary members need a server endpoint that does not exist.
-- **Report source selection**: read from `bundle.reportSources` and applied; choosing is admin-only and not implemented.
+- **Report source selection**: read from `bundle.reportSources` and applied; admins choose it on the team timeline.
 - **Field artwork**: now in `apps/mobile/assets`; the route wrappers pass it as `fieldArt` to `AutoPathCanvas`. `StrategyCanvas` accepts the same prop but the match-strategy screen does not pass it yet.
 
 ## Deviations from the website (deliberate)
 
 - Practice detection compares the manual stage case-insensitively. The website compares `stage === "practice"` exactly, but stores `"Practice"`, so it never matches (bug in `scouting-stats.ts`).
 - Summary/compare/picklist stats include this device's submitted-but-unsynced match reports and say so on screen.
-- No admin report-source picker, no leaderboard.
 
 ## Integration points that must exist
 
@@ -41,30 +40,30 @@ Honest record of what these screens can and cannot do. Source semantics are in `
 
 ## Second pass (strategy drawing, history, tiers/tags, robot profile)
 
-| Feature | Where | Behaviour |
-| --- | --- | --- |
-| Strategy drawing | `StrategyCanvas.tsx`, match strategy | Loads the viewer's `bundle.strategyDrawings` row; strokes are normalized 0..1 `{color, points}` (same as the website); flip view; save via `saveStrategyDrawing`, which queues locally first (one revision per save, `core/strategy-queue.ts`), replays on sync, never retires a newer revision, and is overlaid onto refreshed bundles. Demo never uploads. |
-| Picklist history | `picklist.ts` `groupRevisions/describeChange/planRestore` | Sessions = same actor within 5 minutes; restore walks back through newer sessions and writes full states per team. |
-| Tier/tag management | `strategy/PicklistView.tsx` | Add (name <= 48, hex colour, unique), reorder tiers by swapping `sort_order`, delete. Tier delete moves its teams first and rolls them back if the delete is refused. |
-| Robot profile | team profile | Chips shown only for admin/developer. |
-| Official stats | `stats.ts` | `matchOutcome` treats -1 scores as pending; `teamRecord`, `officialFuelAverages` (alliance hub totals), `officialClimb` (per-robot slot). |
+| Feature             | Where                                                     | Behaviour                                                                                                                                                                                                                                                                                                                                                    |
+| ------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Strategy drawing    | `StrategyCanvas.tsx`, match strategy                      | Loads the viewer's `bundle.strategyDrawings` row; strokes are normalized 0..1 `{color, points}` (same as the website); flip view; save via `saveStrategyDrawing`, which queues locally first (one revision per save, `core/strategy-queue.ts`), replays on sync, never retires a newer revision, and is overlaid onto refreshed bundles. Demo never uploads. |
+| Picklist history    | `picklist.ts` `groupRevisions/describeChange/planRestore` | Sessions = same actor within 5 minutes; restore walks back through newer sessions and writes full states per team.                                                                                                                                                                                                                                           |
+| Tier/tag management | `strategy/PicklistView.tsx`                               | Add (name <= 48, hex colour, unique), reorder tiers by swapping `sort_order`, delete. Tier delete moves its teams first and rolls them back if the delete is refused.                                                                                                                                                                                        |
+| Robot profile       | team profile                                              | Chips shown only for admin/developer.                                                                                                                                                                                                                                                                                                                        |
+| Official stats      | `stats.ts`                                                | `matchOutcome` treats -1 scores as pending; `teamRecord`, `officialFuelAverages` (alliance hub totals), `officialClimb` (per-robot slot).                                                                                                                                                                                                                    |
 
 ## Integration findings and verified fixes
 
 Found while reading the real `core/context.tsx`/`data.ts` (all verified by root `mobile:typecheck` and `mobile:test`, 27/27 tests; none verified on a device):
 
-| # | Finding | Status |
-| --- | --- | --- |
-| 1 | `FeatureApp` intersected required and optional writers, so presence checks failed `TS2774`. | Fixed (`FeatureApp = FeatureContext`). |
-| 2 | `createDraft` returns an existing own draft for the team; autosave would overwrite its fields. | Fixed in `ManualScouting.tsx`: existing fields are the base. |
-| 3 | Tier delete could leave teams moved but the tier standing when the server refuses. | Fixed: teams restored on failure. |
-| 4 | `entryId` for a report not stored locally showed a blank form. | Fixed: notice. |
-| 5 | RLS refusals on `update`/`delete` return zero rows without an error; `deletePicklistMeta` and `saveRobotProfile` reported success. | Fixed in `context.tsx`: `.select()` read-back, a zero-row result throws with an explanatory message. |
-| 6 | `savePicklistMeta` upserted `created_by = viewer` on every write, changing who may delete a tier (strategists/masters can delete only tiers they created; admin/developer/global_scout any). | Fixed: updates send only `name,color,sort_order`; `created_by` is sent only on insert. |
-| 7 | Meta/robot inputs were passed through unsanitised. | Fixed: name trimmed to 48 and unique per kind (case-insensitive), `#rrggbb` only, `sort_order` a non-negative integer, id format, drivetrain/shooter restricted to the website's lists. |
-| 8 | `writePicklist` overwrote `created_by` and did not verify rows. | Fixed by Codex in `data.ts`. |
-| 9 | No signed URLs for uploaded photos. | Fixed by Codex. |
-| 10 | Strategy drawings above 300000 JSON chars are rejected by the context (800 points/stroke, no stroke cap in the canvas). | Open: unlikely, not clamped client-side. |
+| #   | Finding                                                                                                                                                                                      | Status                                                                                                                                                                                  |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | `FeatureApp` intersected required and optional writers, so presence checks failed `TS2774`.                                                                                                  | Fixed (`FeatureApp = FeatureContext`).                                                                                                                                                  |
+| 2   | `createDraft` returns an existing own draft for the team; autosave would overwrite its fields.                                                                                               | Fixed in `ManualScouting.tsx`: existing fields are the base.                                                                                                                            |
+| 3   | Tier delete could leave teams moved but the tier standing when the server refuses.                                                                                                           | Fixed: teams restored on failure.                                                                                                                                                       |
+| 4   | `entryId` for a report not stored locally showed a blank form.                                                                                                                               | Fixed: notice.                                                                                                                                                                          |
+| 5   | RLS refusals on `update`/`delete` return zero rows without an error; `deletePicklistMeta` and `saveRobotProfile` reported success.                                                           | Fixed in `context.tsx`: `.select()` read-back, a zero-row result throws with an explanatory message.                                                                                    |
+| 6   | `savePicklistMeta` upserted `created_by = viewer` on every write, changing who may delete a tier (strategists/masters can delete only tiers they created; admin/developer/global_scout any). | Fixed: updates send only `name,color,sort_order`; `created_by` is sent only on insert.                                                                                                  |
+| 7   | Meta/robot inputs were passed through unsanitised.                                                                                                                                           | Fixed: name trimmed to 48 and unique per kind (case-insensitive), `#rrggbb` only, `sort_order` a non-negative integer, id format, drivetrain/shooter restricted to the website's lists. |
+| 8   | `writePicklist` overwrote `created_by` and did not verify rows.                                                                                                                              | Fixed by Codex in `data.ts`.                                                                                                                                                            |
+| 9   | No signed URLs for uploaded photos.                                                                                                                                                          | Fixed by Codex.                                                                                                                                                                         |
+| 10  | Strategy drawings above 300000 JSON chars are rejected by the context (800 points/stroke, no stroke cap in the canvas).                                                                      | Open: unlikely, not clamped client-side.                                                                                                                                                |
 
 Still open and not claimed: draft cloud syncing (drafts are local-only; only submitted reports upload), editing another scout's server report (pit edits are RLS-allowed but need a local claim record), and any on-device verification of drawing, camera or photo flows.
 
@@ -85,7 +84,6 @@ Still open and not claimed: draft cloud syncing (drafts are local-only; only sub
 ## Remaining UI/feature mismatches (open, not claimed complete)
 
 - **Pre-scout assignments**: `bundle.prescoutAssignments` is available but the pre-scout screen does not use it. Plain scouts see the same team list; the server decides. Active-event warning only.
-- **Admin report-source picker**: sources are applied but cannot be chosen; leaderboard not built.
 - **Pit edit of another scout's report**: still needs a local claim record (`entryId` not in `records` shows a notice).
 - **Cached photo URLs**: signed URLs expire after about an hour; offline after that the remote photos stop rendering until refreshed. Locally staged photos are unaffected.
 - **Strategy drawing screen state**: initial strokes are read once on mount; a drawing updated from another device appears after leaving and reopening the screen.
@@ -96,6 +94,7 @@ Still open and not claimed: draft cloud syncing (drafts are local-only; only sub
 ## Parity pass 3 (2026-10-13) — what was added and what was actually seen running
 
 Added (all in `src/features`, `app/leaderboard.tsx`, `app/_layout.tsx`):
+
 - **Leaderboard** (`Leaderboard.tsx`, route `/leaderboard`): the website's metrics exactly — scouts grouped by submitted reports (desc, then name); Match tab adds Teams and Matches counts and a Practice/Qualification/Playoffs round filter; reports with no round label are excluded and counted. Includes this device's unsynced submitted reports. Needs a link from More (not mine).
 - **TBA rank / record / OPR** from `bundle.official` in summary cards (+ rank/OPR sort), team profile tile and the compare "Official" tab. Nothing is shown when the download failed; no value is derived or invented.
 - **Report-source picker** on the team timeline: admin only, chips "Combined" + each author, via `saveReportSource`. Surfaces the error text on refusal.
@@ -104,6 +103,7 @@ Added (all in `src/features`, `app/leaderboard.tsx`, `app/_layout.tsx`):
 - **Polish**: compact one-row pens, collapsible team picker, native titles and "Back" labels, a resumed draft shows its saved time, `GestureHandlerRootView` at the app root.
 
 Seen running on the iOS simulator (iPhone 17 Pro, Expo Go, isolated local-practice mode, no cloud writes):
+
 - Pit form: resume-draft list, team selection, experience chips, autosave ("Draft saved on this device at …"), compact pens, field art, **finger drawing produces a gradient stroke without scrolling the page**, Review step renders the SVG drawing, Submit shows "Saved on this device · waiting to upload" and the Outbox badge increments.
 - Scouting summary renders with the unsynced-report banner, filters, sort chips and heat-coloured metric tiles.
 
@@ -116,6 +116,7 @@ Not verified on a device: Android, dark mode, the report-source picker, official
 Method: source read of website + migrations vs current native source. **No simulator driving, no edits outside this file.** "Source-only" means read from code, not run. "Seen" means observed on the iOS simulator in the earlier pit/summary pass.
 
 ### Confirmed matching (source-only unless noted)
+
 - **Leaderboard metrics**: native grouping/ordering/rounds/unlabelled-exclusion are a line-for-line port of `leaderboard-board.tsx`; 3 unit tests cover it. Data differs in one honest way: it counts the selected event's submitted entries plus this device's unsynced submitted reports (web: active event, server rows only).
 - **Official ranks schema**: `/api/mobile/tba` returns `fetchTbaRankings(...)` unchanged, i.e. `{rankings:[{team_key:'frc{permanent}',rank,record,sort_orders}], sortInfo:[{name}], oprs:{frc{n}:value}, apiError}` with alias keys already normalized to permanent numbers. `officialForTeam` reads exactly those keys; unit-tested against that shape. Not exercised against a real TBA response.
 - **Report-source grouping**: native `matchReportKey` equals `private.validate_match_report_source` (`scheduled:{id}` > `manual:{lower stage}:{lower label}` > `report:{id}`), and `saveReportSource` uses `onConflict event_id,team_id,match_key` with a zero-row check. Admin-only matches RLS (`admin` only; `developer` is refused client-side and by the database).
@@ -123,7 +124,7 @@ Method: source read of website + migrations vs current native source. **No simul
 
 ### Gaps (ordered by impact)
 
-1. **Published forms have no effect on any scouting screen (web and native).** `bundle.forms` is loaded and `FormBuilder` publishes new `form_definitions` versions, but only `AdminTools.tsx` reads `bundle.forms`. Match v4 and pit/pre v2 are hard-coded, and `form_version` is a constant (4/2), unrelated to `form_definitions.version`. The generic schema (`counter|boolean|select|rating|notes`, sections `auto|teleop|notes`) cannot express the REBUILT fields (field map, shoot/ferry pairs, breakage list, drawing, bounded sliders). Repro: publish a new form version in Admin, open Pit scouting, nothing changes. Needs a product decision, not a patch; do not claim "versioned generic forms" for scouting.
+1. **Fixed 2026-12-24: published extra questions now show on every scouting form (see `docs/new-season.md`).** Original finding: `bundle.forms` is loaded and `FormBuilder` publishes new `form_definitions` versions, but only `AdminTools.tsx` reads `bundle.forms`. Match v4 and pit/pre v2 are hard-coded, and `form_version` is a constant (4/2), unrelated to `form_definitions.version`. The generic schema (`counter|boolean|select|rating|notes`, sections `auto|teleop|notes`) cannot express the REBUILT fields (field map, shoot/ferry pairs, breakage list, drawing, bounded sliders). Repro: publish a new form version in Admin, open Pit scouting, nothing changes. Needs a product decision, not a patch; do not claim "versioned generic forms" for scouting.
 2. **Match labels on Today and Schedule are raw**: `${match_type} ${match_number}` ("qualification 18", "playoff 3") instead of `matchLabel` from the TBA key. Playoff sets collide (Semifinal 1 Match 1 and Semifinal 2 Match 1 both read "playoff 1") and case is wrong. Seen on Today in the simulator. Fix: reuse `matchLabel` from `src/features/stats.ts`.
 3. **Native payload validation is thinner than the database.** `validateNativeEntry` validates only match v4 and with `.passthrough()`. Pit and pre-scout payloads are not validated; `starting_spot` is any string (DB CHECK allows 9 values); a match payload containing `climb` or `shifts` passes client validation and is rejected by the database CHECK. Result: a report that can never upload, shown as failed. Source-only; nothing in the current UI can produce these values.
 4. **Official-feed failure is silent in summary/profile/compare**: when `official.apiError` is set and rankings are empty, `hasOfficial` is false and nothing explains the missing TBA rank/OPR (the profile tile does say "TBA unavailable"; summary and compare do not). My files; will fix on the next pass.
@@ -133,16 +134,18 @@ Method: source read of website + migrations vs current native source. **No simul
 8. **Prescout assignments are visible only for own rows** (RLS: own, managers, global_scout), so "Assigned to Jane" lines cannot show other scouts' assignments to a plain scout. Expected, not a bug; the UI line is accurate only for what the user can read.
 
 ### Tested vs source-only summary
-| Area | Evidence |
-| --- | --- |
-| Pit form autosave, review SVG, submit → "waiting to upload", Outbox badge | Seen (simulator) |
-| Summary cards, unsynced-report banner, sort chips | Seen |
-| Draw gesture | Seen (stroke drawn, page did not scroll once at rest) |
-| Leaderboard grouping, official rank/record/OPR parsing, prescout coordination, picklist/strategy queue logic | Unit-tested (67 tests passing at last run) |
-| Leaderboard screen, report-source picker, official rank in UI, prescout lines, robot editor for non-admins | Source-only |
-| Android, dark mode, camera, real TBA response, real server writes | Not tested |
+
+| Area                                                                                                         | Evidence                                              |
+| ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------- |
+| Pit form autosave, review SVG, submit → "waiting to upload", Outbox badge                                    | Seen (simulator)                                      |
+| Summary cards, unsynced-report banner, sort chips                                                            | Seen                                                  |
+| Draw gesture                                                                                                 | Seen (stroke drawn, page did not scroll once at rest) |
+| Leaderboard grouping, official rank/record/OPR parsing, prescout coordination, picklist/strategy queue logic | Unit-tested (67 tests passing at last run)            |
+| Leaderboard screen, report-source picker, official rank in UI, prescout lines, robot editor for non-admins   | Source-only                                           |
+| Android, dark mode, camera, real TBA response, real server writes                                            | Not tested                                            |
 
 ## Parallel pass (2026-10-13): labels, official feed, pre-scout gate, report detail
+
 - Today/Schedule use `matchLabel`/`compareMatches` (playoff sets no longer collide; search matches the label).
 - `officialFeedStatus` explains TBA failures/absence in the shared SourceNotice (summary, compare, strategy, profile). Stale "not available on mobile" text removed.
 - Pre-scout (CORRECTED after live `pg_get_functiondef` check, apps/web/src/lib/mobile/README.md): `prescoutBlocked` disables Review/Submit unless privileged (admin/developer/global_scout), assigned, or (event status active AND team registered). Event status matters; the earlier reading of `20260913172229` was superseded by `20261007211503`. Strategist/master do not bypass.

@@ -1,4 +1,4 @@
-import { formatTeamStat } from "@wildcard/shared/src/seasons";
+import { formatTeamStat, withExtraColumns } from "@wildcard/shared/src/seasons";
 import React, { useMemo, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { Text, TextInput } from "../../components/AppText";
@@ -14,7 +14,6 @@ import {
   officialForTeam,
   officialMetrics,
   latestPreScout as selectLatestPreScout,
-  STRATEGY_DEFAULT_SORT,
 } from "../stats";
 import { type Analysis, useStatsByTeam } from "./analysis";
 import { metricGroups, metricValue, heatable, isOfficial, UNRANKED } from "./metrics";
@@ -24,7 +23,10 @@ import { rgba } from "./teamColors";
 export function SummaryView({ analysis, theme }: { analysis: Analysis; theme: Palette }) {
   const router = useRouter();
   const stats = useStatsByTeam(analysis, "competitive");
-  const groups = useMemo(() => metricGroups(analysis.season.stats.summaryGroups), [analysis.season]);
+  const groups = useMemo(
+    () => metricGroups(withExtraColumns(analysis.season.stats.summaryGroups, analysis.extraColumns)),
+    [analysis.season, analysis.extraColumns],
+  );
   const [group, setGroup] = useState(groups[0].id);
   const [filter, setFilter] = useState("");
   const [chosenSort, setSortKey] = useState<string | null>(null);
@@ -56,18 +58,16 @@ export function SummaryView({ analysis, theme }: { analysis: Analysis; theme: Pa
   const [preScoutOpen, setPreScoutOpen] = useState<string | null>(null);
   const [layout, setLayout] = useState("table");
   const active = groups.find((item) => item.id === group) ?? groups[0];
-  // OPR is the usual starting order. Without it (offline, or before TBA posts it) use the first column that has numbers.
+  // Start from the season's main number, or the first column that has any.
+  const headline = analysis.season.stats.timeline.headline;
   const defaultSort = useMemo(() => {
     const has = (id: string) =>
       analysis.bundle.teams.some(
         (team) =>
           Number(metricValue(stats.get(team.id) ?? analysis.noStats, officialValues.get(team.id)!, id)) > 0,
       );
-    return (
-      [STRATEGY_DEFAULT_SORT, ...groups[0].metrics.filter(heatable).map((metric) => metric.id)].find(has) ??
-      STRATEGY_DEFAULT_SORT
-    );
-  }, [analysis, groups, stats, officialValues]);
+    return [headline, ...groups[0].metrics.filter(heatable).map((metric) => metric.id)].find(has) ?? headline;
+  }, [analysis, headline, groups, stats, officialValues]);
   const sortKey = chosenSort ?? defaultSort;
 
   const rows = useMemo(() => {

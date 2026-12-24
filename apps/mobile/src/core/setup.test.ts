@@ -7,7 +7,7 @@ import {
   validateMatchTeams,
   requireSetup,
   aliasInput,
-  editableFormSchema,
+  extraFormFor,
   planAssignments,
   protectAssignment,
   resultInput,
@@ -90,28 +90,21 @@ test("completed or submitted assignments cannot be removed", () => {
     ),
   );
 });
-test("form builder rejects duplicate IDs and invalid select choices", () => {
-  const field = { id: "fuel", label: "Fuel", type: "counter", section: "auto", required: true };
-  assert.equal(
-    editableFormSchema.safeParse({ title: "Game", gameYear: 2027, fields: [field, field] }).success,
-    false,
-  );
-  assert.equal(
-    editableFormSchema.safeParse({
-      title: "Game",
-      gameYear: 2027,
-      fields: [{ ...field, type: "select", options: ["A", "A"] }],
-    }).success,
-    false,
-  );
-  assert.equal(
-    editableFormSchema.safeParse({
-      title: "Game",
-      gameYear: 2027,
-      fields: [{ ...field, type: "select", options: ["A", "B"] }],
-    }).success,
-    true,
-  );
+test("extra questions need text, distinct ids and real choices", () => {
+  const field = {
+    id: "tip",
+    label: "Did it tip?",
+    type: "boolean" as const,
+    section: "notes" as const,
+    required: true,
+  };
+  const pick = { ...field, id: "speed", label: "Speed", type: "select" as const };
+  assert.throws(() => extraFormFor("match", 2027, [field, field]));
+  assert.throws(() => extraFormFor("match", 2027, [{ ...field, label: " " }]));
+  assert.throws(() => extraFormFor("match", 2027, [{ ...pick, options: ["A", "A"] }]));
+  const form = extraFormFor("pit", 2027, [field, { ...pick, options: ["Slow", "Fast"] }]);
+  assert.equal(form.kind, "extra");
+  assert.equal(form.fields.length, 2);
 });
 test("alias, scores, dates and invitation inputs are bounded", () => {
   assert.equal(aliasInput.parse("694B"), "694B");

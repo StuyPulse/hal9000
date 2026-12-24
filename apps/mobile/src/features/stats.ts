@@ -464,7 +464,6 @@ export function officialMetrics(
 }
 
 /** Website defaults and complete sortable field identity. */
-export const STRATEGY_DEFAULT_SORT = "opr";
 export function latestPreScout(entries: NativeEntry[]) {
   const latest = new Map<string, NativeEntry>();
   for (const entry of entries) {

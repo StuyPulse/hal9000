@@ -1,5 +1,11 @@
 import { friendlyError } from "../../core/friendly-error";
-import { DRIVETRAINS, combineReports, seasonForForm, startingSpotLabel } from "@wildcard/shared/src/seasons";
+import {
+  DRIVETRAINS,
+  combineReports,
+  seasonForForm,
+  startingSpotLabel,
+  summarizeExtraAnswers,
+} from "@wildcard/shared/src/seasons";
 import React, { useState } from "react";
 import { Linking, Pressable, ScrollView, View } from "react-native";
 import { shortDateTime } from "../../core/format-date";
@@ -23,6 +29,7 @@ import {
   shortMatchLabel,
   teamRecord,
   record as asRecord,
+  isCompetitiveEntry,
   selectedMatchReportEntries,
 } from "../stats";
 import { useAnalysis, teamStats, matchEntries } from "./analysis";
@@ -218,6 +225,13 @@ export function TeamProfileScreen({ teamId }: { teamId: string }) {
   }
 
   const cards = season.stats.appTiles(value);
+  // The same reports the numbers above come from.
+  const extraAnswers = summarizeExtraAnswers(
+    selectedMatchReportEntries(
+      mine.filter((entry) => isCompetitiveEntry(entry, analysis.matchTypes)),
+      sources,
+    ).map((entry) => entry.payload),
+  );
   const headlines = cards.filter((card) => card.headline);
   const facts: { label: string; value: string; detail: string }[] = [
     ...cards.filter((card) => !card.headline),
@@ -243,6 +257,7 @@ export function TeamProfileScreen({ teamId }: { teamId: string }) {
     ...season.stats.officialTiles(
       season.stats.officialStats({ matches: playedMatches, teamId, sort: tbaTeam.sort }),
     ),
+    ...extraAnswers,
   ];
 
   return (
@@ -336,7 +351,17 @@ export function TeamProfileScreen({ teamId }: { teamId: string }) {
                 <Text style={{ color: theme.text, fontSize: 15, fontWeight: "600" }}>{fact.label}</Text>
                 {fact.detail ? <Text style={{ color: theme.muted, fontSize: 13 }}>{fact.detail}</Text> : null}
               </View>
-              <Text style={{ color: theme.text, fontSize: 24, lineHeight: 28, fontFamily: DISPLAY_BOLD }}>
+              <Text
+                style={{
+                  flexShrink: 1,
+                  maxWidth: "50%",
+                  color: theme.text,
+                  fontSize: 24,
+                  lineHeight: 28,
+                  textAlign: "right",
+                  fontFamily: DISPLAY_BOLD,
+                }}
+              >
                 {fact.value}
               </Text>
             </View>

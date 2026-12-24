@@ -3,6 +3,7 @@
 import { teamNumberLabel } from "@/lib/tba-team-identity";
 
 import { useState } from "react";
+import type { ExtraQuestion } from "@wildcard/shared/src/seasons";
 import { PitPhotoUpload } from "@/components/pit-photo-upload";
 import { ManualScouting } from "../manual/manual-scouting";
 
@@ -11,6 +12,7 @@ type Tab = "coverage" | "scouting";
 
 export function PitScoutingTabs({
   seasonId,
+  extraQuestions,
   eventId,
   organizationId,
   scoutUserId,
@@ -24,6 +26,7 @@ export function PitScoutingTabs({
   returnTo,
 }: {
   seasonId: string;
+  extraQuestions: ExtraQuestion[];
   eventId: string;
   organizationId: string;
   scoutUserId: string;
@@ -82,6 +85,7 @@ export function PitScoutingTabs({
       >
         <ManualScouting
           seasonId={seasonId}
+          extraQuestions={extraQuestions}
           eventId={eventId}
           organizationId={organizationId}
           scoutUserId={scoutUserId}

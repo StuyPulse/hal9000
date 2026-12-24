@@ -1,6 +1,12 @@
 # HAL9000
 
-StuyPulse 694's competition scouting platform. Phase 1 is an online-first Next.js app backed by Supabase; later phases add web offline support and a native QR-relay workflow without changing the submission format.
+StuyPulse 694's competition scouting platform. One Supabase database and one report format serve everything here:
+
+- **Website** (`apps/web`, Next.js): scouting forms, match plans, team data, picklists and admin tools. It keeps working with no connection once a device shows "Offline ready", and uploads when it is back online.
+- **App** (`apps/mobile`, Expo, iPhone, iPad and Android): the same scouting and strategy tools, saved on the device first, with QR handoff to another device when there is no internet.
+- **Shared rules** (`packages/shared`): report format, statistics and one module per FRC season. See [new season](docs/new-season.md) for the yearly change and for questions admins can add without code.
+
+Before each event, run the short test in the app's Settings (Offline check) or on the website's "Saved on device" page.
 
 ## Run locally
 
@@ -34,6 +40,8 @@ The first person who creates an Auth account must be made an admin through a tru
 ```bash
 npm run typecheck
 npm run build
+npm run mobile:typecheck
+npm run mobile:test
 ```
 
 See [`docs/architecture.md`](docs/architecture.md), [`docs/data-model.md`](docs/data-model.md), and [`docs/roles-and-security.md`](docs/roles-and-security.md) before extending the application.
