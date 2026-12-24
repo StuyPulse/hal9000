@@ -1,3 +1,4 @@
+import { CURRENT_SEASON } from "@wildcard/shared/src/seasons";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { createClient } from "@/lib/supabase/server";
 import { FormPublisher } from "@/components/admin/form-publisher";
@@ -28,8 +29,8 @@ export default async function FormsPage() {
       <div className="adm-notice" role="note">
         <span className="adm-notice-dot" aria-hidden="true" />
         <p>
-          <strong>Heads up:</strong> scouts still use the built-in REBUILT match form. Publishing here saves a
-          new version but does not change the live form yet.
+          <strong>Heads up:</strong> scouts still use the built-in {CURRENT_SEASON.name} match form.
+          Publishing here saves a new version but does not change the live form yet.
         </p>
       </div>
       <div className={member ? "adm-split" : "adm-stack"}>

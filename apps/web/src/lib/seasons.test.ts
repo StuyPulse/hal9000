@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import {
   CORE_STAT_IDS,
@@ -13,6 +13,7 @@ import {
   seasonForEvent,
   seasonForForm,
   seasonForYear,
+  startingSpotLabel,
 } from "@wildcard/shared/src/seasons";
 import { validateNativeEntry } from "@wildcard/shared/src/native-contracts";
 
@@ -166,4 +167,30 @@ test("averages with nothing behind them show a dash, counts show zero", () => {
   assert.equal(show("matches", { matches: 0 }), "0");
   assert.equal(show("tbaTotalFuel", { matches: 2, tbaTotalFuel: 0 }), "—");
   assert.equal(show("tbaTotalFuel", { matches: 0, tbaTotalFuel: 120 }), "120.0");
+});
+
+test("starting spots use the season's labels, and old ids stay readable", () => {
+  assert.equal(startingSpotLabel(REBUILT_2026, "outpost-trench"), "Outpost Trench");
+  assert.equal(startingSpotLabel(REBUILT_2026, "line-1"), "Line 1");
+  assert.equal(startingSpotLabel(REBUILT_2026, null), "Not recorded");
+});
+
+// Game words belong in the season folder and that season's match form. Anywhere else, next year's events would show them.
+test("shared code never names a game piece, field element or season", () => {
+  const root = new URL("../../../../", import.meta.url);
+  const allowed =
+    /seasons\/|rebuilt-2026\/|rebuilt-match-form\.tsx$|match-forms\.tsx$|native-contracts\.ts$|\.test\.tsx?$|database\.types\.ts$/;
+  const words = /\b(rebuilt|fuel|hub|hopper|ferry|ferried|depot|outpost|trench|REBUILT_\w+)\b/i;
+  const found: string[] = [];
+  for (const folder of ["apps/web/src", "apps/mobile/src", "apps/mobile/app", "packages/shared/src"])
+    for (const name of readdirSync(new URL(folder, root), { recursive: true, encoding: "utf8" })) {
+      const path = `${folder}/${name}`;
+      if (!/\.tsx?$/.test(path) || allowed.test(path)) continue;
+      const file = path.split("/").map(encodeURIComponent).join("/");
+      const code = readFileSync(new URL(file, root), "utf8")
+        .replace(/\/\*[\s\S]*?\*\//g, "")
+        .replace(/(^|\s)\/\/.*$/gm, "");
+      code.split("\n").forEach((line) => words.test(line) && found.push(`${path}: ${line.trim()}`));
+    }
+  assert.deepEqual(found, []);
 });

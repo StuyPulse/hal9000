@@ -2,16 +2,19 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { appendPoint, strokesToSvg, svgToStrokes, type Stroke } from "./autoPath";
 import {
-  dimensionsLabel,
   joinPayload,
   setDimensions,
-  snap,
   splitPayload,
-  toggleTraversal,
+  toggleMulti,
   validateManual,
-  HOPPER_CAPACITY,
   reviewRows,
 } from "./manualFields";
+import {
+  dimensionsLabel,
+  findManualField,
+  snapNumber,
+  type ManualNumberField,
+} from "@wildcard/shared/src/seasons/manual-form-types";
 import { planInsert, planMove, planMoveToTier, teamsInTier, UNSORTED } from "./picklist";
 import {
   breakageIssues,
@@ -259,19 +262,23 @@ test("appendPoint enforces spacing and caps", () => {
 });
 
 test("pit field bounds, derived dimensions and traversal", () => {
-  assert.equal(snap(HOPPER_CAPACITY, 133), 130);
-  assert.equal(snap(HOPPER_CAPACITY, 999), 500);
+  const pit = REBUILT_2026.manualForms.pit;
+  const hopper = pit.fields.find((field) => field.id === "hopper_capacity") as ManualNumberField;
+  const size = findManualField(pit, "dimensions")!;
+  const traversal = findManualField(pit, "multi-choice")!;
+  assert.equal(snapNumber(hopper, 133), 130);
+  assert.equal(snapNumber(hopper, 999), 500);
   assert.equal(dimensionsLabel(30, 28.5), "30 in × 28.5 in (117 in perimeter)");
-  const next = setDimensions({ comments: "x" }, 30.2, 80);
+  const next = setDimensions({ comments: "x" }, 30.2, 80, size);
   assert.deepEqual(next, {
     comments: "x",
     drivetrain_length: "30",
     drivetrain_width: "55",
     dimensions: "30 in × 55 in (170 in perimeter)",
   });
-  assert.equal(toggleTraversal("", "bump"), "bump");
-  assert.equal(toggleTraversal("bump", "trench"), "bump,trench");
-  assert.equal(toggleTraversal("bump,trench", "bump"), "trench");
+  assert.equal(toggleMulti("", "bump", traversal), "bump");
+  assert.equal(toggleMulti("bump", "trench", traversal), "bump,trench");
+  assert.equal(toggleMulti("bump,trench", "bump", traversal), "trench");
 });
 
 test("manual validation and payload preservation", () => {

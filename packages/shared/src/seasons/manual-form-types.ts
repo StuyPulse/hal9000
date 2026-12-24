@@ -202,7 +202,8 @@ export function manualReviewRows(
         const labels = parseMultiChoice(raw, field.options).map(
           (value) => field.options.find((option) => option.value === value)!.label,
         );
-        add(field.id, label, labels.join(", "));
+        // Older reports may hold free text here; show it rather than hide it.
+        add(field.id, label, labels.join(", ") || raw);
         break;
       }
       case "drawing":

@@ -1,6 +1,5 @@
 import { DRIVETRAINS, seasonForEvent } from "@wildcard/shared/src/seasons";
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from "react";
-import { REBUILT_2026 } from "@wildcard/shared/src/seasons";
 import { Appearance, AppState } from "react-native";
 import NetInfo from "@react-native-community/netinfo";
 import * as Crypto from "expo-crypto";
@@ -20,7 +19,7 @@ import {
   loadEvents,
   loadBundle,
   uploadSnapshot,
-  emptyRebuilt,
+  emptyMatchReport,
   MembershipPendingError,
 } from "./data";
 import { DEMO_VIEWER, demoBundle } from "./demo";
@@ -660,7 +659,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       !bundle.matches.some((m) => m.id === matchId && [...m.red_teams, ...m.blue_teams].includes(teamId))
     )
       throw Error("The team must belong to the selected event match.");
-    const initialPayload = payload ?? (kind === "match" ? emptyRebuilt() : {});
+    const initialPayload = payload ?? (kind === "match" ? emptyMatchReport(bundle.event) : {});
     const operation = writeChain.current.then(async () => {
       if (scopeRef.current !== scope) throw Error("The signed-in account changed. Reopen this report.");
       const saved = await listRecords(scope);
@@ -686,7 +685,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           assignment_id: assignmentId,
           scout_user_id: viewer.userId,
           entry_type: kind,
-          form_version: REBUILT_2026.formVersions[kind],
+          form_version: seasonForEvent(bundle.event).formVersions[kind],
           payload: initialPayload,
           status: "draft",
           submitted_at: null,

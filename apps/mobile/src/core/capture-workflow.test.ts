@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mergeManualPayload } from "../features/manualFields";
-import { normalizeMatchTimestamp, normalizeRebuilt, initialBreakageIssues } from "./rebuilt";
+import { normalizeRebuilt } from "../components/scouting-blocks/rebuilt-2026/normalize";
+import { normalizeMatchTimestamp, initialBreakageIssues } from "./breakage";
 import { updateLocal, shouldUpload, acknowledge } from "./sync-model";
 import { canEditReport } from "./report-editing";
 import { manualMatchMetadataSchema } from "@wildcard/shared/src/native-contracts";

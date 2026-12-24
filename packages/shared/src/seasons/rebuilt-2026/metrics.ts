@@ -347,7 +347,7 @@ export const REBUILT_2026_STATS: SeasonStats = {
         value: one(stats.autoAvgFerried + stats.teleopAvgFerried),
         label: "ferried",
         title: "Average fuel ferried per match, auto plus teleop",
-        tone: "ferried",
+        tone: "secondary",
       },
       {
         value: `${whole(stats.brokenPercent)}%`,

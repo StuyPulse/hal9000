@@ -2,7 +2,7 @@ import React from "react";
 import { Pressable, View } from "react-native";
 import { Text } from "../AppText";
 import { Button, Choice, Input } from "../ui";
-import { normalizeMatchTimestamp } from "../../core/rebuilt";
+import { normalizeMatchTimestamp } from "../../core/breakage";
 import type { Palette } from "../../core/types";
 
 export type BreakageIssue = { timestamp: string; issue: string | null };

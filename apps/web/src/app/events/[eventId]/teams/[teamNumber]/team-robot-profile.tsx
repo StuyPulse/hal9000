@@ -27,15 +27,15 @@ export function TeamRobotProfile({
   shooterType: string | null;
 }) {
   const [drivetrain, setDrivetrain] = useState(drivetrainType ?? "");
-  const [shooter, setShooter] = useState(shooterType ?? "");
+  const [mechanismType, setMechanismType] = useState(shooterType ?? "");
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [messageIsError, setMessageIsError] = useState(false);
 
-  async function save(nextDrivetrain: string, nextShooter: string) {
-    const previous = { drivetrain, shooter };
+  async function save(nextDrivetrain: string, nextMechanism: string) {
+    const previous = { drivetrain, mechanismType };
     setDrivetrain(nextDrivetrain);
-    setShooter(nextShooter);
+    setMechanismType(nextMechanism);
     setSaving(true);
     setMessage("");
     setMessageIsError(false);
@@ -45,11 +45,11 @@ export function TeamRobotProfile({
       teamId,
       teamNumber,
       drivetrainType: nextDrivetrain as "" | (typeof DRIVETRAINS)[number],
-      shooterType: nextShooter,
+      shooterType: nextMechanism,
     });
     if (result.error) {
       setDrivetrain(previous.drivetrain);
-      setShooter(previous.shooter);
+      setMechanismType(previous.mechanismType);
       setMessage(result.error);
     } else setMessage("Robot profile saved.");
     setMessageIsError(Boolean(result.error));
@@ -71,15 +71,15 @@ export function TeamRobotProfile({
             value={drivetrain}
             disabled={saving}
             options={drivetrainOptions}
-            onValueChange={(value) => void save(value, shooter)}
+            onValueChange={(value) => void save(value, mechanismType)}
           />
         </div>
         <div className="field">
-          <label htmlFor="team-shooter">{mechanism.label}</label>
+          <label htmlFor="team-mechanism">{mechanism.label}</label>
           <AppSelect
-            id="team-shooter"
+            id="team-mechanism"
             ariaLabel={mechanism.label}
-            value={shooter}
+            value={mechanismType}
             disabled={saving}
             options={choices(mechanism.options)}
             onValueChange={(value) => void save(drivetrain, value)}

@@ -20,7 +20,6 @@ import {
   type ManualTextField,
 } from "@wildcard/shared/src/seasons/manual-form-types";
 import {
-  DEFAULT_MANUAL_FORMS,
   MANUAL_TITLES,
   joinPayload,
   lengthSpec,

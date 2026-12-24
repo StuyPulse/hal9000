@@ -926,7 +926,7 @@
   .pk-stats > summary .pk-stat {
     min-width: 88px;
   }
-  .pk-stats > summary .pk-stat-ferried,
+  .pk-stats > summary .pk-stat-secondary,
   .pk-stats > summary .pk-stat-broken {
     min-width: 44px;
   }
@@ -959,7 +959,7 @@
     flex: 0 0 104px;
     min-width: 0;
   }
-  .pk-stats > summary .pk-stat-ferried,
+  .pk-stats > summary .pk-stat-secondary,
   .pk-stats > summary .pk-stat-broken {
     flex-basis: 48px;
   }
@@ -981,7 +981,7 @@
     position: static;
   }
   /* Phones keep the row compact: auto and teleop with peaks, broken only when it happened. */
-  .pk-stat-ferried,
+  .pk-stat-secondary,
   .pk-stat-broken.is-zero {
     display: none;
   }

@@ -117,7 +117,7 @@ If TBA only gives a number for the whole alliance, say so in its label ("Allianc
    - Website: `apps/web/src/app/scout/match/[matchId]/rebuilt-match-form.tsx`
    - App: `apps/mobile/src/components/scouting-blocks/rebuilt-2026/RebuiltMatchForm.tsx`
 5. **Turn the form on.** Add the season id and a case to `match-forms.tsx` in `scouting-blocks/` on each platform.
-6. **Run the tests**, with `npm test` in `apps/web` and in `apps/mobile`. `apps/web/src/lib/seasons.test.ts` checks every season: unique form versions, every column pointing at a real stat, the field image in both places, and the form switches.
+6. **Run the tests**, with `npm test` in `apps/web` and in `apps/mobile`. `apps/web/src/lib/seasons.test.ts` checks every season: unique form versions, every column pointing at a real stat, the field image in both places, and the form switches. It also fails if shared code names a game piece or field element, such as "fuel" or "hub"; each January, add the new game's words to that test.
 
 Only add a new shared block if the game needs an input that doesn't exist yet.
 

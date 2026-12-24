@@ -1,5 +1,5 @@
 import { friendlyError } from "../../core/friendly-error";
-import { DRIVETRAINS, combineReports } from "@wildcard/shared/src/seasons";
+import { DRIVETRAINS, combineReports, seasonForForm, startingSpotLabel } from "@wildcard/shared/src/seasons";
 import React, { useState } from "react";
 import { Linking, Pressable, ScrollView, View } from "react-native";
 import { shortDateTime } from "../../core/format-date";
@@ -22,7 +22,6 @@ import {
   officialForTeam,
   shortMatchLabel,
   teamRecord,
-  readableSpot,
   record as asRecord,
   selectedMatchReportEntries,
 } from "../stats";
@@ -610,7 +609,7 @@ export function TeamProfileScreen({ teamId }: { teamId: string }) {
                             <Badge theme={theme} tone="danger" text="No show" />
                           ) : null}
                           <Text style={{ color: theme.text }}>
-                            Start: {readableSpot(payload.starting_spot)}
+                            Start: {startingSpotLabel(season, payload.starting_spot)}
                           </Text>
                           {season.report.phases.map((phase) => (
                             <Text key={phase.key} style={{ color: theme.text }}>
@@ -685,7 +684,12 @@ export function TeamProfileScreen({ teamId }: { teamId: string }) {
                         : "Submitted"
                       : "Draft"}
                   </Text>
-                  <PayloadList theme={theme} payload={entry.payload} />
+                  <PayloadList
+                    theme={theme}
+                    payload={entry.payload}
+                    kind={entry.entry_type === "pit" ? "pit" : "pre_scout"}
+                    season={seasonForForm(entry.entry_type, entry.form_version) ?? season}
+                  />
                   <Button
                     theme={theme}
                     secondary

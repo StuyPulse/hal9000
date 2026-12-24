@@ -100,3 +100,8 @@ test("review rows and labels match the version-2 screens", () => {
     ["legacy_field"],
   );
 });
+
+test("free text saved in a multi-choice question is shown, not hidden", () => {
+  const traversal = reviewRows("pit", { traversal: "either side" }).find((row) => row.id === "traversal");
+  assert.equal(traversal?.value, "either side");
+});

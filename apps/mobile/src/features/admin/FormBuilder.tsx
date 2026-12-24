@@ -54,8 +54,8 @@ export function FormBuilder({
   return (
     <Section title="Versioned form builder" theme={theme}>
       <Label theme={theme} muted>
-        Publishing creates a new immutable version. These generic definitions do not replace the website’s
-        specialized REBUILT v4 match or v2 pit/pre-scout forms.
+        Publishing creates a new immutable version. Scouts still use the built-in season forms, so this does
+        not change what they see.
       </Label>
       {forms.map((f) => (
         <Row

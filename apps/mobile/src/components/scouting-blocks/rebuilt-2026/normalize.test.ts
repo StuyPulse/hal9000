@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { normalizeRebuilt } from "./rebuilt";
+import { normalizeRebuilt } from "./normalize";
 test("scored/ferried stay distinct while compatibility totals are derived", () => {
   const p = normalizeRebuilt({ auto: { shoot: 7, ferry: 10 }, teleop: { shoot: 30, ferry: 5 } });
   assert.deepEqual(p.auto, { shoot: 7, ferry: 10 });

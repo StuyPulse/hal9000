@@ -5,7 +5,7 @@ import { Text } from "../../src/components/AppText";
 import { useLayout } from "../../src/components/layout";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useApp } from "../../src/core/context";
-import { emptyRebuilt } from "../../src/core/data";
+import { emptyMatchReport } from "../../src/core/data";
 import { Screen } from "../../src/components/Screen";
 import { Button, Choice, DISPLAY, DISPLAY_BOLD, Input, Label, TeamTag } from "../../src/components/ui";
 import { TeamPicker } from "../../src/features/common";
@@ -89,7 +89,7 @@ export default function Schedule() {
     try {
       const payload = manual
         ? {
-            ...emptyRebuilt(),
+            ...emptyMatchReport(bundle.event),
             report_source: "manual",
             manual_match: { stage, label: label.trim() || null, alliance },
           }

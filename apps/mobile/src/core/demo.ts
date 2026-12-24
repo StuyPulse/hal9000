@@ -45,7 +45,14 @@ export function demoBundle(): EventBundle {
       assignment_type: "objective",
       status: "pending",
     })),
-    forms: [{ id: "example-form", version: 4, name: "REBUILT", definition: CURRENT_SEASON.defaultForm }],
+    forms: [
+      {
+        id: "example-form",
+        version: CURRENT_SEASON.formVersions.match,
+        name: CURRENT_SEASON.name,
+        definition: CURRENT_SEASON.defaultForm,
+      },
+    ],
     entries: [],
     photos: [],
     rankings: [],

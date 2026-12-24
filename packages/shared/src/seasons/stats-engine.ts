@@ -86,6 +86,18 @@ export function formatTeamStat(
   return known ? formatStatValue(column, valueOf(column.id)) : "—";
 }
 
+/** A starting spot's label. Ids the season no longer lists ("line-1") are made readable. */
+export function startingSpotLabel(season: Season, value: unknown): string {
+  if (typeof value !== "string" || !value) return "Not recorded";
+  return (
+    season.startingSpots.find((spot) => spot.id === value)?.label ??
+    value
+      .split("-")
+      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+      .join(" ")
+  );
+}
+
 /** Label for any stat id the season knows (team or official). */
 export function statLabel(season: Season, id: string) {
   return season.stats.labels[id] ?? season.stats.officialLabels[id] ?? id;

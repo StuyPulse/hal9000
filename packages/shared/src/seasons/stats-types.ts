@@ -115,6 +115,6 @@ export type PicklistChip = {
   label: string;
   note?: string;
   title?: string;
-  tone?: "ferried" | "broken" | "zero";
+  tone?: "secondary" | "broken" | "zero";
 };
 export type TeamCard = { label: string; value: string; detail: string; warn?: boolean };

@@ -220,26 +220,6 @@ export function compareMatches(left: MatchLabelInput, right: MatchLabelInput) {
 export const labelForMatch = (match: Pick<Match, "match_number" | "match_type" | "tba_match_key">) =>
   matchLabel(match);
 
-export const STARTING_SPOT_LABELS: Record<string, string> = {
-  depot: "Depot",
-  "depot-bump": "Depot Bump",
-  hub: "Hub",
-  "outpost-bump": "Outpost Bump",
-  outpost: "Outpost",
-  "depot-trench": "Depot Trench",
-  "outpost-trench": "Outpost Trench",
-  "line-1": "Line 1",
-  "line-2": "Line 2",
-};
-export const readableSpot = (value: unknown) =>
-  typeof value === "string" && value
-    ? (STARTING_SPOT_LABELS[value] ??
-      value
-        .split("-")
-        .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-        .join(" "))
-    : "Not recorded";
-
 export type BreakageIssue = { issue: string; timestamp: string | null };
 /** breakage_issues, falling back to the legacy break_tag / break_timestamp pair. */
 export function breakageIssues(payload: Payload): BreakageIssue[] {

@@ -5,6 +5,7 @@ import {
   CURRENT_SEASON,
   asObject,
   seasonById,
+  startingSpotLabel,
   type ReportPhase,
   type Season,
 } from "@wildcard/shared/src/seasons";
@@ -40,12 +41,6 @@ function scalar(value: unknown) {
   if (value === null || value === undefined || value === "") return "Not recorded";
   return String(value);
 }
-function readableSpot(value: unknown) {
-  return String(value)
-    .split("-")
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
-}
 
 function ScoreSummary({ value, phase }: { value: Record<string, unknown>; phase: ReportPhase }) {
   return (
@@ -74,7 +69,7 @@ function PayloadValue({
   const phase = season.report.phases.find((item) => item.key === fieldKey);
   if (phase && typeof value === "object" && value !== null && !Array.isArray(value))
     return <ScoreSummary value={value as Record<string, unknown>} phase={phase} />;
-  if (fieldKey === "starting_spot") return <span>{readableSpot(value)}</span>;
+  if (fieldKey === "starting_spot") return <span>{startingSpotLabel(season, value)}</span>;
   if (Array.isArray(value))
     return value.length ? (
       <div className="submission-array">
@@ -243,6 +238,7 @@ export function MatchReportSummary({
   showStartingPosition?: boolean;
   showBreakage?: boolean;
 }) {
+  const season = seasonById(seasonId);
   const comments = typeof payload.comments === "string" ? payload.comments.trim() : "";
   const broke = payload.robot_broke === true;
   const defended = Array.isArray(payload.defended_teams)
@@ -267,7 +263,7 @@ export function MatchReportSummary({
       {showStartingPosition && typeof payload.starting_spot === "string" && payload.starting_spot && (
         <div className="match-report-start">
           <span>Starting position</span>
-          <strong>{readableSpot(payload.starting_spot)}</strong>
+          <strong>{startingSpotLabel(season, payload.starting_spot)}</strong>
         </div>
       )}
       {showScoreDetails && (

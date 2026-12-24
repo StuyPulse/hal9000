@@ -395,7 +395,7 @@ export function TeamMatchTimeline({
                     </div>
                     <div className="st-match-end">
                       {broke(match) ? <span className="tag pending">Broke</span> : null}
-                      <strong className="st-match-fuel">
+                      <strong className="st-match-headline">
                         {values ? headlineValue(values[season.stats.timeline.headline]) : "—"}
                       </strong>
                     </div>

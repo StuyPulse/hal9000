@@ -110,7 +110,7 @@ export function TierTeamRow({
   ) : null;
   const picklistStats = seasonById(seasonId).stats.picklist;
   const chipClass = {
-    ferried: "pk-stat pk-stat-ferried",
+    secondary: "pk-stat pk-stat-secondary",
     broken: "pk-stat pk-stat-broken is-broken",
     zero: "pk-stat pk-stat-broken is-zero",
   };

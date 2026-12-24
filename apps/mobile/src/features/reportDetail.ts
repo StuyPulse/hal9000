@@ -1,9 +1,9 @@
 // Grouped, human-readable view of a saved report payload for the report detail screen.
 // Pure so it can be tested; the raw JSON stays available next to it.
 import type { Payload } from "../core/types";
-import { CURRENT_SEASON, type Season } from "@wildcard/shared/src/seasons";
+import { CURRENT_SEASON, startingSpotLabel, type Season } from "@wildcard/shared/src/seasons";
 import { reviewRows, splitPayload, unknownKeys } from "./manualFields";
-import { breakageIssues, manualMatchLabel, readableSpot, record } from "./stats";
+import { breakageIssues, manualMatchLabel, record } from "./stats";
 
 export type DetailRow = { label: string; value: string };
 export type DetailGroup = { title: string; rows: DetailRow[] };
@@ -86,7 +86,7 @@ export function reportGroups(
       {
         label: "Starting spot",
         value: payload.starting_spot
-          ? `${readableSpot(payload.starting_spot)}${payload.starting_spot_confirmed === true ? " (confirmed)" : ""}`
+          ? `${startingSpotLabel(season, payload.starting_spot)}${payload.starting_spot_confirmed === true ? " (confirmed)" : ""}`
           : "Not recorded",
       },
     ],

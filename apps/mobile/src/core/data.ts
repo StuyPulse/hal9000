@@ -1,5 +1,5 @@
 import { formDefinitionSchema } from "@wildcard/shared";
-import { REBUILT_2026 } from "@wildcard/shared/src/seasons";
+import { seasonForEvent } from "@wildcard/shared/src/seasons";
 import { requireClient } from "./client";
 import {
   scopedIdentity,
@@ -312,9 +312,9 @@ export async function uploadSnapshot(
   }
   return confirm();
 }
-/** One request for a multi-team change, like the website's picklist board (upsert on event_id,team_id). */
-export function emptyRebuilt(): Payload {
-  return { ...REBUILT_2026.emptyMatchPayload(), report_source: "scheduled", manual_match: null };
+/** A blank match report for the event's season. */
+export function emptyMatchReport(event: Parameters<typeof seasonForEvent>[0]): Payload {
+  return { ...seasonForEvent(event).emptyMatchPayload(), report_source: "scheduled", manual_match: null };
 }
 
 /** Offline ranking transport. Preflight detects touched-field changes; the bulk upsert itself
