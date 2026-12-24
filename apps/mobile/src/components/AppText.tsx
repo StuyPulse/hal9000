@@ -1,11 +1,17 @@
-import React from 'react';
-import { Text as RNText, TextInput as RNTextInput, useWindowDimensions, type TextInputProps, type TextProps } from 'react-native';
+import React from "react";
+import {
+  Text as RNText,
+  TextInput as RNTextInput,
+  useWindowDimensions,
+  type TextInputProps,
+  type TextProps,
+} from "react-native";
 
 /** Preserve Dynamic Type, including accessibility sizes; individual display art may opt out. */
 export const MAX_FONT_SCALE = 0;
 
 export const Text = React.forwardRef<RNText, TextProps>(function Text(props, ref) {
-  const {fontScale}=useWindowDimensions();
+  const { fontScale } = useWindowDimensions();
   // Re-measure native text when the system size changes while this screen is open.
   return <RNText key={fontScale} ref={ref} maxFontSizeMultiplier={MAX_FONT_SCALE} {...props} />;
 });

@@ -20,7 +20,15 @@ export function LiveRefresh({ tables, eventId }: { tables: string[]; eventId?: s
       }, 350);
     };
     const channel = supabase.channel(`live:${tableKey}`);
-    tableKey.split(":").forEach((table) => channel.on("postgres_changes", { event: "*", schema: "public", table, ...(eventId ? { filter: `event_id=eq.${eventId}` } : {}) }, refresh));
+    tableKey
+      .split(":")
+      .forEach((table) =>
+        channel.on(
+          "postgres_changes",
+          { event: "*", schema: "public", table, ...(eventId ? { filter: `event_id=eq.${eventId}` } : {}) },
+          refresh,
+        ),
+      );
     channel.subscribe();
     return () => {
       window.clearTimeout(refreshTimer);

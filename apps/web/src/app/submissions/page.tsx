@@ -22,43 +22,111 @@ const reportTabs: { value: ReportType; label: string }[] = [
   { value: "pre_scout", label: "Pre-scouting" },
 ];
 
-function reportEditHref(entry: { id: string; entry_type: string; match_id: string | null; payload?: Record<string, unknown> }, returnTo: string) {
+function reportEditHref(
+  entry: { id: string; entry_type: string; match_id: string | null; payload?: Record<string, unknown> },
+  returnTo: string,
+) {
   const params = `edit=${entry.id}&returnTo=${encodeURIComponent(returnTo)}`;
-  if (entry.entry_type === "match") return entry.payload?.manual_match ? `/scout/match/manual?${params}` : entry.match_id ? `/scout/match/${entry.match_id}?${params}` : `/scout/match/manual?${params}`;
+  if (entry.entry_type === "match")
+    return entry.payload?.manual_match
+      ? `/scout/match/manual?${params}`
+      : entry.match_id
+        ? `/scout/match/${entry.match_id}?${params}`
+        : `/scout/match/manual?${params}`;
   if (entry.entry_type === "pit") return `/scout/pit?${params}`;
   if (entry.entry_type === "pre_scout") return `/scout/pre-scout?${params}`;
   return null;
 }
 
-export default async function SubmissionsPage({ searchParams }: { searchParams: Promise<{ scope?: string; match?: string; scout?: string; team?: string; type?: string; event?: string }> }) {
+export default async function SubmissionsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{
+    scope?: string;
+    match?: string;
+    scout?: string;
+    team?: string;
+    type?: string;
+    event?: string;
+  }>;
+}) {
   const queryParams = await searchParams;
   const scope = queryParams.scope === "mine" ? "mine" : "all";
   const matchId = queryParams.match ?? "";
   const requestedScoutId = queryParams.scout ?? "";
   const requestedTeamId = queryParams.team ?? "";
   const requestedEventId = queryParams.event ?? "";
-  const type: ReportType = queryParams.type === "pit" ? "pit" : queryParams.type === "pre_scout" ? "pre_scout" : "match";
+  const type: ReportType =
+    queryParams.type === "pit" ? "pit" : queryParams.type === "pre_scout" ? "pre_scout" : "match";
   const [supabase, viewer] = await Promise.all([createClient(), getViewerContext()]);
   const database: any = createAdminClient();
   const { data: events } = viewer?.organizationId
-    ? await database.from("events").select("id,name,status").eq("organization_id", viewer.organizationId).order("starts_at", { ascending: false })
+    ? await database
+        .from("events")
+        .select("id,name,status")
+        .eq("organization_id", viewer.organizationId)
+        .order("starts_at", { ascending: false })
     : { data: [] };
   const organizationEvents = (events ?? []) as { id: string; name: string; status: string }[];
   const activeEventId = viewer?.activeEvent?.id ?? "";
-  const selectedEvent = organizationEvents.find((event) => event.id === requestedEventId) ?? organizationEvents.find((event) => event.id === activeEventId) ?? null;
+  const selectedEvent =
+    organizationEvents.find((event) => event.id === requestedEventId) ??
+    organizationEvents.find((event) => event.id === activeEventId) ??
+    null;
   const submissionEventId = selectedEvent?.id;
   const [{ data: members }, { data: eventTeams }, { data: submittedTeams }] = await Promise.all([
-    viewer?.organizationId ? supabase.from("organization_members").select("user_id,profiles(display_name)").eq("organization_id", viewer.organizationId).order("created_at") : Promise.resolve({ data: [] }),
-    submissionEventId ? supabase.from("event_teams").select("team_id,teams(id,team_number,name)").eq("event_id", submissionEventId) : Promise.resolve({ data: [] }),
-    submissionEventId && type !== "match" ? (supabase as any).from("scouting_entries").select("team_id").eq("event_id", submissionEventId).eq("entry_type", type).eq("status", "submitted") : Promise.resolve({ data: [] }),
+    viewer?.organizationId
+      ? supabase
+          .from("organization_members")
+          .select("user_id,profiles(display_name)")
+          .eq("organization_id", viewer.organizationId)
+          .order("created_at")
+      : Promise.resolve({ data: [] }),
+    submissionEventId
+      ? supabase
+          .from("event_teams")
+          .select("team_id,teams(id,team_number,name)")
+          .eq("event_id", submissionEventId)
+      : Promise.resolve({ data: [] }),
+    submissionEventId && type !== "match"
+      ? (supabase as any)
+          .from("scouting_entries")
+          .select("team_id")
+          .eq("event_id", submissionEventId)
+          .eq("entry_type", type)
+          .eq("status", "submitted")
+      : Promise.resolve({ data: [] }),
   ]);
-  const scouts = (members ?? []).map((member: any) => ({ id: member.user_id, name: member.profiles?.display_name ?? "Unnamed scout" })).sort((left, right) => left.name.localeCompare(right.name));
+  const scouts = (members ?? [])
+    .map((member: any) => ({ id: member.user_id, name: member.profiles?.display_name ?? "Unnamed scout" }))
+    .sort((left, right) => left.name.localeCompare(right.name));
   const remaps = await getEventTeamRemaps(submissionEventId);
-  const teams = (eventTeams ?? []).map((row: any) => row.teams).filter(Boolean).map((team: any) => ({ id: team.id, number: team.team_number, displayNumber: eventTeamNumber(team.team_number, remaps), name: team.name })).sort((left: any, right: any) => left.number - right.number);
+  const teams = (eventTeams ?? [])
+    .map((row: any) => row.teams)
+    .filter(Boolean)
+    .map((team: any) => ({
+      id: team.id,
+      number: team.team_number,
+      displayNumber: eventTeamNumber(team.team_number, remaps),
+      name: team.name,
+    }))
+    .sort((left: any, right: any) => left.number - right.number);
   const scoutId = scouts.some((scout) => scout.id === requestedScoutId) ? requestedScoutId : "";
   const teamId = teams.some((team: any) => team.id === requestedTeamId) ? requestedTeamId : "";
-  const markedTeamIds = [...new Set(((submittedTeams ?? []) as { team_id: string | null }[]).flatMap((entry) => entry.team_id ? [entry.team_id] : []))];
-  let query = (supabase as any).from("scouting_entries").select("id,match_id,scout_user_id,entry_type,status,payload,submitted_at,created_at,matches(match_number,match_type,tba_match_key),teams(team_number,name),author:profiles!scouting_entries_scout_user_id_fkey(display_name)").eq("entry_type", type).order("created_at", { ascending: false });
+  const markedTeamIds = [
+    ...new Set(
+      ((submittedTeams ?? []) as { team_id: string | null }[]).flatMap((entry) =>
+        entry.team_id ? [entry.team_id] : [],
+      ),
+    ),
+  ];
+  let query = (supabase as any)
+    .from("scouting_entries")
+    .select(
+      "id,match_id,scout_user_id,entry_type,status,payload,submitted_at,created_at,matches(match_number,match_type,tba_match_key),teams(team_number,name),author:profiles!scouting_entries_scout_user_id_fkey(display_name)",
+    )
+    .eq("entry_type", type)
+    .order("created_at", { ascending: false });
   if (submissionEventId) query = query.eq("event_id", submissionEventId);
   else query = query.limit(0);
   if (scope === "mine" && viewer) query = query.eq("scout_user_id", viewer.userId);
@@ -66,7 +134,16 @@ export default async function SubmissionsPage({ searchParams }: { searchParams: 
   if (teamId) query = query.eq("team_id", teamId);
   if (matchId) query = query.eq("match_id", matchId);
   const { data } = await query;
-  function href(next: Partial<{ scope: "all" | "mine"; type: ReportType; matchId: string; scoutId: string; teamId: string; eventId: string }> = {}) {
+  function href(
+    next: Partial<{
+      scope: "all" | "mine";
+      type: ReportType;
+      matchId: string;
+      scoutId: string;
+      teamId: string;
+      eventId: string;
+    }> = {},
+  ) {
     const params = new URLSearchParams();
     const nextType = next.type ?? type;
     const nextScope = next.scope ?? scope;
@@ -93,35 +170,153 @@ export default async function SubmissionsPage({ searchParams }: { searchParams: 
         : `${scoutingEntryTypeLabel(type)} reports`;
 
   const count = data?.length ?? 0;
-  return <AppShell active="Reports">
-    <LiveRefresh tables={["scouting_entries"]} eventId={submissionEventId}/>
-    <PageHeader eyebrow={selectedEvent?.name ?? "Scouting record"} title={matchId ? "Match reports" : "Reports"}/>
-    <div className="sc-stack sc-subs">
-      <section className="sc-panel sc-sub-filters">
-        <div className="sc-sub-tabs">
-          <nav className="sc-seg" aria-label="Submission type">{reportTabs.map((tab) => <Link key={tab.value} className={type === tab.value ? "on" : ""} aria-current={type === tab.value ? "page" : undefined} href={href({ type: tab.value, matchId: tab.value === "match" ? matchId : "" })}>{tab.value === "pre_scout" ? "Pre-scout" : tab.label.replace(" scouting", "")}</Link>)}</nav>
-          <nav className="sc-seg" aria-label="Whose reports">{(["all", "mine"] as const).map((value) => <Link key={value} className={scope === value ? "on" : ""} aria-current={scope === value ? "page" : undefined} href={href({ scope: value })}>{value === "all" ? "Everyone" : "Just me"}</Link>)}</nav>
-        </div>
-        <div className="sc-sub-filter-row">{selectedEvent && <SubmissionEventFilter events={organizationEvents} activeEventId={activeEventId} selectedEventId={selectedEvent.id}/>}<div className="field"><label htmlFor="submission-team-filter">Team</label><SubmissionTeamFilter teams={teams} value={teamId} markedTeamIds={markedTeamIds} markedTeamLabel={type === "pit" ? "Pit report submitted" : type === "pre_scout" ? "Pre-scout report submitted" : undefined}/></div><div className="field"><label htmlFor="submission-scout-filter">Scout</label><SubmissionScoutFilter scouts={scouts} value={scoutId}/></div></div>
-      </section>
-      <section className="sc-panel sc-sub-list">
-        <div className="sc-panel-head"><h2>{heading}</h2><span className="sc-count">{count}</span></div>
-        {count ? <ul className="sc-rows">{(data ?? []).map((entry: any) => {
-          const canEdit = viewer && (entry.entry_type === "pit" || entry.scout_user_id === viewer.userId || viewerCanManage(viewer));
-          // Anyone may edit a pit report, but only its author or a manager may delete it (same rule as the detail page and the server).
-          const canDelete = viewer && (entry.scout_user_id === viewer.userId || viewerCanManage(viewer));
-          const returnPath = href();
-          const editHref = canEdit ? reportEditHref(entry, returnPath) : null;
-          const number = entry.teams ? eventTeamNumber(entry.teams.team_number, remaps) : "—";
-          return <li className="sc-row" key={entry.id}>
-            <Link className="sc-row-main" href={`/submissions/${entry.id}?returnTo=${encodeURIComponent(returnPath)}`}>
-              <span className="team-tag md" aria-hidden="true">{number}</span>
-              <span className="sc-row-text"><b>{scoutingEntryLabel(entry)}<span className="sc-row-team"> · {number} {entry.teams?.name}</span></b><small>{entry.author?.display_name ?? "Scout"} · {(entry.submitted_at ?? entry.created_at) ? <LocalDateTime value={entry.submitted_at ?? entry.created_at}/> : "Pending"}</small></span>
-            </Link>
-            <div className="sc-row-actions"><span className={`tag ${entry.status === "submitted" ? "complete" : "pending"}`}>{entry.status === "submitted" ? "Submitted" : entry.status === "draft" ? "Draft" : entry.status}</span>{editHref && <Link className="sc-text-button" href={editHref} aria-label={`Edit ${scoutingEntryLabel(entry)} report for ${number}`}>Edit</Link>}{canDelete && <DeleteSubmissionForm entryId={entry.id} compact/>}</div>
-          </li>;
-        })}</ul> : <div className="sc-empty-box"><b>No {scoutingEntryTypeLabel(type).toLowerCase()} reports here</b><span className="muted">Try another team or scout, or <Link className="link" href={href({ scope: "all", scoutId: "", teamId: "", matchId: "" })}>clear the filters</Link>.</span></div>}
-      </section>
-    </div>
-  </AppShell>;
+  return (
+    <AppShell active="Reports">
+      <LiveRefresh tables={["scouting_entries"]} eventId={submissionEventId} />
+      <PageHeader
+        eyebrow={selectedEvent?.name ?? "Scouting record"}
+        title={matchId ? "Match reports" : "Reports"}
+      />
+      <div className="sc-stack sc-subs">
+        <section className="sc-panel sc-sub-filters">
+          <div className="sc-sub-tabs">
+            <nav className="sc-seg" aria-label="Submission type">
+              {reportTabs.map((tab) => (
+                <Link
+                  key={tab.value}
+                  className={type === tab.value ? "on" : ""}
+                  aria-current={type === tab.value ? "page" : undefined}
+                  href={href({ type: tab.value, matchId: tab.value === "match" ? matchId : "" })}
+                >
+                  {tab.value === "pre_scout" ? "Pre-scout" : tab.label.replace(" scouting", "")}
+                </Link>
+              ))}
+            </nav>
+            <nav className="sc-seg" aria-label="Whose reports">
+              {(["all", "mine"] as const).map((value) => (
+                <Link
+                  key={value}
+                  className={scope === value ? "on" : ""}
+                  aria-current={scope === value ? "page" : undefined}
+                  href={href({ scope: value })}
+                >
+                  {value === "all" ? "Everyone" : "Just me"}
+                </Link>
+              ))}
+            </nav>
+          </div>
+          <div className="sc-sub-filter-row">
+            {selectedEvent && (
+              <SubmissionEventFilter
+                events={organizationEvents}
+                activeEventId={activeEventId}
+                selectedEventId={selectedEvent.id}
+              />
+            )}
+            <div className="field">
+              <label htmlFor="submission-team-filter">Team</label>
+              <SubmissionTeamFilter
+                teams={teams}
+                value={teamId}
+                markedTeamIds={markedTeamIds}
+                markedTeamLabel={
+                  type === "pit"
+                    ? "Pit report submitted"
+                    : type === "pre_scout"
+                      ? "Pre-scout report submitted"
+                      : undefined
+                }
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="submission-scout-filter">Scout</label>
+              <SubmissionScoutFilter scouts={scouts} value={scoutId} />
+            </div>
+          </div>
+        </section>
+        <section className="sc-panel sc-sub-list">
+          <div className="sc-panel-head">
+            <h2>{heading}</h2>
+            <span className="sc-count">{count}</span>
+          </div>
+          {count ? (
+            <ul className="sc-rows">
+              {(data ?? []).map((entry: any) => {
+                const canEdit =
+                  viewer &&
+                  (entry.entry_type === "pit" ||
+                    entry.scout_user_id === viewer.userId ||
+                    viewerCanManage(viewer));
+                // Anyone may edit a pit report, but only its author or a manager may delete it (same rule as the detail page and the server).
+                const canDelete =
+                  viewer && (entry.scout_user_id === viewer.userId || viewerCanManage(viewer));
+                const returnPath = href();
+                const editHref = canEdit ? reportEditHref(entry, returnPath) : null;
+                const number = entry.teams ? eventTeamNumber(entry.teams.team_number, remaps) : "—";
+                return (
+                  <li className="sc-row" key={entry.id}>
+                    <Link
+                      className="sc-row-main"
+                      href={`/submissions/${entry.id}?returnTo=${encodeURIComponent(returnPath)}`}
+                    >
+                      <span className="team-tag md" aria-hidden="true">
+                        {number}
+                      </span>
+                      <span className="sc-row-text">
+                        <b>
+                          {scoutingEntryLabel(entry)}
+                          <span className="sc-row-team">
+                            {" "}
+                            · {number} {entry.teams?.name}
+                          </span>
+                        </b>
+                        <small>
+                          {entry.author?.display_name ?? "Scout"} ·{" "}
+                          {(entry.submitted_at ?? entry.created_at) ? (
+                            <LocalDateTime value={entry.submitted_at ?? entry.created_at} />
+                          ) : (
+                            "Pending"
+                          )}
+                        </small>
+                      </span>
+                    </Link>
+                    <div className="sc-row-actions">
+                      <span className={`tag ${entry.status === "submitted" ? "complete" : "pending"}`}>
+                        {entry.status === "submitted"
+                          ? "Submitted"
+                          : entry.status === "draft"
+                            ? "Draft"
+                            : entry.status}
+                      </span>
+                      {editHref && (
+                        <Link
+                          className="sc-text-button"
+                          href={editHref}
+                          aria-label={`Edit ${scoutingEntryLabel(entry)} report for ${number}`}
+                        >
+                          Edit
+                        </Link>
+                      )}
+                      {canDelete && <DeleteSubmissionForm entryId={entry.id} compact />}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <div className="sc-empty-box">
+              <b>No {scoutingEntryTypeLabel(type).toLowerCase()} reports here</b>
+              <span className="muted">
+                Try another team or scout, or{" "}
+                <Link className="link" href={href({ scope: "all", scoutId: "", teamId: "", matchId: "" })}>
+                  clear the filters
+                </Link>
+                .
+              </span>
+            </div>
+          )}
+        </section>
+      </div>
+    </AppShell>
+  );
 }

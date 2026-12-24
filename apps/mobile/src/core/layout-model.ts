@@ -8,7 +8,22 @@ export function windowLayout(width: number, height: number, insets = { left: 0, 
   const gutter = compactHeight ? 12 : wide ? 24 : 16;
   const maxWidth = large ? 1180 : 920;
   const contentWidth = Math.max(0, Math.min(safeWidth, maxWidth) - gutter * 2);
-  return { width, height, fontScale, safeWidth, wide, large, largeText, landscape: width > height, compactHeight, inlineActions: compactHeight || largeText, gutter, maxWidth, contentWidth, columns: large ? 3 : wide ? 2 : 1 };
+  return {
+    width,
+    height,
+    fontScale,
+    safeWidth,
+    wide,
+    large,
+    largeText,
+    landscape: width > height,
+    compactHeight,
+    inlineActions: compactHeight || largeText,
+    gutter,
+    maxWidth,
+    contentWidth,
+    columns: large ? 3 : wide ? 2 : 1,
+  };
 }
 
 /** Preserve field proportions and leave room for controls on short windows. */

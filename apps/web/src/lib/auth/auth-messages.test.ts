@@ -14,7 +14,10 @@ test("login error codes map to fixed messages and unknown text is never echoed",
 
 test("site origin uses the configured URL and strips paths", () => {
   assert.equal(siteOrigin("https://hal9000.stuypulse.com/", "production"), "https://hal9000.stuypulse.com");
-  assert.equal(siteOrigin(" https://hal9000.stuypulse.com/app ", "production"), "https://hal9000.stuypulse.com");
+  assert.equal(
+    siteOrigin(" https://hal9000.stuypulse.com/app ", "production"),
+    "https://hal9000.stuypulse.com",
+  );
 });
 
 test("site origin falls back to localhost only in development", () => {
@@ -26,19 +29,29 @@ test("site origin falls back to localhost only in development", () => {
 });
 
 test("invite links with fragment tokens become a browser session", () => {
-  const link = parseConfirmLink("#access_token=a.b.c&refresh_token=r1&expires_in=3600&token_type=bearer&type=invite", "");
+  const link = parseConfirmLink(
+    "#access_token=a.b.c&refresh_token=r1&expires_in=3600&token_type=bearer&type=invite",
+    "",
+  );
   assert.deepEqual(link, { kind: "session", accessToken: "a.b.c", refreshToken: "r1", type: "invite" });
   assert.equal(confirmDestination(link.type), "/auth/reset-password");
 });
 
 test("token-hash links verify through OTP and unknown types are rejected", () => {
-  assert.deepEqual(parseConfirmLink("", "?token_hash=abc&type=recovery"), { kind: "otp", tokenHash: "abc", type: "recovery" });
+  assert.deepEqual(parseConfirmLink("", "?token_hash=abc&type=recovery"), {
+    kind: "otp",
+    tokenHash: "abc",
+    type: "recovery",
+  });
   assert.equal(parseConfirmLink("", "?token_hash=abc&type=bogus").kind, "invalid");
   assert.equal(confirmDestination("signup"), "/scout/match");
 });
 
 test("expired or empty links fail to fixed login error codes", () => {
-  const expired = parseConfirmLink("#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid&type=invite", "");
+  const expired = parseConfirmLink(
+    "#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid&type=invite",
+    "",
+  );
   assert.equal(expired.kind, "invalid");
   assert.equal(confirmFailureCode(expired.type), "invite_link_invalid");
   assert.equal(parseConfirmLink("", "").kind, "invalid");

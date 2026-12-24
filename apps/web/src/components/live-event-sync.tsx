@@ -25,9 +25,14 @@ export function LiveEventSync({ active }: { active: boolean }) {
     };
     sync();
     const timer = window.setInterval(sync, pollMs);
-    const onVisible = () => { if (document.visibilityState === "visible") sync(); };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") sync();
+    };
     document.addEventListener("visibilitychange", onVisible);
-    return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [active, router]);
   return null;
 }

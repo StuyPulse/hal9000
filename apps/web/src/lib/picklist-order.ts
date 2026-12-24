@@ -14,19 +14,25 @@ type RankLookup = (teamId: string) => number | null | undefined;
 
 export function compareTierTeams(rankOf: RankLookup) {
   return (left: RankedTeam, right: RankedTeam) =>
-    (rankOf(left.id) ?? Number.MAX_SAFE_INTEGER) - (rankOf(right.id) ?? Number.MAX_SAFE_INTEGER)
-    || (right.opr ?? 0) - (left.opr ?? 0)
-    || left.team_number - right.team_number;
+    (rankOf(left.id) ?? Number.MAX_SAFE_INTEGER) - (rankOf(right.id) ?? Number.MAX_SAFE_INTEGER) ||
+    (right.opr ?? 0) - (left.opr ?? 0) ||
+    left.team_number - right.team_number;
 }
 
 export function renumberTier(orderedTeamIds: string[]): RankUpdate[] {
   return orderedTeamIds.map((teamId, index) => ({ teamId, rank: (index + 1) * RANK_STEP }));
 }
 
-const hasRank = (rank: number | null | undefined): rank is number => typeof rank === "number" && Number.isFinite(rank);
+const hasRank = (rank: number | null | undefined): rank is number =>
+  typeof rank === "number" && Number.isFinite(rank);
 
 /** Swap a team with its neighbor inside one tier. Returns null when the neighbor is outside the tier. */
-export function planMoveWithinTier(orderedTeamIds: string[], rankOf: RankLookup, teamId: string, direction: -1 | 1): RankUpdate[] | null {
+export function planMoveWithinTier(
+  orderedTeamIds: string[],
+  rankOf: RankLookup,
+  teamId: string,
+  direction: -1 | 1,
+): RankUpdate[] | null {
   const index = orderedTeamIds.indexOf(teamId);
   const neighbor = index + direction;
   if (index < 0 || neighbor < 0 || neighbor >= orderedTeamIds.length) return null;
@@ -35,7 +41,10 @@ export function planMoveWithinTier(orderedTeamIds: string[], rankOf: RankLookup,
   const movingRank = rankOf(teamId);
   const neighborRank = rankOf(orderedTeamIds[neighbor]);
   if (hasRank(movingRank) && hasRank(neighborRank) && movingRank !== neighborRank) {
-    return [{ teamId, rank: neighborRank }, { teamId: orderedTeamIds[neighbor], rank: movingRank }];
+    return [
+      { teamId, rank: neighborRank },
+      { teamId: orderedTeamIds[neighbor], rank: movingRank },
+    ];
   }
   return renumberTier(next);
 }
@@ -44,18 +53,32 @@ export function planMoveWithinTier(orderedTeamIds: string[], rankOf: RankLookup,
  * Insert one team into a tier before `beforeTeamId` (or at the end). The
  * team's own id must not be in `orderedTeamIds`.
  */
-export function planInsertIntoTier(orderedTeamIds: string[], rankOf: RankLookup, teamId: string, beforeTeamId?: string): RankUpdate[] {
+export function planInsertIntoTier(
+  orderedTeamIds: string[],
+  rankOf: RankLookup,
+  teamId: string,
+  beforeTeamId?: string,
+): RankUpdate[] {
   const target = beforeTeamId ? orderedTeamIds.indexOf(beforeTeamId) : orderedTeamIds.length;
   const insertAt = target < 0 ? orderedTeamIds.length : target;
   const next = [...orderedTeamIds];
   next.splice(insertAt, 0, teamId);
   if (!orderedTeamIds.every((id) => hasRank(rankOf(id)))) return renumberTier(next);
-  const beforeRank = insertAt > 0 ? rankOf(orderedTeamIds[insertAt - 1]) as number : undefined;
-  const afterRank = insertAt < orderedTeamIds.length ? rankOf(orderedTeamIds[insertAt]) as number : undefined;
-  const rank = beforeRank === undefined
-    ? (afterRank === undefined ? RANK_STEP : afterRank - RANK_STEP)
-    : afterRank === undefined ? beforeRank + RANK_STEP : Math.floor((beforeRank + afterRank) / 2);
-  const fitsBetween = rank >= MIN_RANK && (beforeRank === undefined || rank > beforeRank) && (afterRank === undefined || rank < afterRank);
+  const beforeRank = insertAt > 0 ? (rankOf(orderedTeamIds[insertAt - 1]) as number) : undefined;
+  const afterRank =
+    insertAt < orderedTeamIds.length ? (rankOf(orderedTeamIds[insertAt]) as number) : undefined;
+  const rank =
+    beforeRank === undefined
+      ? afterRank === undefined
+        ? RANK_STEP
+        : afterRank - RANK_STEP
+      : afterRank === undefined
+        ? beforeRank + RANK_STEP
+        : Math.floor((beforeRank + afterRank) / 2);
+  const fitsBetween =
+    rank >= MIN_RANK &&
+    (beforeRank === undefined || rank > beforeRank) &&
+    (afterRank === undefined || rank < afterRank);
   return fitsBetween ? [{ teamId, rank }] : renumberTier(next);
 }
 
@@ -63,7 +86,12 @@ export function planInsertIntoTier(orderedTeamIds: string[], rankOf: RankLookup,
  * Place a group of teams (in their current order) at the start or end of a
  * tier, e.g. when the tier they were in is removed.
  */
-export function planPlaceGroupInTier(orderedTeamIds: string[], rankOf: RankLookup, movingTeamIds: string[], placement: "start" | "end"): RankUpdate[] {
+export function planPlaceGroupInTier(
+  orderedTeamIds: string[],
+  rankOf: RankLookup,
+  movingTeamIds: string[],
+  placement: "start" | "end",
+): RankUpdate[] {
   if (!movingTeamIds.length) return [];
   const existing = orderedTeamIds.filter((id) => !movingTeamIds.includes(id));
   const combined = placement === "start" ? [...movingTeamIds, ...existing] : [...existing, ...movingTeamIds];
@@ -72,8 +100,13 @@ export function planPlaceGroupInTier(orderedTeamIds: string[], rankOf: RankLooku
     const lastRank = existing.length ? Math.max(...existing.map((id) => rankOf(id) as number)) : 0;
     return movingTeamIds.map((teamId, index) => ({ teamId, rank: lastRank + (index + 1) * RANK_STEP }));
   }
-  const firstRank = existing.length ? Math.min(...existing.map((id) => rankOf(id) as number)) : (movingTeamIds.length + 1) * RANK_STEP;
-  const ranks = movingTeamIds.map((teamId, index) => ({ teamId, rank: firstRank - (movingTeamIds.length - index) * RANK_STEP }));
+  const firstRank = existing.length
+    ? Math.min(...existing.map((id) => rankOf(id) as number))
+    : (movingTeamIds.length + 1) * RANK_STEP;
+  const ranks = movingTeamIds.map((teamId, index) => ({
+    teamId,
+    rank: firstRank - (movingTeamIds.length - index) * RANK_STEP,
+  }));
   return ranks[0].rank >= MIN_RANK ? ranks : renumberTier(combined);
 }
 
@@ -88,22 +121,35 @@ type TimestampedRanking = { team_id: string; updated_at: string };
 export function mergeFreshRankings<T extends TimestampedRanking>(local: T[], server: T[]): T[] {
   const localByTeam = new Map(local.map((ranking) => [ranking.team_id, ranking]));
   const serverTeamIds = new Set(server.map((ranking) => ranking.team_id));
-  return server.map((ranking) => {
-    const mine = localByTeam.get(ranking.team_id);
-    return mine && new Date(mine.updated_at).getTime() > new Date(ranking.updated_at).getTime() ? mine : ranking;
-  }).concat(local.filter((ranking) => !serverTeamIds.has(ranking.team_id)));
+  return server
+    .map((ranking) => {
+      const mine = localByTeam.get(ranking.team_id);
+      return mine && new Date(mine.updated_at).getTime() > new Date(ranking.updated_at).getTime()
+        ? mine
+        : ranking;
+    })
+    .concat(local.filter((ranking) => !serverTeamIds.has(ranking.team_id)));
 }
 
-export type RankingFields = { rank: number | null; category_id: string | null; note: string; selected: boolean; tag_ids: string[] };
+export type RankingFields = {
+  rank: number | null;
+  category_id: string | null;
+  note: string;
+  selected: boolean;
+  tag_ids: string[];
+};
 type LoggedChange = { team_id: string; action: string; before_state: Record<string, unknown> | null };
 
 export function restoreRankingState(state: Record<string, unknown> | null): Partial<RankingFields> | null {
-  if (!state) return null; const restored: Partial<RankingFields> = {};
+  if (!state) return null;
+  const restored: Partial<RankingFields> = {};
   if (typeof state.rank === "number" || state.rank === null) restored.rank = state.rank;
-  if (typeof state.category_id === "string" || state.category_id === null) restored.category_id = state.category_id;
+  if (typeof state.category_id === "string" || state.category_id === null)
+    restored.category_id = state.category_id;
   if (typeof state.note === "string") restored.note = state.note;
   if (typeof state.selected === "boolean") restored.selected = state.selected;
-  if (Array.isArray(state.tag_ids) && state.tag_ids.every((tagId) => typeof tagId === "string")) restored.tag_ids = state.tag_ids;
+  if (Array.isArray(state.tag_ids) && state.tag_ids.every((tagId) => typeof tagId === "string"))
+    restored.tag_ids = state.tag_ids;
   return Object.keys(restored).length ? restored : null;
 }
 
@@ -113,7 +159,10 @@ export function restoreRankingState(state: Record<string, unknown> | null): Part
  * state immediately after the restore point; teams absent from the map had no
  * ranking row then.
  */
-export function rankingSnapshotBefore(current: Map<string, Partial<RankingFields>>, newerChanges: LoggedChange[]): Map<string, Partial<RankingFields>> {
+export function rankingSnapshotBefore(
+  current: Map<string, Partial<RankingFields>>,
+  newerChanges: LoggedChange[],
+): Map<string, Partial<RankingFields>> {
   const snapshot = new Map(current);
   for (const change of newerChanges) {
     const before = restoreRankingState(change.before_state);

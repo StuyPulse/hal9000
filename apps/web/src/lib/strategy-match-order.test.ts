@@ -2,10 +2,21 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { defaultStrategyMatch, orderStrategyMatches } from "./strategy-match-order";
 
-const match = (id: string, number: number, status: string, type = "qualification") => ({ id, key: `2026test_qm${number}`, number, type, status });
+const match = (id: string, number: number, status: string, type = "qualification") => ({
+  id,
+  key: `2026test_qm${number}`,
+  number,
+  type,
+  status,
+});
 
 test("the default strategy match is the first unplayed match, not the first in the list", () => {
-  const matches = [match("q1", 1, "played"), match("q3", 3, "scheduled"), match("q2", 2, "played"), match("q4", 4, "scheduled")];
+  const matches = [
+    match("q1", 1, "played"),
+    match("q3", 3, "scheduled"),
+    match("q2", 2, "played"),
+    match("q4", 4, "scheduled"),
+  ];
   assert.equal(defaultStrategyMatch(matches)?.id, "q3");
 });
 
@@ -20,6 +31,12 @@ test("with every match played the default falls back to the first match; empty e
 });
 
 test("ordering puts upcoming matches first, each group chronological", () => {
-  const ordered = orderStrategyMatches([match("q1", 1, "played"), match("q3", 3, "scheduled"), match("q2", 2, "scheduled")], (item) => item.status === "played");
-  assert.deepEqual(ordered.map((item) => item.id), ["q2", "q3", "q1"]);
+  const ordered = orderStrategyMatches(
+    [match("q1", 1, "played"), match("q3", 3, "scheduled"), match("q2", 2, "scheduled")],
+    (item) => item.status === "played",
+  );
+  assert.deepEqual(
+    ordered.map((item) => item.id),
+    ["q2", "q3", "q1"],
+  );
 });

@@ -5,7 +5,13 @@ export type ViewerContext = {
   userId: string;
   organizationId: string | null;
   role: "admin" | "scout" | "global_scout" | "strategist" | "master" | "developer" | null;
-  activeEvent: { id: string; event_key: string; name: string; status: string; starts_at: string | null } | null;
+  activeEvent: {
+    id: string;
+    event_key: string;
+    name: string;
+    status: string;
+    starts_at: string | null;
+  } | null;
 };
 
 /**

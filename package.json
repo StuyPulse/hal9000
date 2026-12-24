@@ -1,7 +1,10 @@
 {
   "name": "hal9000",
   "private": true,
-  "workspaces": ["apps/*", "packages/*"],
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
     "mobile": "npm run start --workspace=@wildcard/mobile",
     "mobile:ios": "npm run ios --workspace=@wildcard/mobile",
@@ -11,6 +14,11 @@
     "dev": "set -a; . ./.env.local; set +a; npm run dev --workspace=@wildcard/web",
     "build": "set -a; . ./.env.local; set +a; npm run build --workspace=@wildcard/web",
     "lint": "npm run lint --workspace=@wildcard/web",
-    "typecheck": "npm run typecheck --workspace=@wildcard/web"
+    "typecheck": "npm run typecheck --workspace=@wildcard/web",
+    "format": "prettier --write \"**/*.{ts,tsx,js,mjs,cjs,css}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,mjs,cjs,css}\""
+  },
+  "devDependencies": {
+    "prettier": "3.10.3"
   }
 }

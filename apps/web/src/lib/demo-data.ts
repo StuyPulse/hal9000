@@ -11,7 +11,25 @@ export const matches = [
   { time: "9:58", number: 20, red: "694 · 1155 · 399", blue: "1678 · 3044 · 3419", status: "Upcoming" },
 ];
 export const assignments = [
-  { match: "Qualification 18", team: "694 · StuyPulse", kind: "Objective", due: "Now", status: "in_progress" },
-  { match: "Qualification 20", team: "694 · StuyPulse", kind: "Subjective", due: "9:58 AM", status: "pending" },
-  { match: "Qualification 24", team: "1678 · Citrus Circuits", kind: "Objective", due: "10:30 AM", status: "pending" },
+  {
+    match: "Qualification 18",
+    team: "694 · StuyPulse",
+    kind: "Objective",
+    due: "Now",
+    status: "in_progress",
+  },
+  {
+    match: "Qualification 20",
+    team: "694 · StuyPulse",
+    kind: "Subjective",
+    due: "9:58 AM",
+    status: "pending",
+  },
+  {
+    match: "Qualification 24",
+    team: "1678 · Citrus Circuits",
+    kind: "Objective",
+    due: "10:30 AM",
+    status: "pending",
+  },
 ];

@@ -16,4 +16,5 @@ export function useTeamFilter(): [string, (value: string) => void] {
   return shared ?? local;
 }
 
-export const matchesTeamFilter = (filter: string, ...parts: (string | number)[]) => parts.join(" ").toLowerCase().includes(filter.trim().toLowerCase());
+export const matchesTeamFilter = (filter: string, ...parts: (string | number)[]) =>
+  parts.join(" ").toLowerCase().includes(filter.trim().toLowerCase());

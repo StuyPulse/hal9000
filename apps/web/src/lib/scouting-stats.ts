@@ -1,4 +1,10 @@
-import { CURRENT_SEASON, combineReports, teamStatsFor, type Season, type StatValues } from "@wildcard/shared/src/seasons";
+import {
+  CURRENT_SEASON,
+  combineReports,
+  teamStatsFor,
+  type Season,
+  type StatValues,
+} from "@wildcard/shared/src/seasons";
 import { manualMatchIsCompetitive } from "@/lib/match-label";
 
 /** Team stats keyed by the season's stat ids, plus the counts every season shares. */
@@ -20,7 +26,8 @@ export type ScoutEntry = {
   payload?: ({ manual_match?: ManualMatch } & Record<string, unknown>) | null;
 };
 export type TeamScoutEntry = ScoutEntry & { team_id: string };
-const matchOf = (entry: ScoutEntry | null | undefined) => Array.isArray(entry?.matches) ? entry.matches[0] : entry?.matches;
+const matchOf = (entry: ScoutEntry | null | undefined) =>
+  Array.isArray(entry?.matches) ? entry.matches[0] : entry?.matches;
 
 export type MatchReportSource = { team_id: string; match_key: string; selected_entry_id: string | null };
 
@@ -45,7 +52,11 @@ export function matchReportKey(entry: ScoutEntry, index = 0) {
 
 /** Keep the combined observations unless the team explicitly selected one report for this match. */
 export function selectedMatchReportEntries<T extends ScoutEntry>(entries: T[], sources: MatchReportSource[]) {
-  const sourceByTeamAndMatch = new Map(sources.filter((source) => source.selected_entry_id).map((source) => [`${source.team_id}:${source.match_key}`, source.selected_entry_id]));
+  const sourceByTeamAndMatch = new Map(
+    sources
+      .filter((source) => source.selected_entry_id)
+      .map((source) => [`${source.team_id}:${source.match_key}`, source.selected_entry_id]),
+  );
   return entries.filter((entry, index) => {
     const selectedEntryId = sourceByTeamAndMatch.get(`${entry.team_id}:${matchReportKey(entry, index)}`);
     return !selectedEntryId || selectedEntryId === entry.id;
@@ -57,7 +68,8 @@ export function groupByTeam<T extends { team_id: string }>(rows: T[] | null | un
   const byTeam = new Map<string, T[]>();
   for (const row of rows ?? []) {
     const bucket = byTeam.get(row.team_id);
-    if (bucket) bucket.push(row); else byTeam.set(row.team_id, [row]);
+    if (bucket) bucket.push(row);
+    else byTeam.set(row.team_id, [row]);
   }
   return byTeam;
 }
@@ -67,10 +79,16 @@ export function averageReportsByMatch(entries: ScoutEntry[], season: Season = CU
   entries.forEach((entry, index) => {
     const key = matchReportKey(entry, index);
     const bucket = reportsByMatch.get(key);
-    if (bucket) bucket.push(entry); else reportsByMatch.set(key, [entry]);
+    if (bucket) bucket.push(entry);
+    else reportsByMatch.set(key, [entry]);
   });
 
-  return [...reportsByMatch.values()].map((reports) => combineReports(season, reports.map((report) => report.payload ?? {})));
+  return [...reportsByMatch.values()].map((reports) =>
+    combineReports(
+      season,
+      reports.map((report) => report.payload ?? {}),
+    ),
+  );
 }
 
 /** Only official qualification/playoff reports and manually-labelled equivalents affect team metrics. */
@@ -78,7 +96,9 @@ export function isCompetitiveMatchEntry(entry: ScoutEntry) {
   const match = matchOf(entry);
   if (match?.match_type) return match.match_type === "qualification" || match.match_type === "playoff";
   const manualMatch = entry?.payload?.manual_match;
-  return manualMatchIsCompetitive(manualMatch && typeof manualMatch === "object" && !Array.isArray(manualMatch) ? manualMatch : {});
+  return manualMatchIsCompetitive(
+    manualMatch && typeof manualMatch === "object" && !Array.isArray(manualMatch) ? manualMatch : {},
+  );
 }
 
 export function competitiveMatchEntries<T extends ScoutEntry>(entries: T[]) {

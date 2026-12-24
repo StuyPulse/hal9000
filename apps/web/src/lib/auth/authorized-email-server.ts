@@ -6,7 +6,11 @@ import { isAuthorizedEmail as checkEmail } from "./allowed-email";
 export async function isAuthorizedEmail(value: string) {
   return checkEmail(value, async (email) => {
     try {
-      const { data, error } = await createAdminClient().from("authorized_emails").select("email").eq("email", email).maybeSingle();
+      const { data, error } = await createAdminClient()
+        .from("authorized_emails")
+        .select("email")
+        .eq("email", email)
+        .maybeSingle();
       return !error && Boolean(data);
     } catch {
       return false;

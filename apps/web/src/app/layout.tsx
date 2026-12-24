@@ -17,7 +17,23 @@ const geistMono = Geist_Mono({ subsets: ["latin"], display: "swap", variable: "-
 // Runs before paint so a chosen theme never flashes the other one first.
 const themeScript = `try{var t=localStorage.getItem("hal9000:theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;if(localStorage.getItem("hal9000:sidebar-collapsed")==="1")document.documentElement.dataset.sidebar="collapsed"}catch(e){}`;
 
-export const metadata: Metadata = { title: "HAL9000 | StuyPulse Scouting", description: "Fast, reliable FRC competition scouting.", icons: { icon: "/694-logo.svg" } };
+export const metadata: Metadata = {
+  title: "HAL9000 | StuyPulse Scouting",
+  description: "Fast, reliable FRC competition scouting.",
+  icons: { icon: "/694-logo.svg" },
+};
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en" className={`${geist.variable} ${geistMono.variable}`} suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: themeScript }}/></head><body><AdaptivePageTitle/><OfflineSupport/>{children}<Analytics /></body></html>;
+  return (
+    <html lang="en" className={`${geist.variable} ${geistMono.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
+      <body>
+        <AdaptivePageTitle />
+        <OfflineSupport />
+        {children}
+        <Analytics />
+      </body>
+    </html>
+  );
 }

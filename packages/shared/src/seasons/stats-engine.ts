@@ -3,24 +3,33 @@ import type { Season } from "./types";
 
 /** Season-independent math for turning reports into team stats. */
 
-export const statNumber = (value: unknown) => value !== null && value !== "" && Number.isFinite(Number(value)) ? Number(value) : 0;
-export const mean = (values: number[]) => values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
-export const peak = (values: number[]) => values.reduce((best, value) => value > best ? value : best, values.length ? values[0] : 0);
-export const asObject = (value: unknown): Record<string, unknown> => value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+export const statNumber = (value: unknown) =>
+  value !== null && value !== "" && Number.isFinite(Number(value)) ? Number(value) : 0;
+export const mean = (values: number[]) =>
+  values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
+export const peak = (values: number[]) =>
+  values.reduce((best, value) => (value > best ? value : best), values.length ? values[0] : 0);
+export const asObject = (value: unknown): Record<string, unknown> =>
+  value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 
 /** Combine several scouts' reports of one match into one set of values. */
 export function combineReports(season: Season, payloads: Record<string, unknown>[]): StatValues {
   const values = payloads.map((payload) => season.stats.reportValues(payload));
   const ids = [...new Set(values.flatMap((value) => Object.keys(value)))];
-  return Object.fromEntries(ids.map((id) => {
-    const column = values.map((value) => value[id] ?? 0);
-    return [id, season.stats.combine?.[id] === "max" ? peak(column) : mean(column)];
-  }));
+  return Object.fromEntries(
+    ids.map((id) => {
+      const column = values.map((value) => value[id] ?? 0);
+      return [id, season.stats.combine?.[id] === "max" ? peak(column) : mean(column)];
+    }),
+  );
 }
 
 /** Team stats from per-match values, with the shared match and report counts. */
 export function teamStatsFor(season: Season, matches: StatValues[], entries: number) {
-  return { ...season.stats.teamStats(matches), entries, matches: matches.length } as StatValues & { entries: number; matches: number };
+  return { ...season.stats.teamStats(matches), entries, matches: matches.length } as StatValues & {
+    entries: number;
+    matches: number;
+  };
 }
 
 /** All-zero team stats for a team with no reports. */
@@ -62,10 +71,18 @@ export function formatStatValue(column: Pick<StatColumn, "format" | "digits">, v
  * A team's stat for display. Averages with nothing behind them show "—": zero would read as a robot
  * that scored nothing, when really nobody scouted it (or the event has no official results yet).
  */
-export function formatTeamStat(stats: { officialLabels: Record<string, string> }, column: Pick<StatColumn, "id" | "format" | "digits">, valueOf: (id: string) => unknown): string {
+export function formatTeamStat(
+  stats: { officialLabels: Record<string, string> },
+  column: Pick<StatColumn, "id" | "format" | "digits">,
+  valueOf: (id: string) => unknown,
+): string {
   const official = column.id in stats.officialLabels;
   const always = column.format === "count" || column.format === "text" || column.id === "opr";
-  const known = always || (official ? Object.keys(stats.officialLabels).some((id) => statNumber(valueOf(id)) > 0) : statNumber(valueOf("matches")) > 0);
+  const known =
+    always ||
+    (official
+      ? Object.keys(stats.officialLabels).some((id) => statNumber(valueOf(id)) > 0)
+      : statNumber(valueOf("matches")) > 0);
   return known ? formatStatValue(column, valueOf(column.id)) : "—";
 }
 

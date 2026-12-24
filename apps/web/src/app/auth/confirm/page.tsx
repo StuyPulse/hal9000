@@ -22,15 +22,32 @@ export default function ConfirmPage() {
     (async () => {
       if (link.kind === "invalid") return fail();
       const supabase = createClient();
-      const { error } = link.kind === "session"
-        ? await supabase.auth.setSession({ access_token: link.accessToken, refresh_token: link.refreshToken })
-        : await supabase.auth.verifyOtp({ token_hash: link.tokenHash, type: link.type });
+      const { error } =
+        link.kind === "session"
+          ? await supabase.auth.setSession({
+              access_token: link.accessToken,
+              refresh_token: link.refreshToken,
+            })
+          : await supabase.auth.verifyOtp({ token_hash: link.tokenHash, type: link.type });
       if (error) return fail();
       setStatus("Checking account access…");
       const { ok } = await verifyConfirmedSession().catch(() => ({ ok: false }));
-      if (!ok) { await supabase.auth.signOut(); return window.location.replace("/auth/login?error=unauthorized_account"); }
+      if (!ok) {
+        await supabase.auth.signOut();
+        return window.location.replace("/auth/login?error=unauthorized_account");
+      }
       window.location.replace(confirmDestination(link.type));
     })().catch(fail);
   }, []);
-  return <AuthFrame legal={false}><div className="auth-card auth-form auth-status" role="status" aria-live="polite"><span className="auth-spinner" aria-hidden="true"/><div className="auth-form-head"><h1>One moment</h1><p>{status}</p></div></div></AuthFrame>;
+  return (
+    <AuthFrame legal={false}>
+      <div className="auth-card auth-form auth-status" role="status" aria-live="polite">
+        <span className="auth-spinner" aria-hidden="true" />
+        <div className="auth-form-head">
+          <h1>One moment</h1>
+          <p>{status}</p>
+        </div>
+      </div>
+    </AuthFrame>
+  );
 }

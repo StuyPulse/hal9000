@@ -24,7 +24,9 @@ async function getSubmittedEntries(eventId: string) {
   for (let start = 0; ; start += pageSize) {
     const { data, error } = await (supabase as any)
       .from("scouting_entries")
-      .select("id,entry_type,scout_user_id,team_id,match_id,created_at,submitted_at,payload,matches(match_type),author:profiles!scouting_entries_scout_user_id_fkey(display_name)")
+      .select(
+        "id,entry_type,scout_user_id,team_id,match_id,created_at,submitted_at,payload,matches(match_type),author:profiles!scouting_entries_scout_user_id_fkey(display_name)",
+      )
       .eq("event_id", eventId)
       .eq("status", "submitted")
       .order("submitted_at", { ascending: false })
@@ -38,7 +40,7 @@ async function getSubmittedEntries(eventId: string) {
 }
 
 function firstRelation<T>(relation: T | T[] | null) {
-  return Array.isArray(relation) ? relation[0] ?? null : relation;
+  return Array.isArray(relation) ? (relation[0] ?? null) : relation;
 }
 
 export default async function LeaderboardPage() {
@@ -49,9 +51,13 @@ export default async function LeaderboardPage() {
     const match = firstRelation(entry.matches);
     const author = firstRelation(entry.author);
     const manualMatch = entry.payload?.manual_match;
-    const manualStage = typeof manualMatch === "object" && manualMatch && "stage" in manualMatch && typeof manualMatch.stage === "string"
-      ? manualMatch.stage
-      : null;
+    const manualStage =
+      typeof manualMatch === "object" &&
+      manualMatch &&
+      "stage" in manualMatch &&
+      typeof manualMatch.stage === "string"
+        ? manualMatch.stage
+        : null;
 
     return {
       id: entry.id,
@@ -63,17 +69,26 @@ export default async function LeaderboardPage() {
       matchId: entry.match_id,
       matchType: match?.match_type ?? null,
       manualStage,
-      manualMatchKey: typeof manualMatch === "object" && manualMatch && "stage" in manualMatch && "label" in manualMatch
-        ? `${typeof manualMatch.stage === "string" ? manualMatch.stage : ""}|${typeof manualMatch.label === "string" ? manualMatch.label : ""}`
-        : null,
+      manualMatchKey:
+        typeof manualMatch === "object" && manualMatch && "stage" in manualMatch && "label" in manualMatch
+          ? `${typeof manualMatch.stage === "string" ? manualMatch.stage : ""}|${typeof manualMatch.label === "string" ? manualMatch.label : ""}`
+          : null,
     };
   });
 
-  return <AppShell active="Leaderboard">
-    <PageHeader eyebrow={event?.name ?? "Scouting"} title="Leaderboard." />
-    {event ? <LeaderboardBoard entries={leaderboardEntries} eventName={event.name} /> : <section className="card">
-      <h2>No active event</h2>
-      <p className="muted" style={{ marginTop: 8 }}>Choose an active event to view scouting contributions.</p>
-    </section>}
-  </AppShell>;
+  return (
+    <AppShell active="Leaderboard">
+      <PageHeader eyebrow={event?.name ?? "Scouting"} title="Leaderboard." />
+      {event ? (
+        <LeaderboardBoard entries={leaderboardEntries} eventName={event.name} />
+      ) : (
+        <section className="card">
+          <h2>No active event</h2>
+          <p className="muted" style={{ marginTop: 8 }}>
+            Choose an active event to view scouting contributions.
+          </p>
+        </section>
+      )}
+    </AppShell>
+  );
 }

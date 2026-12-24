@@ -16,7 +16,17 @@ type BreakageNotification = {
 function manualMatchLabel(manualMatch: BreakageNotification["payload"]["manual_match"]) {
   const stage = manualMatch?.stage?.trim() ?? "";
   const label = manualMatch?.label?.trim() ?? "";
-  const stageLabel = ({ qualification: "Qualification", practice: "Practice", quarterfinal: "Quarterfinal", semifinal: "Semifinal", final: "Final" } as Record<string, string>)[stage.toLowerCase()] ?? (stage && !["other", "other / exception", "manual match"].includes(stage.toLowerCase()) ? stage : "");
+  const stageLabel =
+    (
+      {
+        qualification: "Qualification",
+        practice: "Practice",
+        quarterfinal: "Quarterfinal",
+        semifinal: "Semifinal",
+        final: "Final",
+      } as Record<string, string>
+    )[stage.toLowerCase()] ??
+    (stage && !["other", "other / exception", "manual match"].includes(stage.toLowerCase()) ? stage : "");
   return label ? `${stageLabel || "Match"} ${label}` : stageLabel || "Match details unavailable";
 }
 
@@ -36,8 +46,15 @@ function officialMatchLabel(payload: BreakageNotification["payload"]) {
   if (final) return `Final ${final[1]} · Match ${final[2]}`;
   if (tiebreaker) return `Tiebreaker ${tiebreaker[1]} · Match ${tiebreaker[2]}`;
 
-  const matchType = payload.match_type === "practice" ? "Practice" : payload.match_type === "playoff" ? "Playoff Match" : "Qualification";
-  return typeof payload.match_number === "number" ? `${matchType} ${payload.match_number}` : manualMatchLabel(payload.manual_match);
+  const matchType =
+    payload.match_type === "practice"
+      ? "Practice"
+      : payload.match_type === "playoff"
+        ? "Playoff Match"
+        : "Qualification";
+  return typeof payload.match_number === "number"
+    ? `${matchType} ${payload.match_number}`
+    : manualMatchLabel(payload.manual_match);
 }
 
 const requiredSecret = (name: string) => {
@@ -62,13 +79,19 @@ function messageFor(notification: BreakageNotification) {
   const match = officialMatchLabel(payload);
   const timedIssues = issues.filter((issue) => issue.timestamp?.trim());
   const time = timedIssues.length
-    ? timedIssues.map(({ timestamp, issue }) => issues.length > 1 ? `${timestamp} (${issue?.trim() || "Breakage reported"})` : timestamp!.trim()).join(" · ")
+    ? timedIssues
+        .map(({ timestamp, issue }) =>
+          issues.length > 1 ? `${timestamp} (${issue?.trim() || "Breakage reported"})` : timestamp!.trim(),
+        )
+        .join(" · ")
     : null;
   const details = [
     `*Match:* ${match}`,
     `*Scout:* ${payload.scout_name ?? "Unknown"}`,
     ...(time ? [`*Time:* ${time}`] : []),
-    ...(additionalIssues.length ? [`*Additional issues:*\n${additionalIssues.map(({ issue }) => `• ${issue}`).join("\n")}`] : []),
+    ...(additionalIssues.length
+      ? [`*Additional issues:*\n${additionalIssues.map(({ issue }) => `• ${issue}`).join("\n")}`]
+      : []),
   ];
 
   return {
@@ -114,7 +137,9 @@ Deno.serve(async (request) => {
   let headers: Record<string, string> | undefined;
 
   try {
-    if (request.headers.get("x-breakage-notification-secret") !== requiredSecret("BREAKAGE_NOTIFICATION_SECRET")) {
+    if (
+      request.headers.get("x-breakage-notification-secret") !== requiredSecret("BREAKAGE_NOTIFICATION_SECRET")
+    ) {
       return new Response("Unauthorized", { status: 401 });
     }
 
@@ -134,7 +159,7 @@ Deno.serve(async (request) => {
       `${apiUrl}/rest/v1/breakage_slack_notifications?id=eq.${encodeURIComponent(notificationId)}&select=id,status,payload`,
       { headers },
     );
-    const notifications = await notificationResponse.json() as BreakageNotification[];
+    const notifications = (await notificationResponse.json()) as BreakageNotification[];
     const notification = notifications[0];
     if (!notificationResponse.ok || !notification) throw new Error("Notification record was not found");
     if (notification.status === "sent") return Response.json({ status: "already_sent" });
@@ -144,7 +169,8 @@ Deno.serve(async (request) => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(messageFor(notification)),
     });
-    if (!slackResponse.ok) throw new Error(`Slack returned ${slackResponse.status}: ${await slackResponse.text()}`);
+    if (!slackResponse.ok)
+      throw new Error(`Slack returned ${slackResponse.status}: ${await slackResponse.text()}`);
 
     await updateNotification(apiUrl, headers, notificationId, {
       status: "sent",

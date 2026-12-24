@@ -38,7 +38,9 @@ export function seasonForYear(year: number | null | undefined): Season {
   return [...SEASONS].reverse().find((season) => season.year <= year) ?? SEASONS[0];
 }
 
-export function seasonForEvent(event: { event_key?: string | null; starts_at?: string | null } | null | undefined): Season {
+export function seasonForEvent(
+  event: { event_key?: string | null; starts_at?: string | null } | null | undefined,
+): Season {
   const fromKey = eventKeyYear(event?.event_key);
   const fromDate = event?.starts_at ? new Date(event.starts_at).getUTCFullYear() : null;
   return seasonForYear(fromKey ?? (Number.isFinite(fromDate) ? fromDate : null));
@@ -54,8 +56,12 @@ export function seasonForForm(kind: EntryKind, formVersion: number): Season | un
  * starts: the calendar year turning over (kickoff is in early January) or a
  * newer season module being added, whichever comes first.
  */
-export function isArchivedEvent(event: { event_key?: string | null; starts_at?: string | null } | null | undefined, now = new Date()) {
-  const year = eventKeyYear(event?.event_key) ?? (event?.starts_at ? new Date(event.starts_at).getUTCFullYear() : null);
+export function isArchivedEvent(
+  event: { event_key?: string | null; starts_at?: string | null } | null | undefined,
+  now = new Date(),
+) {
+  const year =
+    eventKeyYear(event?.event_key) ?? (event?.starts_at ? new Date(event.starts_at).getUTCFullYear() : null);
   if (year == null || !Number.isFinite(year)) return false;
   return year < Math.max(CURRENT_SEASON.year, now.getFullYear());
 }

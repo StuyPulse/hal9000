@@ -20,8 +20,10 @@ export async function deleteScoutingEntry(_: ActionState, formData: FormData): P
       .eq("id", input.data.entryId)
       .eq("organization_id", organizationId)
       .maybeSingle();
-    if (entryError || !entry) return { error: "This submission is unavailable or you no longer have access." };
-    if (entry.scout_user_id !== viewer.userId && !viewerCanManage(viewer)) return { error: "You can only delete your own submissions." };
+    if (entryError || !entry)
+      return { error: "This submission is unavailable or you no longer have access." };
+    if (entry.scout_user_id !== viewer.userId && !viewerCanManage(viewer))
+      return { error: "You can only delete your own submissions." };
 
     const { error: deleteError } = await database
       .from("scouting_entries")
@@ -41,7 +43,8 @@ export async function deleteScoutingEntry(_: ActionState, formData: FormData): P
         .eq("team_id", entry.team_id)
         .eq("scout_user_id", entry.scout_user_id)
         .limit(1);
-      if (remainingError) return { error: "Submission deleted, but the matching assignment could not be checked." };
+      if (remainingError)
+        return { error: "Submission deleted, but the matching assignment could not be checked." };
       if (!remaining?.length) {
         const { error: assignmentError } = await database
           .from("scouting_assignments")
@@ -50,7 +53,8 @@ export async function deleteScoutingEntry(_: ActionState, formData: FormData): P
           .eq("scout_user_id", entry.scout_user_id)
           .eq("match_id", entry.match_id)
           .eq("team_id", entry.team_id);
-        if (assignmentError) return { error: "Submission deleted, but the matching assignment could not be reopened." };
+        if (assignmentError)
+          return { error: "Submission deleted, but the matching assignment could not be reopened." };
       }
     }
 
@@ -64,4 +68,3 @@ export async function deleteScoutingEntry(_: ActionState, formData: FormData): P
     return { error: "Couldn’t verify permission to delete this submission." };
   }
 }
-

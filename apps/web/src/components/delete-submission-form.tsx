@@ -14,7 +14,12 @@ export function DeleteSubmissionForm({ entryId, compact = false }: { entryId: st
       action={action}
       className={compact ? "submission-delete-form compact" : "submission-delete-form"}
       onSubmit={(event) => {
-        if (!window.confirm("Delete this scouting submission? This cannot be undone. If it completed an assignment, that assignment will reopen.")) event.preventDefault();
+        if (
+          !window.confirm(
+            "Delete this scouting submission? This cannot be undone. If it completed an assignment, that assignment will reopen.",
+          )
+        )
+          event.preventDefault();
       }}
     >
       <input type="hidden" name="entryId" value={entryId} />
@@ -22,8 +27,16 @@ export function DeleteSubmissionForm({ entryId, compact = false }: { entryId: st
         <Trash2 size={15} aria-hidden="true" />
         <span>{pending ? "Deleting…" : "Delete"}</span>
       </button>
-      {state.error && <p className="error" role="alert">{state.error}</p>}
-      {state.success && <p className="trend" role="status">{state.success}</p>}
+      {state.error && (
+        <p className="error" role="alert">
+          {state.error}
+        </p>
+      )}
+      {state.success && (
+        <p className="trend" role="status">
+          {state.success}
+        </p>
+      )}
     </form>
   );
 }

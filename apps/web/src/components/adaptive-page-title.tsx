@@ -38,6 +38,8 @@ function pageName(pathname: string) {
 
 export function AdaptivePageTitle() {
   const pathname = usePathname();
-  useEffect(() => { document.title = `${pageName(pathname)} | HAL9000`; }, [pathname]);
+  useEffect(() => {
+    document.title = `${pageName(pathname)} | HAL9000`;
+  }, [pathname]);
   return null;
 }

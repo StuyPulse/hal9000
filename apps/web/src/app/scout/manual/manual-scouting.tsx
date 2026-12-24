@@ -4,7 +4,11 @@ import { useState } from "react";
 import { seasonById } from "@wildcard/shared/src/seasons";
 import { useRouter } from "next/navigation";
 import { SearchableTeamSelect } from "@/components/searchable-team-select";
-import { queueScoutingEntry, removeQueuedScoutingEntry, tryUpsertScoutingEntry } from "@/lib/offline-scouting-queue";
+import {
+  queueScoutingEntry,
+  removeQueuedScoutingEntry,
+  tryUpsertScoutingEntry,
+} from "@/lib/offline-scouting-queue";
 import { updateManualScoutingEntry } from "./actions";
 import { ManualFields, type ManualPayload } from "./manual-fields";
 
@@ -15,10 +19,38 @@ type Payload = ManualPayload;
 const title: Record<EntryType, string> = { pre_scout: "Pre-scouting", pit: "Pit scouting" };
 
 function initialPayloadValue(value: Record<string, unknown> | undefined): Payload {
-  return Object.fromEntries(Object.entries(value ?? {}).filter(([, fieldValue]) => typeof fieldValue === "string")) as Payload;
+  return Object.fromEntries(
+    Object.entries(value ?? {}).filter(([, fieldValue]) => typeof fieldValue === "string"),
+  ) as Payload;
 }
 
-export function ManualScouting({ seasonId, eventId, organizationId, scoutUserId, teams, type = "pre_scout", restricted = false, markedTeamIds = [], editingEntryId, initialTeamId = "", initialPayload, returnTo }: { seasonId: string; eventId: string; organizationId: string; scoutUserId: string; teams: Team[]; type?: EntryType; restricted?: boolean; markedTeamIds?: string[]; editingEntryId?: string; initialTeamId?: string; initialPayload?: Record<string, unknown>; returnTo?: string}) {
+export function ManualScouting({
+  seasonId,
+  eventId,
+  organizationId,
+  scoutUserId,
+  teams,
+  type = "pre_scout",
+  restricted = false,
+  markedTeamIds = [],
+  editingEntryId,
+  initialTeamId = "",
+  initialPayload,
+  returnTo,
+}: {
+  seasonId: string;
+  eventId: string;
+  organizationId: string;
+  scoutUserId: string;
+  teams: Team[];
+  type?: EntryType;
+  restricted?: boolean;
+  markedTeamIds?: string[];
+  editingEntryId?: string;
+  initialTeamId?: string;
+  initialPayload?: Record<string, unknown>;
+  returnTo?: string;
+}) {
   const season = seasonById(seasonId);
   const form = season.manualForms[type];
   const router = useRouter();
@@ -26,7 +58,9 @@ export function ManualScouting({ seasonId, eventId, organizationId, scoutUserId,
   const [payload, setPayload] = useState<Payload>(() => initialPayloadValue(initialPayload));
   const [message, setMessage] = useState("");
   const [messageIsError, setMessageIsError] = useState(false);
-  const [entryId, setEntryId] = useState(() => editingEntryId || (typeof window === "undefined" ? "" : crypto.randomUUID()));
+  const [entryId, setEntryId] = useState(
+    () => editingEntryId || (typeof window === "undefined" ? "" : crypto.randomUUID()),
+  );
   const [saving, setSaving] = useState(false);
   const sorted = [...teams].sort((a, b) => a.number - b.number);
   // Every new report gets its own permanent ID; reusing one would overwrite the report just sent.
@@ -43,49 +77,143 @@ export function ManualScouting({ seasonId, eventId, organizationId, scoutUserId,
     setMessageIsError(true);
     if (!teamId) return setMessage("Choose a team.");
     if (!entryId || !organizationId || !scoutUserId) return setMessage("Sign in again before submitting.");
-    const entry = { id: entryId, organization_id: organizationId, event_id: eventId, team_id: teamId, match_id: null, assignment_id: null, scout_user_id: scoutUserId, entry_type: type, form_version: form.formVersion, payload, status: "submitted" as const, submitted_at: new Date().toISOString() };
+    const entry = {
+      id: entryId,
+      organization_id: organizationId,
+      event_id: eventId,
+      team_id: teamId,
+      match_id: null,
+      assignment_id: null,
+      scout_user_id: scoutUserId,
+      entry_type: type,
+      form_version: form.formVersion,
+      payload,
+      status: "submitted" as const,
+      submitted_at: new Date().toISOString(),
+    };
     setSaving(true);
     try {
       const { error, shouldQueue } = editingEntryId
-        ? { error: (await updateManualScoutingEntry({ entryId: editingEntryId, entryType: type, payload })).error, shouldQueue: false }
+        ? {
+            error: (await updateManualScoutingEntry({ entryId: editingEntryId, entryType: type, payload }))
+              .error,
+            shouldQueue: false,
+          }
         : await tryUpsertScoutingEntry(entry);
       if (shouldQueue) {
         await queueScoutingEntry(entry);
         setMessageIsError(false);
-        if (!editingEntryId) return resetForNewReport(`${title[type]} saved on this device and will upload automatically when you reconnect. Start the next report when you are ready.`);
-        return setMessage(`${title[type]} saved on this device and will upload automatically when you reconnect.`);
+        if (!editingEntryId)
+          return resetForNewReport(
+            `${title[type]} saved on this device and will upload automatically when you reconnect. Start the next report when you are ready.`,
+          );
+        return setMessage(
+          `${title[type]} saved on this device and will upload automatically when you reconnect.`,
+        );
       }
       if (error) return setMessage(error);
       // The report is on the server; an older local copy re-sending the same ID later is harmless.
-      try { await removeQueuedScoutingEntry(entryId); } catch { /* non-fatal */ }
+      try {
+        await removeQueuedScoutingEntry(entryId);
+      } catch {
+        /* non-fatal */
+      }
       setMessageIsError(false);
-      if (type === "pit" && !editingEntryId) return resetForNewReport("Pit scouting saved. Start a new report when you are ready.");
-      if (!editingEntryId) resetForNewReport(`${title[type]} saved to this team’s record. Choose the next team when you are ready.`);
+      if (type === "pit" && !editingEntryId)
+        return resetForNewReport("Pit scouting saved. Start a new report when you are ready.");
+      if (!editingEntryId)
+        resetForNewReport(
+          `${title[type]} saved to this team’s record. Choose the next team when you are ready.`,
+        );
       else setMessage("Changes saved.");
       if (returnTo) router.replace(returnTo);
     } catch (reason) {
       setMessageIsError(true);
-      setMessage(`Could not save this report${reason instanceof Error && reason.message ? `: ${reason.message}` : ""}. Your entries are still on this screen; try again.`);
+      setMessage(
+        `Could not save this report${reason instanceof Error && reason.message ? `: ${reason.message}` : ""}. Your entries are still on this screen; try again.`,
+      );
     } finally {
       setSaving(false);
     }
   }
 
   const selectedTeam = sorted.find((team) => team.id === teamId);
-  const introMessage = editingEntryId ? "This report stays with its original team and event." : restricted ? "An admin assigns your teams. Pick one to begin." : null;
+  const introMessage = editingEntryId
+    ? "This report stays with its original team and event."
+    : restricted
+      ? "An admin assigns your teams. Pick one to begin."
+      : null;
   const submitLabel = type === "pit" ? "Submit pit report" : "Submit pre-scout report";
-  if (restricted && !sorted.length) return <section className="sc-panel sc-empty"><h2 className="sc-empty-title">No teams assigned yet</h2><p className="muted">Ask an admin to assign you pre-scout teams.</p></section>;
-  return <section className={`sc-entry ${type === "pit" ? "pit" : "pre-scout"}`}>
-    <div className="sc-panel sc-entry-team">
-      <div className="sc-panel-head"><div><h2>{editingEntryId ? "Edit report" : "Team"}</h2>{introMessage && <p className="muted">{introMessage}</p>}</div>{selectedTeam && <span className="team-tag lg" aria-hidden="true">{selectedTeam.displayNumber ?? selectedTeam.number}</span>}</div>
-      <div className="field">{editingEntryId ? <div className="sc-selection" aria-label="Selected team">{selectedTeam ? <><b>{selectedTeam.displayNumber ?? selectedTeam.number}</b><span>{selectedTeam.name}</span></> : "Team unavailable"}</div> : <><label htmlFor="team" className="sr-only">Team</label><SearchableTeamSelect id="team" value={teamId} onValueChange={setTeamId} teams={sorted} markedTeamIds={markedTeamIds} markedTeamLabel={type === "pit" ? "Pit report submitted" : "Pre-scout report submitted"}/></>}</div>
-    </div>
-    <div className="sc-panel">
-      <div className="sc-fields"><ManualFields form={form} fieldArt={season.fieldArt} payload={payload} setPayload={setPayload}/></div>
-    </div>
-    <div className="sc-action-dock">
-      {message && <p role={messageIsError ? "alert" : "status"} className={`sc-message${messageIsError ? " error" : ""}`}>{message}</p>}
-      <div className="match-action-bar single"><button type="button" className="button sc-submit" disabled={saving} onClick={submit}>{saving ? "Saving…" : editingEntryId ? "Save changes" : submitLabel}</button></div>
-    </div>
-  </section>;
+  if (restricted && !sorted.length)
+    return (
+      <section className="sc-panel sc-empty">
+        <h2 className="sc-empty-title">No teams assigned yet</h2>
+        <p className="muted">Ask an admin to assign you pre-scout teams.</p>
+      </section>
+    );
+  return (
+    <section className={`sc-entry ${type === "pit" ? "pit" : "pre-scout"}`}>
+      <div className="sc-panel sc-entry-team">
+        <div className="sc-panel-head">
+          <div>
+            <h2>{editingEntryId ? "Edit report" : "Team"}</h2>
+            {introMessage && <p className="muted">{introMessage}</p>}
+          </div>
+          {selectedTeam && (
+            <span className="team-tag lg" aria-hidden="true">
+              {selectedTeam.displayNumber ?? selectedTeam.number}
+            </span>
+          )}
+        </div>
+        <div className="field">
+          {editingEntryId ? (
+            <div className="sc-selection" aria-label="Selected team">
+              {selectedTeam ? (
+                <>
+                  <b>{selectedTeam.displayNumber ?? selectedTeam.number}</b>
+                  <span>{selectedTeam.name}</span>
+                </>
+              ) : (
+                "Team unavailable"
+              )}
+            </div>
+          ) : (
+            <>
+              <label htmlFor="team" className="sr-only">
+                Team
+              </label>
+              <SearchableTeamSelect
+                id="team"
+                value={teamId}
+                onValueChange={setTeamId}
+                teams={sorted}
+                markedTeamIds={markedTeamIds}
+                markedTeamLabel={type === "pit" ? "Pit report submitted" : "Pre-scout report submitted"}
+              />
+            </>
+          )}
+        </div>
+      </div>
+      <div className="sc-panel">
+        <div className="sc-fields">
+          <ManualFields form={form} fieldArt={season.fieldArt} payload={payload} setPayload={setPayload} />
+        </div>
+      </div>
+      <div className="sc-action-dock">
+        {message && (
+          <p
+            role={messageIsError ? "alert" : "status"}
+            className={`sc-message${messageIsError ? " error" : ""}`}
+          >
+            {message}
+          </p>
+        )}
+        <div className="match-action-bar single">
+          <button type="button" className="button sc-submit" disabled={saving} onClick={submit}>
+            {saving ? "Saving…" : editingEntryId ? "Save changes" : submitLabel}
+          </button>
+        </div>
+      </div>
+    </section>
+  );
 }

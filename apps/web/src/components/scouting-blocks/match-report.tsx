@@ -2,7 +2,12 @@ import { useEffect, useState, type ComponentType } from "react";
 import { useRouter } from "next/navigation";
 import { AppSelect } from "@/components/app-select";
 import { SearchableTeamSelect, type TeamOption } from "@/components/searchable-team-select";
-import { getQueuedScoutingEntry, queueScoutingEntry, removeQueuedScoutingEntry, tryUpsertScoutingEntry } from "@/lib/offline-scouting-queue";
+import {
+  getQueuedScoutingEntry,
+  queueScoutingEntry,
+  removeQueuedScoutingEntry,
+  tryUpsertScoutingEntry,
+} from "@/lib/offline-scouting-queue";
 import { updateMatchScoutingEntry } from "@/app/scout/match/[matchId]/actions";
 import { chooseMatchEntryId, matchEntryStorageKey } from "@/app/scout/match/[matchId]/entry-key";
 import type { DefenseTeam } from "./defense-block";
@@ -33,7 +38,11 @@ export type MatchFormProps = {
   initialPayload?: Record<string, unknown>;
   returnTo?: string;
 };
-export type MatchFormBodyProps = Omit<MatchFormProps, "draftEntryId" | "submittedEntryIds"> & { entryId: string; storageKey: string | null; initiallySubmitted: boolean };
+export type MatchFormBodyProps = Omit<MatchFormProps, "draftEntryId" | "submittedEntryIds"> & {
+  entryId: string;
+  storageKey: string | null;
+  initiallySubmitted: boolean;
+};
 
 const manualStageOptions = [
   { value: "qualification", label: "Qualification" },
@@ -43,34 +52,67 @@ const manualStageOptions = [
   { value: "final", label: "Final" },
   { value: "other", label: "Other / exception" },
 ];
-const asRecord = (value: unknown): Record<string, unknown> => value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+const asRecord = (value: unknown): Record<string, unknown> =>
+  value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 const manualStageValue = (stage: string | undefined) => {
   const value = stage?.trim().toLowerCase() ?? "";
   return manualStageOptions.some((option) => option.value === value) ? value : "other";
 };
-const manualStageLabel = (stage: string) => manualStageOptions.find((option) => option.value === stage)?.label ?? "Other / exception";
+const manualStageLabel = (stage: string) =>
+  manualStageOptions.find((option) => option.value === stage)?.label ?? "Other / exception";
 
 function readStoredId(key: string | null) {
-  try { return key ? window.localStorage.getItem(key) : null; } catch { return null; }
+  try {
+    return key ? window.localStorage.getItem(key) : null;
+  } catch {
+    return null;
+  }
 }
 function writeStoredId(key: string | null, id: string | null) {
-  try { if (key) { if (id) window.localStorage.setItem(key, id); else window.localStorage.removeItem(key); } } catch { /* Private browsing can block storage; the server draft still reopens. */ }
+  try {
+    if (key) {
+      if (id) window.localStorage.setItem(key, id);
+      else window.localStorage.removeItem(key);
+    }
+  } catch {
+    /* Private browsing can block storage; the server draft still reopens. */
+  }
 }
 
 /** Alliance colour for tiles and the form's tone class. */
-export const allianceTone = (alliance: MatchFormProps["alliance"]): "red" | "blue" | "graphite" => alliance === "red" || alliance === "blue" ? alliance : "graphite";
+export const allianceTone = (alliance: MatchFormProps["alliance"]): "red" | "blue" | "graphite" =>
+  alliance === "red" || alliance === "blue" ? alliance : "graphite";
 
 /**
  * Picks the report's permanent ID (editing, server draft, remembered local ID
  * or a new UUID), then reopens a newer copy waiting in the offline queue, and
  * renders `body` with it.
  */
-export function MatchEntryLoader({ body: Body, draftEntryId, submittedEntryIds, ...props }: MatchFormProps & { body: ComponentType<MatchFormBodyProps> }) {
+export function MatchEntryLoader({
+  body: Body,
+  draftEntryId,
+  submittedEntryIds,
+  ...props
+}: MatchFormProps & { body: ComponentType<MatchFormBodyProps> }) {
   const { editingEntryId, scoutUserId, matchId, teamId, manualMatch } = props;
-  const storageKey = editingEntryId ? null : matchEntryStorageKey({ scoutUserId, teamId, matchId, manualStage: manualMatch?.stage, manualLabel: manualMatch?.label });
+  const storageKey = editingEntryId
+    ? null
+    : matchEntryStorageKey({
+        scoutUserId,
+        teamId,
+        matchId,
+        manualStage: manualMatch?.stage,
+        manualLabel: manualMatch?.label,
+      });
   const [entryId] = useState(() => {
     if (typeof window === "undefined") return "";
-    const { id } = chooseMatchEntryId({ editingEntryId, draftEntryId, storedId: readStoredId(storageKey), submittedEntryIds, createId: () => crypto.randomUUID() });
+    const { id } = chooseMatchEntryId({
+      editingEntryId,
+      draftEntryId,
+      storedId: readStoredId(storageKey),
+      submittedEntryIds,
+      createId: () => crypto.randomUUID(),
+    });
     writeStoredId(storageKey, id);
     return id;
   });
@@ -79,10 +121,26 @@ export function MatchEntryLoader({ body: Body, draftEntryId, submittedEntryIds, 
   useEffect(() => {
     if (!entryId || editingEntryId) return;
     let cancelled = false;
-    getQueuedScoutingEntry(entryId).then((entry) => { if (!cancelled && entry?.entry_type === "match") setQueued({ payload: entry.payload, submitted: entry.status === "submitted" }); }).catch(() => undefined);
-    return () => { cancelled = true; };
+    getQueuedScoutingEntry(entryId)
+      .then((entry) => {
+        if (!cancelled && entry?.entry_type === "match")
+          setQueued({ payload: entry.payload, submitted: entry.status === "submitted" });
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
   }, [entryId, editingEntryId]);
-  return <Body key={queued ? "queued" : "initial"} {...props} entryId={entryId} storageKey={storageKey} initiallySubmitted={Boolean(queued?.submitted)} initialPayload={queued?.payload ?? props.initialPayload ?? {}}/>;
+  return (
+    <Body
+      key={queued ? "queued" : "initial"}
+      {...props}
+      entryId={entryId}
+      storageKey={storageKey}
+      initiallySubmitted={Boolean(queued?.submitted)}
+      initialPayload={queued?.payload ?? props.initialPayload ?? {}}
+    />
+  );
 }
 
 /**
@@ -91,10 +149,29 @@ export function MatchEntryLoader({ body: Body, draftEntryId, submittedEntryIds, 
  * uploads by entry ID (or queues offline), and navigates away when done.
  */
 export function useMatchReport(props: MatchFormBodyProps, formVersion: number) {
-  const { eventId, organizationId, scoutUserId, matchId, teamId, assignmentId, alliance = "red", manualMatch, editingEntryId, initialPayload = {}, returnTo, entryId, storageKey, initiallySubmitted } = props;
+  const {
+    eventId,
+    organizationId,
+    scoutUserId,
+    matchId,
+    teamId,
+    assignmentId,
+    alliance = "red",
+    manualMatch,
+    editingEntryId,
+    initialPayload = {},
+    returnTo,
+    entryId,
+    storageKey,
+    initiallySubmitted,
+  } = props;
   const [manualStage, setManualStage] = useState<string>(() => manualStageValue(manualMatch?.stage));
   const [manualMatchNumber, setManualMatchNumber] = useState<string>(() => manualMatch?.label ?? "");
-  const [message, setMessage] = useState(() => initiallySubmitted ? "This report is submitted and saved on this device. It uploads automatically when you reconnect." : "");
+  const [message, setMessage] = useState(() =>
+    initiallySubmitted
+      ? "This report is submitted and saved on this device. It uploads automatically when you reconnect."
+      : "",
+  );
   const [messageIsError, setMessageIsError] = useState(false);
   const [saving, setSaving] = useState(false);
   const [submitted, setSubmitted] = useState(initiallySubmitted);
@@ -120,27 +197,65 @@ export function useMatchReport(props: MatchFormBodyProps, formVersion: number) {
       // Keep the original manual label when an automatically linked report is
       // edited from the scheduled-match view.
       report_source: manualMatch || Object.keys(existingManualMatch).length ? "manual" : "scheduled",
-      manual_match: manualMatch ? { stage: manualStageLabel(manualStage), label: manualMatchNumber.trim() || null, alliance: manualMatch.alliance ?? alliance } : Object.keys(existingManualMatch).length ? existingManualMatch : null,
+      manual_match: manualMatch
+        ? {
+            stage: manualStageLabel(manualStage),
+            label: manualMatchNumber.trim() || null,
+            alliance: manualMatch.alliance ?? alliance,
+          }
+        : Object.keys(existingManualMatch).length
+          ? existingManualMatch
+          : null,
     };
     // The page resolved matchId from the URL's stage and number. If the scout
     // changed either, send no match so the database re-links the report.
-    const manualIdentityChanged = Boolean(manualMatch && (manualStage !== manualStageValue(manualMatch.stage) || manualMatchNumber.trim() !== (manualMatch.label ?? "").trim()));
-    const linkedMatchId = manualIdentityChanged ? null : matchId ?? null;
+    const manualIdentityChanged = Boolean(
+      manualMatch &&
+      (manualStage !== manualStageValue(manualMatch.stage) ||
+        manualMatchNumber.trim() !== (manualMatch.label ?? "").trim()),
+    );
+    const linkedMatchId = manualIdentityChanged ? null : (matchId ?? null);
     const submittedAt = finalize ? new Date().toISOString() : null;
     const entry = {
-      id: entryId, organization_id: organizationId, event_id: eventId, team_id: teamId, match_id: linkedMatchId,
-      assignment_id: assignmentId ?? null, scout_user_id: scoutUserId, entry_type: "match" as const, form_version: formVersion, payload,
-      status: finalize ? "submitted" as const : "draft" as const, submitted_at: submittedAt,
+      id: entryId,
+      organization_id: organizationId,
+      event_id: eventId,
+      team_id: teamId,
+      match_id: linkedMatchId,
+      assignment_id: assignmentId ?? null,
+      scout_user_id: scoutUserId,
+      entry_type: "match" as const,
+      form_version: formVersion,
+      payload,
+      status: finalize ? ("submitted" as const) : ("draft" as const),
+      submitted_at: submittedAt,
     };
     let navigate = false;
     try {
       const { error, shouldQueue } = editingEntryId
-        ? { error: (await updateMatchScoutingEntry({ entryId: editingEntryId, payload, ...(manualMatch ? { teamId, matchId: linkedMatchId } : {}) })).error ?? null, shouldQueue: false }
+        ? {
+            error:
+              (
+                await updateMatchScoutingEntry({
+                  entryId: editingEntryId,
+                  payload,
+                  ...(manualMatch ? { teamId, matchId: linkedMatchId } : {}),
+                })
+              ).error ?? null,
+            shouldQueue: false,
+          }
         : await tryUpsertScoutingEntry(entry);
       if (shouldQueue) {
         await queueScoutingEntry(entry);
-        if (finalize) { setSubmitted(true); writeStoredId(storageKey, null); }
-        setMessage(finalize ? "Report saved on this device. It will submit automatically when you reconnect." : "Draft saved on this device. It will sync automatically when you reconnect.");
+        if (finalize) {
+          setSubmitted(true);
+          writeStoredId(storageKey, null);
+        }
+        setMessage(
+          finalize
+            ? "Report saved on this device. It will submit automatically when you reconnect."
+            : "Draft saved on this device. It will sync automatically when you reconnect.",
+        );
         return;
       }
       if (error) {
@@ -152,12 +267,27 @@ export function useMatchReport(props: MatchFormBodyProps, formVersion: number) {
       // only means the queue re-sends the same ID later, which is safe.
       // The database completes the matching assignment on submitted match reports.
       // That also covers reports opened from the scheduled-match picker.
-      try { await removeQueuedScoutingEntry(entryId); } catch { /* non-fatal */ }
-      if (finalize) { setSubmitted(true); writeStoredId(storageKey, null); }
-      setMessage(editingEntryId ? "Changes saved." : finalize ? "Scout report submitted and visible in team history." : "Draft saved.");
+      try {
+        await removeQueuedScoutingEntry(entryId);
+      } catch {
+        /* non-fatal */
+      }
+      if (finalize) {
+        setSubmitted(true);
+        writeStoredId(storageKey, null);
+      }
+      setMessage(
+        editingEntryId
+          ? "Changes saved."
+          : finalize
+            ? "Scout report submitted and visible in team history."
+            : "Draft saved.",
+      );
       navigate = Boolean(editingEntryId || finalize);
     } catch (reason) {
-      setMessage(`Could not save this report${reason instanceof Error && reason.message ? `: ${reason.message}` : ""}. Your entries are still on this screen; try again.`);
+      setMessage(
+        `Could not save this report${reason instanceof Error && reason.message ? `: ${reason.message}` : ""}. Your entries are still on this screen; try again.`,
+      );
       setMessageIsError(true);
     } finally {
       setSaving(false);
@@ -170,13 +300,26 @@ export function useMatchReport(props: MatchFormBodyProps, formVersion: number) {
       else if (assignmentId) window.location.assign("/dashboard");
       else {
         const previous = document.referrer ? new URL(document.referrer) : null;
-        const sameOriginReturnTo = previous?.origin === window.location.origin ? `${previous.pathname}${previous.search}${previous.hash}` : "/scout/match";
+        const sameOriginReturnTo =
+          previous?.origin === window.location.origin
+            ? `${previous.pathname}${previous.search}${previous.hash}`
+            : "/scout/match";
         window.location.assign(sameOriginReturnTo);
       }
     }
   }
 
-  return { manualStage, setManualStage, manualMatchNumber, setManualMatchNumber, message, messageIsError, saving, submitted, save };
+  return {
+    manualStage,
+    setManualStage,
+    manualMatchNumber,
+    setManualMatchNumber,
+    message,
+    messageIsError,
+    saving,
+    submitted,
+    save,
+  };
 }
 
 export type MatchReport = ReturnType<typeof useMatchReport>;
@@ -187,18 +330,117 @@ export function ManualMatchDetails({ props, report }: { props: MatchFormBodyProp
   const { manualMatch, editingEntryId, manualTeams, teamId, returnTo } = props;
   const { manualStage, setManualStage, manualMatchNumber, setManualMatchNumber, saving, submitted } = report;
   if (!manualMatch) return null;
-  return <div className="sc-section manual-match-details"><h2 className="sc-section-title">Match details</h2><div className="sc-fields"><div className="field"><label>Match type</label><AppSelect ariaLabel="Manual match type" value={manualStage} onValueChange={setManualStage} disabled={saving || submitted} options={manualStageOptions}/></div><div className="field"><label htmlFor="manual-match-number">Match # {manualStage === "other" ? "(optional)" : ""}</label><input id="manual-match-number" type="text" disabled={saving || submitted} value={manualMatchNumber} onChange={(event) => setManualMatchNumber(event.target.value)} placeholder={manualStage === "other" ? "Optional label" : "e.g. 18"}/></div>{editingEntryId && manualTeams && <div className="field"><label htmlFor="manual-report-team">Team</label><SearchableTeamSelect id="manual-report-team" value={teamId} teams={manualTeams} emptyLabel="" disabled={saving || submitted} onValueChange={(nextTeamId) => { if (!nextTeamId || nextTeamId === teamId) return; const params = new URLSearchParams({ edit: editingEntryId, team: nextTeamId }); if (returnTo) params.set("returnTo", returnTo); router.replace(`/scout/match/manual?${params.toString()}`); }}/><p className="field-hint">Changing the team re-links the scheduled match when you save.</p></div>}</div></div>;
+  return (
+    <div className="sc-section manual-match-details">
+      <h2 className="sc-section-title">Match details</h2>
+      <div className="sc-fields">
+        <div className="field">
+          <label>Match type</label>
+          <AppSelect
+            ariaLabel="Manual match type"
+            value={manualStage}
+            onValueChange={setManualStage}
+            disabled={saving || submitted}
+            options={manualStageOptions}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="manual-match-number">Match # {manualStage === "other" ? "(optional)" : ""}</label>
+          <input
+            id="manual-match-number"
+            type="text"
+            disabled={saving || submitted}
+            value={manualMatchNumber}
+            onChange={(event) => setManualMatchNumber(event.target.value)}
+            placeholder={manualStage === "other" ? "Optional label" : "e.g. 18"}
+          />
+        </div>
+        {editingEntryId && manualTeams && (
+          <div className="field">
+            <label htmlFor="manual-report-team">Team</label>
+            <SearchableTeamSelect
+              id="manual-report-team"
+              value={teamId}
+              teams={manualTeams}
+              emptyLabel=""
+              disabled={saving || submitted}
+              onValueChange={(nextTeamId) => {
+                if (!nextTeamId || nextTeamId === teamId) return;
+                const params = new URLSearchParams({ edit: editingEntryId, team: nextTeamId });
+                if (returnTo) params.set("returnTo", returnTo);
+                router.replace(`/scout/match/manual?${params.toString()}`);
+              }}
+            />
+            <p className="field-hint">Changing the team re-links the scheduled match when you save.</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
 }
 
 /**
  * Sticky save bar: status message, an optional "Robot broke" shortcut,
  * Save draft (new reports only) and Submit / Save changes.
  */
-export function MatchActionDock({ report, editing, noShow, onSave, broke, onReportBreak }: { report: MatchReport; editing: boolean; noShow: boolean; onSave: (finalize: boolean) => void; broke?: boolean; onReportBreak?: () => void }) {
+export function MatchActionDock({
+  report,
+  editing,
+  noShow,
+  onSave,
+  broke,
+  onReportBreak,
+}: {
+  report: MatchReport;
+  editing: boolean;
+  noShow: boolean;
+  onSave: (finalize: boolean) => void;
+  broke?: boolean;
+  onReportBreak?: () => void;
+}) {
   const { message, messageIsError, saving, submitted } = report;
   const disabled = noShow || saving || submitted;
-  return <div className="sc-action-dock">
-    {message && <p role={messageIsError ? "alert" : "status"} className={`sc-message${messageIsError ? " error" : ""}`}>{message}</p>}
-    <div className={`match-action-bar${editing ? " editing" : ""}${noShow ? " no-show" : ""}`}>{!noShow && onReportBreak && <button type="button" className={`sc-broke${broke ? " on" : ""}`} disabled={disabled} aria-pressed={Boolean(broke)} onClick={onReportBreak}>{broke ? "Broke ✓" : "Robot broke"}</button>}{!editing && <button type="button" className="button secondary" disabled={saving || submitted} onClick={() => onSave(false)}>Save draft</button>}<button type="button" className="button sc-submit" disabled={saving || submitted} onClick={() => onSave(true)}>{saving ? "Saving…" : submitted ? "Submitted" : editing ? "Save changes" : "Submit report"}</button></div>
-  </div>;
+  return (
+    <div className="sc-action-dock">
+      {message && (
+        <p
+          role={messageIsError ? "alert" : "status"}
+          className={`sc-message${messageIsError ? " error" : ""}`}
+        >
+          {message}
+        </p>
+      )}
+      <div className={`match-action-bar${editing ? " editing" : ""}${noShow ? " no-show" : ""}`}>
+        {!noShow && onReportBreak && (
+          <button
+            type="button"
+            className={`sc-broke${broke ? " on" : ""}`}
+            disabled={disabled}
+            aria-pressed={Boolean(broke)}
+            onClick={onReportBreak}
+          >
+            {broke ? "Broke ✓" : "Robot broke"}
+          </button>
+        )}
+        {!editing && (
+          <button
+            type="button"
+            className="button secondary"
+            disabled={saving || submitted}
+            onClick={() => onSave(false)}
+          >
+            Save draft
+          </button>
+        )}
+        <button
+          type="button"
+          className="button sc-submit"
+          disabled={saving || submitted}
+          onClick={() => onSave(true)}
+        >
+          {saving ? "Saving…" : submitted ? "Submitted" : editing ? "Save changes" : "Submit report"}
+        </button>
+      </div>
+    </div>
+  );
 }

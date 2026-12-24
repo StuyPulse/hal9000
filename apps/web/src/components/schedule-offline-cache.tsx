@@ -30,10 +30,15 @@ export function ScheduleOfflineCache({ path, paths = [] }: { path?: string; path
       }
       try {
         const cache = await caches.open(staticCache);
-        for (const asset of assets) if (!cancelled && !(await cache.match(asset))) await cache.add(asset).catch(() => undefined);
-      } catch { /* Best effort: the page itself is already saved. */ }
+        for (const asset of assets)
+          if (!cancelled && !(await cache.match(asset))) await cache.add(asset).catch(() => undefined);
+      } catch {
+        /* Best effort: the page itself is already saved. */
+      }
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [key]);
   return null;
 }

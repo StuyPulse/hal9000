@@ -25,10 +25,24 @@ export function ThemeToggle() {
   const theme = useSyncExternalStore(subscribe, readTheme, () => "system" as Theme);
   function choose(next: Theme) {
     const root = document.documentElement;
-    if (next === "system") delete root.dataset.theme; else root.dataset.theme = next;
-    try { if (next === "system") window.localStorage.removeItem(KEY); else window.localStorage.setItem(KEY, next); } catch {}
+    if (next === "system") delete root.dataset.theme;
+    else root.dataset.theme = next;
+    try {
+      if (next === "system") window.localStorage.removeItem(KEY);
+      else window.localStorage.setItem(KEY, next);
+    } catch {}
     listeners.forEach((listener) => listener());
   }
   const Icon = theme === "dark" ? Moon : theme === "light" ? Sun : Monitor;
-  return <button type="button" className="nav-item theme-toggle" onClick={() => choose(NEXT[theme])} aria-label={`Theme: ${LABEL[theme]}. Change theme`}><Icon size={18}/><span>{LABEL[theme]}</span></button>;
+  return (
+    <button
+      type="button"
+      className="nav-item theme-toggle"
+      onClick={() => choose(NEXT[theme])}
+      aria-label={`Theme: ${LABEL[theme]}. Change theme`}
+    >
+      <Icon size={18} />
+      <span>{LABEL[theme]}</span>
+    </button>
+  );
 }

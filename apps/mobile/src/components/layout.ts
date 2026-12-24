@@ -1,6 +1,6 @@
-import { useWindowDimensions } from 'react-native';
-import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { rotatedWindow, windowLayout } from '../core/layout-model';
+import { useWindowDimensions } from "react-native";
+import { useSafeAreaFrame, useSafeAreaInsets } from "react-native-safe-area-context";
+import { rotatedWindow, windowLayout } from "../core/layout-model";
 
 /** Window size that stays right after a rotation: Android can keep reporting the size from before the turn. */
 export function useWindowSize() {

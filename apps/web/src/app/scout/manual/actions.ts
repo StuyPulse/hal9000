@@ -12,7 +12,9 @@ const inputSchema = z.object({
 });
 
 /** Updates the fields of an existing pit or pre-scout report without changing its owner, team, or event. */
-export async function updateManualScoutingEntry(input: z.input<typeof inputSchema>): Promise<{ error?: string }> {
+export async function updateManualScoutingEntry(
+  input: z.input<typeof inputSchema>,
+): Promise<{ error?: string }> {
   const parsed = inputSchema.safeParse(input);
   if (!parsed.success) return { error: "That scouting report is not valid." };
 
@@ -26,10 +28,15 @@ export async function updateManualScoutingEntry(input: z.input<typeof inputSchem
     .eq("id", parsed.data.entryId)
     .maybeSingle();
 
-  if (!entry || entry.organization_id !== viewer.organizationId || entry.entry_type !== parsed.data.entryType) {
+  if (
+    !entry ||
+    entry.organization_id !== viewer.organizationId ||
+    entry.entry_type !== parsed.data.entryType
+  ) {
     return { error: "That scouting report is no longer available." };
   }
-  const canEdit = parsed.data.entryType === "pit" || entry.scout_user_id === viewer.userId || viewerCanManage(viewer);
+  const canEdit =
+    parsed.data.entryType === "pit" || entry.scout_user_id === viewer.userId || viewerCanManage(viewer);
   if (!canEdit) {
     return { error: "You can only edit your own scouting reports." };
   }
@@ -37,7 +44,12 @@ export async function updateManualScoutingEntry(input: z.input<typeof inputSchem
   const { error } = await database
     .from("scouting_entries")
     // A submitted row must carry submitted_at (table check constraint).
-    .update({ payload: parsed.data.payload, status: "submitted", submitted_at: entry.submitted_at ?? new Date().toISOString(), last_edited_by: viewer.userId })
+    .update({
+      payload: parsed.data.payload,
+      status: "submitted",
+      submitted_at: entry.submitted_at ?? new Date().toISOString(),
+      last_edited_by: viewer.userId,
+    })
     .eq("id", entry.id);
   if (error) return { error: "Could not save your changes. Check your connection and try again." };
 

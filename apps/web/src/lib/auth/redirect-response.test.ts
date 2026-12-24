@@ -4,8 +4,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { authRedirect } from "./redirect-response";
 
 test("auth redirect removes one-time codes and untrusted return destinations", () => {
-  const request = new NextRequest("https://hal9000.stuypulse.com/auth/callback?code=private-code&next=https://example.com");
-  assert.equal(authRedirect(request, "/scout/match").headers.get("location"), "https://hal9000.stuypulse.com/scout/match");
+  const request = new NextRequest(
+    "https://hal9000.stuypulse.com/auth/callback?code=private-code&next=https://example.com",
+  );
+  assert.equal(
+    authRedirect(request, "/scout/match").headers.get("location"),
+    "https://hal9000.stuypulse.com/scout/match",
+  );
 });
 test("failure redirects preserve cleared cookies and only the error query", () => {
   const request = new NextRequest("https://hal9000.stuypulse.com/auth/callback?code=private-code");

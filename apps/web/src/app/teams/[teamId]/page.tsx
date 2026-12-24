@@ -10,6 +10,15 @@ export default async function TeamDetail({ params }: { params: Promise<{ teamId:
   const { data: team } = await supabase.from("teams").select("id,team_number").eq("id", teamId).maybeSingle();
   if (!team) notFound();
   const activeEvent = viewer?.activeEvent;
-  const { data: eventLink } = activeEvent ? await supabase.from("event_teams").select("team_id").eq("event_id", activeEvent.id).eq("team_id", team.id).maybeSingle() : { data: null };
-  redirect(activeEvent && eventLink ? `/events/${activeEvent.event_key}/teams/${team.team_number}` : "/events");
+  const { data: eventLink } = activeEvent
+    ? await supabase
+        .from("event_teams")
+        .select("team_id")
+        .eq("event_id", activeEvent.id)
+        .eq("team_id", team.id)
+        .maybeSingle()
+    : { data: null };
+  redirect(
+    activeEvent && eventLink ? `/events/${activeEvent.event_key}/teams/${team.team_number}` : "/events",
+  );
 }

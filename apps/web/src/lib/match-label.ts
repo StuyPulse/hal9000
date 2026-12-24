@@ -22,17 +22,25 @@ export function manualMatchLabel({ stage, label }: ManualMatchDetails) {
   const rawStage = typeof stage === "string" ? stage.trim() : "";
   const rawLabel = typeof label === "string" ? label.trim() : "";
   const normalizedStage = rawStage.toLowerCase();
-  const stageLabel = manualStageNames[normalizedStage]
-    ?? (normalizedStage === "other" || normalizedStage === "other / exception" || normalizedStage === "manual match" ? "" : rawStage);
+  const stageLabel =
+    manualStageNames[normalizedStage] ??
+    (normalizedStage === "other" ||
+    normalizedStage === "other / exception" ||
+    normalizedStage === "manual match"
+      ? ""
+      : rawStage);
   return rawLabel ? `${stageLabel || "Match"} ${rawLabel}` : stageLabel || "Match details unavailable";
 }
 
 export function manualMatchIsCompetitive({ stage }: ManualMatchDetails) {
-  return ["qualification", "quarterfinal", "semifinal", "final", "playoff"].includes(typeof stage === "string" ? stage.trim().toLowerCase() : "");
+  return ["qualification", "quarterfinal", "semifinal", "final", "playoff"].includes(
+    typeof stage === "string" ? stage.trim().toLowerCase() : "",
+  );
 }
 
 /** "SF7" for a set's first match, "SF7-2" for a replay, so set and match never run together. */
-const setLabel = (round: string, [, set, match]: RegExpMatchArray) => `${round}${set}${match === "1" ? "" : `-${match}`}`;
+const setLabel = (round: string, [, set, match]: RegExpMatchArray) =>
+  `${round}${set}${match === "1" ? "" : `-${match}`}`;
 
 /** A compact label for dense chart axes; the full label remains available in surrounding UI. */
 export function compactMatchLabel({ match_number, match_type, tba_match_key }: MatchLabelInput) {
@@ -91,7 +99,10 @@ export function matchLabel({ match_number, match_type, tba_match_key }: MatchLab
   return `Playoff Match ${number}`;
 }
 
-export function matchRoundOrder({ match_type, tba_match_key }: Pick<MatchLabelInput, "match_type" | "tba_match_key">) {
+export function matchRoundOrder({
+  match_type,
+  tba_match_key,
+}: Pick<MatchLabelInput, "match_type" | "tba_match_key">) {
   if (match_type === "practice") return 0;
   if (match_type === "qualification") return 1;
   const key = tba_match_key ?? "";

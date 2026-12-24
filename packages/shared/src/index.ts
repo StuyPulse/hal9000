@@ -1,7 +1,14 @@
 import { z } from "zod";
 export type { Database } from "./database.types";
 
-export const organizationRoleSchema = z.enum(["admin", "scout", "global_scout", "strategist", "master", "developer"]);
+export const organizationRoleSchema = z.enum([
+  "admin",
+  "scout",
+  "global_scout",
+  "strategist",
+  "master",
+  "developer",
+]);
 export type OrganizationRole = z.infer<typeof organizationRoleSchema>;
 
 export const matchTypeSchema = z.enum(["qualification", "playoff", "practice"]);
@@ -38,6 +45,5 @@ export const matchSubmissionSchema = z.object({
   revision: z.number().int().nonnegative(),
 });
 export type MatchSubmission = z.infer<typeof matchSubmissionSchema>;
-
 
 export * from "./seasons";

@@ -19,7 +19,17 @@ type Props = {
   markedTeamLabel?: string;
 };
 
-export function SearchableTeamSelect({ id, value, onValueChange, teams, placeholder = "Search team number or name…", emptyLabel = "Choose a team…", disabled = false, markedTeamIds = [], markedTeamLabel = "Report submitted" }: Props) {
+export function SearchableTeamSelect({
+  id,
+  value,
+  onValueChange,
+  teams,
+  placeholder = "Search team number or name…",
+  emptyLabel = "Choose a team…",
+  disabled = false,
+  markedTeamIds = [],
+  markedTeamLabel = "Report submitted",
+}: Props) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const listId = useId();
@@ -45,7 +55,12 @@ export function SearchableTeamSelect({ id, value, onValueChange, teams, placehol
   }
 
   return (
-    <div className="searchable-team-select" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) closeMenu(); }}>
+    <div
+      className="searchable-team-select"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) closeMenu();
+      }}
+    >
       <div className="searchable-team-input">
         <input
           id={id}
@@ -72,26 +87,61 @@ export function SearchableTeamSelect({ id, value, onValueChange, teams, placehol
             }
           }}
         />
-        {selected && marked.has(selected.id) && <span className="searchable-team-mark" title={markedTeamLabel}><CheckCircle2 size={17} aria-hidden="true"/><span className="sr-only">{markedTeamLabel}</span></span>}
+        {selected && marked.has(selected.id) && (
+          <span className="searchable-team-mark" title={markedTeamLabel}>
+            <CheckCircle2 size={17} aria-hidden="true" />
+            <span className="sr-only">{markedTeamLabel}</span>
+          </span>
+        )}
         <button
           type="button"
           disabled={disabled}
           aria-label={open ? "Close team choices" : "Show team choices"}
           aria-expanded={open}
           onMouseDown={(event) => event.preventDefault()}
-          onClick={() => open ? closeMenu() : openMenu()}
+          onClick={() => (open ? closeMenu() : openMenu())}
         >
-          <ChevronDown size={16} aria-hidden="true"/>
+          <ChevronDown size={16} aria-hidden="true" />
         </button>
       </div>
       {open && (
         <div className="searchable-team-results" id={listId} role="listbox">
-          {emptyLabel && <button type="button" role="option" aria-selected={!value} onMouseDown={(event) => event.preventDefault()} onClick={() => choose()}>{emptyLabel}</button>}
-          {results.length ? results.map((team) => (
-            <button key={team.id} type="button" role="option" aria-selected={team.id === value} aria-label={`${teamNumberLabel(team)} ${team.name}${marked.has(team.id) ? `, ${markedTeamLabel.toLowerCase()}` : ""}`} className={team.id === value ? "selected" : ""} onMouseDown={(event) => event.preventDefault()} onClick={() => choose(team)}>
-              <strong>{teamNumberLabel(team)}</strong><span>{team.name}</span>{marked.has(team.id) && <span className="searchable-team-mark" title={markedTeamLabel}><CheckCircle2 size={17} aria-hidden="true"/><span className="sr-only">{markedTeamLabel}</span></span>}
+          {emptyLabel && (
+            <button
+              type="button"
+              role="option"
+              aria-selected={!value}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => choose()}
+            >
+              {emptyLabel}
             </button>
-          )) : <p className="muted">No teams match that search.</p>}
+          )}
+          {results.length ? (
+            results.map((team) => (
+              <button
+                key={team.id}
+                type="button"
+                role="option"
+                aria-selected={team.id === value}
+                aria-label={`${teamNumberLabel(team)} ${team.name}${marked.has(team.id) ? `, ${markedTeamLabel.toLowerCase()}` : ""}`}
+                className={team.id === value ? "selected" : ""}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => choose(team)}
+              >
+                <strong>{teamNumberLabel(team)}</strong>
+                <span>{team.name}</span>
+                {marked.has(team.id) && (
+                  <span className="searchable-team-mark" title={markedTeamLabel}>
+                    <CheckCircle2 size={17} aria-hidden="true" />
+                    <span className="sr-only">{markedTeamLabel}</span>
+                  </span>
+                )}
+              </button>
+            ))
+          ) : (
+            <p className="muted">No teams match that search.</p>
+          )}
         </div>
       )}
     </div>

@@ -1,13 +1,25 @@
 import { canonicalJson } from "@wildcard/shared/src/relay-contract";
 
 export type FlushAttempt = { error: string | null; transient: boolean };
-export type FlushResult<T> = { synced: number; failed: number; pending: number; firstFailure: FlushAttempt | null; items: T[] };
+export type FlushResult<T> = {
+  synced: number;
+  failed: number;
+  pending: number;
+  firstFailure: FlushAttempt | null;
+  items: T[];
+};
 
 /** Uploads in order. A dead connection stops the run instead of waiting out one timeout per report.
  * `remove` may return false when a newer version of the same report was queued during the upload;
  * that version stays queued and still counts as pending. */
-export async function flushQueue<T>(entries: T[], upload: (entry: T) => Promise<FlushAttempt>, remove: (entry: T) => Promise<boolean | void>): Promise<FlushResult<T>> {
-  let synced = 0, failed = 0, removed = 0;
+export async function flushQueue<T>(
+  entries: T[],
+  upload: (entry: T) => Promise<FlushAttempt>,
+  remove: (entry: T) => Promise<boolean | void>,
+): Promise<FlushResult<T>> {
+  let synced = 0,
+    failed = 0,
+    removed = 0;
   let firstFailure: FlushAttempt | null = null;
   const items: T[] = [];
   for (const entry of entries) {
@@ -20,7 +32,7 @@ export async function flushQueue<T>(entries: T[], upload: (entry: T) => Promise<
       continue;
     }
     synced += 1;
-    if (await remove(entry) !== false) removed += 1;
+    if ((await remove(entry)) !== false) removed += 1;
   }
   return { synced, failed, pending: entries.length - removed, firstFailure, items };
 }
@@ -45,6 +57,9 @@ export function storedRowMatches(sent: StoredShape, stored: Partial<StoredShape>
 }
 
 /** Delete a queue item only if it is still the version that was uploaded. */
-export function isSameQueuedVersion(current: { queued_at: string } | null | undefined, uploaded: { queued_at: string }) {
+export function isSameQueuedVersion(
+  current: { queued_at: string } | null | undefined,
+  uploaded: { queued_at: string },
+) {
   return Boolean(current && current.queued_at === uploaded.queued_at);
 }

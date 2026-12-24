@@ -20,7 +20,11 @@ function revalidateLiveEvent(eventKey: string) {
 
 export async function POST() {
   const viewer = await getViewerContext();
-  if (!viewer?.organizationId || !viewer.activeEvent) return NextResponse.json({ error: "No active event is available." }, { status: 401, headers: { "Cache-Control": "private, no-store" } });
+  if (!viewer?.organizationId || !viewer.activeEvent)
+    return NextResponse.json(
+      { error: "No active event is available." },
+      { status: 401, headers: { "Cache-Control": "private, no-store" } },
+    );
   try {
     const result = await syncLiveEvent(viewer.activeEvent.id, viewer.organizationId);
     if (result.updated) {
@@ -30,7 +34,10 @@ export async function POST() {
     return NextResponse.json(result, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("Live TBA sync failed", error);
-    return NextResponse.json({ error: "Live official data could not be refreshed." }, { status: 502, headers: { "Cache-Control": "private, no-store" } });
+    return NextResponse.json(
+      { error: "Live official data could not be refreshed." },
+      { status: 502, headers: { "Cache-Control": "private, no-store" } },
+    );
   }
 }
 
@@ -39,19 +46,31 @@ export async function GET(request: Request) {
   const authorization = request.headers.get("authorization");
   const candidate = authorization?.startsWith("Bearer ") ? authorization.slice("Bearer ".length) : "";
   const database: any = createAdminClient();
-  const { data: authorized, error: authorizationError } = await database.rpc("verify_live_sync_trigger", { candidate });
+  const { data: authorized, error: authorizationError } = await database.rpc("verify_live_sync_trigger", {
+    candidate,
+  });
   if (authorizationError || authorized !== true) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: { "Cache-Control": "private, no-store" } });
+    return NextResponse.json(
+      { error: "Unauthorized" },
+      { status: 401, headers: { "Cache-Control": "private, no-store" } },
+    );
   }
   try {
     const results = await syncAllActiveEvents();
-    for (const result of results) if (result.updated) {
-      revalidateLiveEvent(result.eventKey);
-      revalidateEventTeamNavigation(result.eventId);
-    }
-    return NextResponse.json({ activeEvents: results.length, updatedEvents: results.filter((result) => result.updated).length }, { headers: { "Cache-Control": "no-store" } });
+    for (const result of results)
+      if (result.updated) {
+        revalidateLiveEvent(result.eventKey);
+        revalidateEventTeamNavigation(result.eventId);
+      }
+    return NextResponse.json(
+      { activeEvents: results.length, updatedEvents: results.filter((result) => result.updated).length },
+      { headers: { "Cache-Control": "no-store" } },
+    );
   } catch (error) {
     console.error("Scheduled live TBA sync failed", error);
-    return NextResponse.json({ error: "Live official data could not be refreshed." }, { status: 502, headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json(
+      { error: "Live official data could not be refreshed." },
+      { status: 502, headers: { "Cache-Control": "no-store" } },
+    );
   }
 }

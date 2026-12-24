@@ -66,7 +66,11 @@ export type SeasonStats = {
   /** Team-stat ids with no better or worse direction. */
   neutral: string[];
   /** Official per-team values from played matches and TBA ranking columns. */
-  officialStats(input: { matches: OfficialMatch[]; teamId: string; sort: (pattern: RegExp) => number | null | undefined }): Record<string, number | string>;
+  officialStats(input: {
+    matches: OfficialMatch[];
+    teamId: string;
+    sort: (pattern: RegExp) => number | null | undefined;
+  }): Record<string, number | string>;
   /** Labels for the official-stat ids. */
   officialLabels: Record<string, string>;
   /** The event data table's tabs. */
@@ -99,8 +103,18 @@ export type SeasonStats = {
   appTiles(stats: StatValues): TeamCard[];
   officialTiles(official: Record<string, number | string>): TeamCard[];
   /** Match strategy alliance totals: each phase's average and peak, plus their sum. */
-  alliance: { phases: { label: string; avg: string; peak: string }[]; expectedLabel: string; expectedNote: string };
+  alliance: {
+    phases: { label: string; avg: string; peak: string }[];
+    expectedLabel: string;
+    expectedNote: string;
+  };
 };
 
-export type PicklistChip = { value: string; label: string; note?: string; title?: string; tone?: "ferried" | "broken" | "zero" };
+export type PicklistChip = {
+  value: string;
+  label: string;
+  note?: string;
+  title?: string;
+  tone?: "ferried" | "broken" | "zero";
+};
 export type TeamCard = { label: string; value: string; detail: string; warn?: boolean };

@@ -53,10 +53,17 @@ export type ManualChoiceOption = {
 };
 
 /** Pick one. */
-export type ManualChoiceField = ManualFieldBase & { kind: "choice"; options: readonly ManualChoiceOption[]; unit?: string };
+export type ManualChoiceField = ManualFieldBase & {
+  kind: "choice";
+  options: readonly ManualChoiceOption[];
+  unit?: string;
+};
 
 /** Pick any; stored as option values joined with commas ("bump,trench"). */
-export type ManualMultiChoiceField = ManualFieldBase & { kind: "multi-choice"; options: readonly ManualChoiceOption[] };
+export type ManualMultiChoiceField = ManualFieldBase & {
+  kind: "multi-choice";
+  options: readonly ManualChoiceOption[];
+};
 
 /**
  * Robot length × width. Owns three keys: `lengthId`, `widthId` and `id`, which holds
@@ -126,13 +133,18 @@ export function manualFormKeys(form: ManualFormDefinition): Set<string> {
 }
 
 /** Sections in order with their fields in list order; empty sections are dropped. */
-export function manualSections(form: ManualFormDefinition): { section: ManualSection; fields: ManualField[] }[] {
+export function manualSections(
+  form: ManualFormDefinition,
+): { section: ManualSection; fields: ManualField[] }[] {
   return form.sections
     .map((section) => ({ section, fields: form.fields.filter((field) => field.section === section.id) }))
     .filter((group) => group.fields.length > 0);
 }
 
-export function findManualField<K extends ManualField["kind"]>(form: ManualFormDefinition, kind: K): Extract<ManualField, { kind: K }> | undefined {
+export function findManualField<K extends ManualField["kind"]>(
+  form: ManualFormDefinition,
+  kind: K,
+): Extract<ManualField, { kind: K }> | undefined {
   return form.fields.find((field) => field.kind === kind) as Extract<ManualField, { kind: K }> | undefined;
 }
 
@@ -142,7 +154,11 @@ export function parseMultiChoice(value: string | undefined, options: readonly Ma
   return (value ?? "").split(",").filter((item) => known.has(item));
 }
 
-export function toggleMultiChoice(value: string | undefined, option: string, options: readonly ManualChoiceOption[]) {
+export function toggleMultiChoice(
+  value: string | undefined,
+  option: string,
+  options: readonly ManualChoiceOption[],
+) {
   const next = new Set(parseMultiChoice(value, options));
   if (next.has(option)) next.delete(option);
   else next.add(option);
@@ -156,9 +172,13 @@ export const NOT_RECORDED = "Not recorded";
  * Label/value rows for review and detail screens, in form order, never dropping a field.
  * A drawing contributes only its notes row; the sketch itself is shown by the platform.
  */
-export function manualReviewRows(form: ManualFormDefinition, values: Record<string, string>): ManualReviewRow[] {
+export function manualReviewRows(
+  form: ManualFormDefinition,
+  values: Record<string, string>,
+): ManualReviewRow[] {
   const rows: ManualReviewRow[] = [];
-  const add = (id: string, label: string, value?: string) => rows.push({ id, label, value: value && value.length ? value : NOT_RECORDED });
+  const add = (id: string, label: string, value?: string) =>
+    rows.push({ id, label, value: value && value.length ? value : NOT_RECORDED });
   for (const field of form.fields) {
     const label = field.reviewLabel ?? field.label;
     const raw = values[field.id];
@@ -172,15 +192,22 @@ export function manualReviewRows(form: ManualFormDefinition, values: Record<stri
         add(field.id, label, raw ? (field.unit ? `${raw} ${field.unit}` : raw) : undefined);
         break;
       case "choice":
-        add(field.id, label, raw ? field.options.find((option) => option.value === raw)?.label ?? raw : undefined);
+        add(
+          field.id,
+          label,
+          raw ? (field.options.find((option) => option.value === raw)?.label ?? raw) : undefined,
+        );
         break;
       case "multi-choice": {
-        const labels = parseMultiChoice(raw, field.options).map((value) => field.options.find((option) => option.value === value)!.label);
+        const labels = parseMultiChoice(raw, field.options).map(
+          (value) => field.options.find((option) => option.value === value)!.label,
+        );
         add(field.id, label, labels.join(", "));
         break;
       }
       case "drawing":
-        if (field.notes) add(field.notes.id, field.notes.reviewLabel ?? field.notes.label, values[field.notes.id]);
+        if (field.notes)
+          add(field.notes.id, field.notes.reviewLabel ?? field.notes.label, values[field.notes.id]);
         break;
     }
   }
@@ -190,7 +217,10 @@ export function manualReviewRows(form: ManualFormDefinition, values: Record<stri
 export type ManualValidation = { errors: string[]; warnings: string[] };
 
 /** Field checks shared by every platform (team choice is checked by the caller). */
-export function validateManualValues(form: ManualFormDefinition, values: Record<string, string>): ManualValidation {
+export function validateManualValues(
+  form: ManualFormDefinition,
+  values: Record<string, string>,
+): ManualValidation {
   const errors: string[] = [];
   const warnings: string[] = [];
   for (const field of form.fields) {
@@ -198,11 +228,15 @@ export function validateManualValues(form: ManualFormDefinition, values: Record<
     if (field.required && field.kind !== "dimensions" && !raw) errors.push(`${field.label} is required.`);
     if (field.kind === "number" && field.input === "digits" && raw) {
       const digits = String(field.max).length;
-      if (!new RegExp(`^[0-9]{1,${digits}}$`).test(raw) || Number(raw) > field.max || Number(raw) < field.min) errors.push(`${field.label} must be a whole number up to ${field.max}.`);
+      if (!new RegExp(`^[0-9]{1,${digits}}$`).test(raw) || Number(raw) > field.max || Number(raw) < field.min)
+        errors.push(`${field.label} must be a whole number up to ${field.max}.`);
     }
     if (field.kind === "dimensions" && field.perimeterLimit != null) {
       const perimeter = perimeterOf(Number(values[field.lengthId] ?? 0), Number(values[field.widthId] ?? 0));
-      if (perimeter > field.perimeterLimit) warnings.push(`Perimeter is ${perimeter} ${field.unit}; the limit is ${field.perimeterLimit} ${field.unit}.`);
+      if (perimeter > field.perimeterLimit)
+        warnings.push(
+          `Perimeter is ${perimeter} ${field.unit}; the limit is ${field.perimeterLimit} ${field.unit}.`,
+        );
     }
   }
   return { errors, warnings };

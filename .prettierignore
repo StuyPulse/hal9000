@@ -1,0 +1,12 @@
+# Only code and styles are formatted. SQL migrations are never rewritten after they run.
+*.md
+*.json
+*.html
+node_modules
+.next
+.claude
+vendor
+artifacts
+coverage
+packages/shared/src/database.types.ts
+docs
