@@ -1,28 +1,28 @@
 import React from "react";
-import { Button, Input, Label, Section } from "../../../components/ui";
+import { Button, Input, Label } from "../../../components/ui";
 import { serverSetupAction } from "../../../core/setup";
 import type { AdminToolsState } from "../useAdminTools";
 
 export function TbaImportPanel({ tools }: { tools: AdminToolsState }) {
   const { viewer, theme, busy, tbaKey, setTbaKey, confirm } = tools;
   return (
-    <Section title="Import official event data" theme={theme}>
+    <>
       <Label theme={theme} muted>
-        The server keeps the TBA key private. Import downloads teams and the match schedule; it does not
-        activate the event.
+        Gets the teams and match schedule. It doesn't make the event active.
       </Label>
       <Input
-        label="TBA event key"
+        label="Event key"
         theme={theme}
         value={tbaKey}
         autoCapitalize="none"
-        placeholder="2026cc"
+        autoCorrect={false}
+        placeholder="2027nyny"
         onChangeText={setTbaKey}
       />
       <Button
-        title="Import event from TBA"
+        title="Import event"
         theme={theme}
-        disabled={busy || viewer.demo}
+        disabled={busy || viewer.demo || !tbaKey.trim()}
         onPress={() =>
           confirm(
             "Import this TBA event?",
@@ -39,6 +39,6 @@ export function TbaImportPanel({ tools }: { tools: AdminToolsState }) {
         }
       />
       {viewer.demo && <Label theme={theme}>Official TBA imports are not simulated in local practice.</Label>}
-    </Section>
+    </>
   );
 }

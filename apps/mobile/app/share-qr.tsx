@@ -7,7 +7,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { DEFAULT_BLOCK_SIZE, EASY_SCAN_BLOCK_SIZE } from "@wildcard/shared/src/fountain-qr";
 import { Text } from "../src/components/AppText";
 import { Screen } from "../src/components/Screen";
-import { shortMatchLabel } from "../src/features/stats";
+import { reportLabel } from "../src/features/stats";
 import { useLayout } from "../src/components/layout";
 import { Button, Label, TeamTag } from "../src/components/ui";
 import { useApp } from "../src/core/context";
@@ -66,10 +66,6 @@ export default function ShareQr() {
     };
   }, [transfer, focused]);
   const team = (id: string) => bundle?.teams.find((t) => t.id === id)?.displayNumber ?? "Team";
-  const match = (id: string | null) => {
-    const m = bundle?.matches.find((item) => item.id === id);
-    return m ? shortMatchLabel(m) : null;
-  };
   const chosen = candidates.filter((r) => !excluded.has(r.entry.id));
   const start = async (blockSize = easy ? EASY_SCAN_BLOCK_SIZE : DEFAULT_BLOCK_SIZE) => {
     if (!viewer || busy || !chosen.length) return;
@@ -163,7 +159,7 @@ export default function ShareQr() {
               key={r.entry.id}
               accessibilityRole="checkbox"
               accessibilityState={{ checked: on }}
-              accessibilityLabel={`${team(r.entry.team_id)}, ${match(r.entry.match_id) ?? r.entry.entry_type}, ${deliveryLabel[deliveryState(r)]}`}
+              accessibilityLabel={`${team(r.entry.team_id)}, ${reportLabel(r.entry, bundle?.matches ?? [])}, ${deliveryLabel[deliveryState(r)]}`}
               onPress={() =>
                 setExcluded((current) => {
                   const next = new Set(current);
@@ -186,12 +182,7 @@ export default function ShareQr() {
               <TeamTag label={team(r.entry.team_id)} size="md" theme={theme} />
               <View style={{ flex: 1 }}>
                 <Text style={{ color: theme.text, fontSize: 16, fontWeight: "600" }}>
-                  {match(r.entry.match_id) ??
-                    (r.entry.entry_type === "pre_scout"
-                      ? "Pre-scout"
-                      : r.entry.entry_type === "pit"
-                        ? "Pit"
-                        : "Match")}
+                  {reportLabel(r.entry, bundle?.matches ?? [])}
                 </Text>
                 <Text style={{ color: theme.muted, fontSize: 14 }}>{deliveryLabel[deliveryState(r)]}</Text>
               </View>

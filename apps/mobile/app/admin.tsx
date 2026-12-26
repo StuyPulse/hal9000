@@ -10,6 +10,7 @@ import {
   Button,
   Choice,
   Dropdown,
+  Fold,
   Input,
   Label,
   List,
@@ -320,36 +321,6 @@ export default function Admin() {
           </List>
         </View>
       )}
-      {task === "Events" && (
-        <Section title="Create a manual event" theme={theme}>
-          <Input label="Event name" theme={theme} value={eventName} onChangeText={setEventName} />
-          <Input
-            label="Date (YYYY-MM-DD)"
-            placeholder="2026-10-13"
-            theme={theme}
-            value={date}
-            onChangeText={setDate}
-          />
-          <Input label="Final date (optional)" theme={theme} value={endDate} onChangeText={setEndDate} />
-          <Button
-            title={busy ? "Saving…" : "Create event"}
-            theme={theme}
-            disabled={busy}
-            onPress={() =>
-              Alert.alert(
-                "Create this event?",
-                viewer.demo
-                  ? "This starts a new local practice event. Existing local reports are retained."
-                  : "Creates an upcoming event; it does not activate it or replace the current event.",
-                [
-                  { text: "Cancel", style: "cancel" },
-                  { text: "Create", onPress: () => void createEvent() },
-                ],
-              )
-            }
-          />
-        </Section>
-      )}
       {task === "Matches" && (
         <Section title="Add a manual match" theme={theme}>
           <Label theme={theme} muted>
@@ -455,6 +426,36 @@ export default function Admin() {
         </Section>
       )}
       <AdminTools task={task} />
+      {task === "Events" && (
+        <Fold title="Create a manual event" theme={theme}>
+          <Input label="Event name" theme={theme} value={eventName} onChangeText={setEventName} />
+          <Input
+            label="Date (YYYY-MM-DD)"
+            placeholder="2027-03-14"
+            theme={theme}
+            value={date}
+            onChangeText={setDate}
+          />
+          <Input label="Final date (optional)" theme={theme} value={endDate} onChangeText={setEndDate} />
+          <Button
+            title={busy ? "Saving…" : "Create event"}
+            theme={theme}
+            disabled={busy}
+            onPress={() =>
+              Alert.alert(
+                "Create this event?",
+                viewer.demo
+                  ? "This starts a new local practice event. Existing local reports are retained."
+                  : "Creates an upcoming event; it does not activate it or replace the current event.",
+                [
+                  { text: "Cancel", style: "cancel" },
+                  { text: "Create", onPress: () => void createEvent() },
+                ],
+              )
+            }
+          />
+        </Fold>
+      )}
     </Screen>
   );
 }

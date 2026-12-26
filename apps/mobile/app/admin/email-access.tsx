@@ -116,9 +116,11 @@ export default function EmailAccess() {
   };
   return (
     <Screen>
-      <Label theme={theme} muted>
-        Only email-access managers can use this.
-      </Label>
+      {!allowed && !message ? (
+        <Label theme={theme} muted>
+          Loading…
+        </Label>
+      ) : null}
       {!!message && (
         <Text accessibilityRole="alert" selectable style={{ color: theme.text, lineHeight: 22 }}>
           {message}

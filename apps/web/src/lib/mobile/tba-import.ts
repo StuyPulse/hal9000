@@ -4,11 +4,12 @@ import { tbaTeamRemapsSchema } from "../tba-team-remaps-schema";
 import { requireManager } from "./admin-operations";
 import { MobileError, type Actor, type MobileDatabase } from "./operations";
 
-const eventSchema = z.object({
+/** TBA sends remap_teams: null for every event without B teams. */
+export const tbaEventSchema = z.object({
   name: z.string().min(1),
   start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   end_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  remap_teams: tbaTeamRemapsSchema.optional(),
+  remap_teams: tbaTeamRemapsSchema.nullable().optional(),
 });
 const teamsSchema = z.array(
   z.object({
@@ -74,6 +75,12 @@ export async function importEvent(database: MobileDatabase, actor: Actor, input:
     ),
   );
   const failed = responses.find((result) => !result.ok);
+  if (failed?.status === 404)
+    throw new MobileError(
+      422,
+      "tba_event_unknown",
+      `The Blue Alliance has no event called ${parsed.eventKey}.`,
+    );
   if (failed)
     throw new MobileError(
       502,
@@ -83,11 +90,21 @@ export async function importEvent(database: MobileDatabase, actor: Actor, input:
   const [rawEvent, rawTeams, rawMatches, rawPractice] = await Promise.all(
     responses.map((result) => result.json()),
   );
-  const event = eventSchema.parse(rawEvent);
-  const teams = teamsSchema.parse(rawTeams);
-  const matches = z
-    .array(tbaLiveMatchSchema)
-    .parse([...z.array(z.unknown()).parse(rawMatches), ...z.array(z.unknown()).parse(rawPractice)]);
+  const payload = z
+    .object({ event: tbaEventSchema, teams: teamsSchema, matches: z.array(tbaLiveMatchSchema) })
+    .safeParse({
+      event: rawEvent,
+      teams: rawTeams,
+      matches:
+        Array.isArray(rawMatches) && Array.isArray(rawPractice) ? [...rawMatches, ...rawPractice] : null,
+    });
+  if (!payload.success)
+    throw new MobileError(
+      502,
+      "tba_unexpected_data",
+      "The Blue Alliance sent data this version can't read. Nothing was changed.",
+    );
+  const { event, teams, matches } = payload.data;
   const existing = checked(
     await database
       .from("events")

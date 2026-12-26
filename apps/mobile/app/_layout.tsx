@@ -15,9 +15,18 @@ function BackButton({ canGoBack, tint }: { canGoBack?: boolean; tint: string }) 
       accessibilityRole="button"
       accessibilityLabel={canGoBack ? "Back" : "Home"}
       onPress={() => (canGoBack && router.canGoBack() ? router.back() : router.replace("/(tabs)"))}
-      style={{ flexDirection: "row", alignItems: "center", minHeight: 48, minWidth: 48, paddingRight: 12 }}
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        minHeight: 48,
+        minWidth: 48,
+        paddingRight: 12,
+        // The arrow has its own blank space on the left; the house does not.
+        paddingLeft: canGoBack ? 0 : 10,
+        gap: canGoBack ? 0 : 6,
+      }}
     >
-      <Ionicons name={canGoBack ? "chevron-back" : "home-outline"} size={26} color={tint} />
+      <Ionicons name={canGoBack ? "chevron-back" : "home-outline"} size={canGoBack ? 26 : 20} color={tint} />
       {fontScale < 1.3 ? (
         <Text style={{ color: tint, fontSize: 17 }}>{canGoBack ? "Back" : "Home"}</Text>
       ) : null}
@@ -76,6 +85,7 @@ function Navigation() {
         <Stack.Screen name="admin" options={{ title: "Organization setup" }} />
         <Stack.Screen name="admin/email-access" options={{ title: "Email access" }} />
         <Stack.Screen name="edit-manual" options={{ title: "Correct manual match" }} />
+        <Stack.Screen name="+not-found" options={{ title: "Page not found" }} />
         <Stack.Screen name="leaderboard" options={{ title: "Leaderboard", headerBackTitle: "Back" }} />
         <Stack.Screen name="strategy/[mode]" options={{ title: "Strategy", headerBackTitle: "Back" }} />
       </Stack>

@@ -3,7 +3,7 @@ import { AppState, Pressable, View } from "react-native";
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import { Text } from "../AppText";
-import { Button, Choice, Input, Section, Status, TeamTag } from "../ui";
+import { Button, Choice, Fold, Input, Section, Status, TeamTag } from "../ui";
 import { useApp } from "../../core/context";
 import { friendlyError } from "../../core/friendly-error";
 import {
@@ -227,34 +227,36 @@ export function ManualMatchDetails({
   onCorrect: () => void;
   theme: Palette;
 }) {
+  if (editing) return <Button title="Correct match details" secondary theme={theme} onPress={onCorrect} />;
+  // The round and number were just picked and show in the header, so this stays closed unless something is missing.
   return (
-    <Section title="Match details" theme={theme}>
-      {editing ? (
-        <Button title="Correct match details" secondary theme={theme} onPress={onCorrect} />
-      ) : (
-        <>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-            {["Qualification", "Practice", "Quarterfinal", "Semifinal", "Final", "Other / exception"].map(
-              (stage) => (
-                <Choice
-                  key={stage}
-                  label={stage === "Other / exception" ? "Other" : stage}
-                  theme={theme}
-                  selected={metadata.stage === stage}
-                  onPress={() => onChange({ ...metadata, stage })}
-                />
-              ),
-            )}
-          </View>
-          <Input
-            label={metadata.stage === "Other / exception" ? "Label (optional)" : "Match number"}
-            theme={theme}
-            value={metadata.label ?? ""}
-            onChangeText={(label) => onChange({ ...metadata, label: label || null })}
-          />
-        </>
-      )}
-    </Section>
+    <Fold
+      title="Match details"
+      summary={metadata.label ? "Change" : undefined}
+      theme={theme}
+      initiallyOpen={!metadata.label && metadata.stage !== "Other / exception"}
+    >
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        {["Qualification", "Practice", "Quarterfinal", "Semifinal", "Final", "Other / exception"].map(
+          (stage) => (
+            <Choice
+              key={stage}
+              label={stage === "Other / exception" ? "Other" : stage}
+              theme={theme}
+              selected={metadata.stage === stage}
+              onPress={() => onChange({ ...metadata, stage })}
+            />
+          ),
+        )}
+      </View>
+      <Input
+        label={metadata.stage === "Other / exception" ? "Label (optional)" : "Match number"}
+        theme={theme}
+        keyboardType={metadata.stage === "Other / exception" ? "default" : "numbers-and-punctuation"}
+        value={metadata.label ?? ""}
+        onChangeText={(label) => onChange({ ...metadata, label: label || null })}
+      />
+    </Fold>
   );
 }
 

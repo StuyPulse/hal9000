@@ -99,7 +99,10 @@ export function TeamTag({
 }) {
   const s = TAG_SIZES[size],
     textScale = Math.min(useWindowDimensions().fontScale, TAG_MAX_TEXT_SCALE),
-    room = typeof style?.width === "number" ? style.width - s.pad * 2 : Infinity,
+    // Five-digit numbers can outgrow a stretched tag, so those are measured once laid out.
+    [laidOutWidth, setLaidOutWidth] = useState(Infinity),
+    measured = label.length > 4 && typeof style?.width !== "number",
+    room = (typeof style?.width === "number" ? style.width : measured ? laidOutWidth : Infinity) - s.pad * 2,
     fontSize = fitNumber(s.font, label, room, textScale),
     // Lists hold dozens of these, so the small ones are tints; solid colour marks the robot being scouted.
     solid = size === "lg" || size === "xl";
@@ -107,6 +110,7 @@ export function TeamTag({
     <View
       accessible
       accessibilityLabel={`Team ${label}${alliance ? `, ${alliance} alliance` : ""}`}
+      onLayout={measured ? (event) => setLaidOutWidth(event.nativeEvent.layout.width) : undefined}
       style={[
         {
           minHeight: s.height,

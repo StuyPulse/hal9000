@@ -18,7 +18,13 @@ import {
   TeamTag,
 } from "../../src/components/ui";
 import { eventEntries } from "../../src/core/report-overlay";
-import { compareMatches, matchLabel, nextOnField, shortMatchLabel } from "../../src/features/stats";
+import {
+  compareMatches,
+  matchLabel,
+  nextOnField,
+  reportLabel,
+  shortMatchLabel,
+} from "../../src/features/stats";
 import { openAssignments } from "../../src/core/assignments";
 import { toSendCount } from "../../src/core/sync-model";
 
@@ -31,7 +37,7 @@ export default function HomeTab() {
 }
 function Home() {
   const { wide, contentWidth, compactHeight } = useLayout();
-  const { bundle, records, theme, online, viewer, createDraft } = useApp();
+  const { bundle, records, theme, online, viewer, createDraft, firstDownload } = useApp();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const rail = useRef<ScrollView>(null);
@@ -77,12 +83,14 @@ function Home() {
           }}
         >
           <Text style={{ color: theme.text, fontSize: 20, fontWeight: "700", letterSpacing: -0.3 }}>
-            Pick your event
+            {firstDownload ? "Getting your event…" : "Pick your event"}
           </Text>
           <Label theme={theme} muted>
             It downloads the teams and matches, so scouting works without wifi.
           </Label>
-          <Button title="Choose event" theme={theme} onPress={() => router.push("/settings")} />
+          {firstDownload ? null : (
+            <Button title="Choose event" theme={theme} onPress={() => router.push("/settings")} />
+          )}
         </View>
       </Screen>
     );
@@ -567,14 +575,8 @@ function Home() {
                     <ListRow
                       key={r.entry.id}
                       theme={theme}
-                      title={
-                        r.entry.entry_type === "pre_scout"
-                          ? "Pre-scout"
-                          : r.entry.entry_type === "pit"
-                            ? "Pit"
-                            : "Match"
-                      }
-                      accessibilityLabel={`Team ${team(r.entry.team_id)?.displayNumber ?? "unknown"}, ${r.entry.entry_type === "pre_scout" ? "pre-scout" : r.entry.entry_type === "pit" ? "pit" : "match"} report, ${draft ? "draft" : r.status === "synced" ? "sent" : "saved on this device"}`}
+                      title={reportLabel(r.entry, bundle.matches)}
+                      accessibilityLabel={`Team ${team(r.entry.team_id)?.displayNumber ?? "unknown"}, ${reportLabel(r.entry, bundle.matches)}, ${draft ? "draft" : r.status === "synced" ? "sent" : "saved on this device"}`}
                       lead={
                         <TeamTag
                           label={team(r.entry.team_id)?.displayNumber ?? "?"}

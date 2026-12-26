@@ -30,6 +30,7 @@ import {
   statHeat,
   statsForTeam,
   type ReportEntry,
+  reportLabel,
 } from "./stats";
 import type { Match, NativeEntry } from "../core/types";
 
@@ -960,4 +961,22 @@ test("table shading marks strong and weak teams and leaves the middle plain", ()
   assert.equal(statHeat(0, values)?.tone, "weak");
   assert.equal(statHeat(0, values, true)?.tone, "strong");
   assert.equal(statHeat(5, [5, 5, 5]), null);
+});
+
+test("a report is named by its match, scheduled or manual, or by its kind", () => {
+  const matches = [{ id: "m1", match_number: 12, match_type: "qualification", tba_match_key: null }];
+  assert.equal(
+    reportLabel({ entry_type: "match", match_id: "m1", payload: {} }, matches),
+    "Qualification 12",
+  );
+  assert.equal(
+    reportLabel(
+      { entry_type: "match", match_id: null, payload: { manual_match: { stage: "Final", label: "2" } } },
+      matches,
+    ),
+    "Final 2",
+  );
+  assert.equal(reportLabel({ entry_type: "match", match_id: "gone", payload: {} }, matches), "Match report");
+  assert.equal(reportLabel({ entry_type: "pit", payload: {} }, matches), "Pit");
+  assert.equal(reportLabel({ entry_type: "pre_scout", payload: {} }, matches), "Pre-scout");
 });

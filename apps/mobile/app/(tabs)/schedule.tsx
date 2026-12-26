@@ -172,8 +172,8 @@ function Schedule() {
       {manual ? (
         <>
           <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 10 }}>
-            <View style={{ flex: 1, gap: 6 }}>
-              <Text style={{ color: theme.text, fontSize: 15, fontWeight: "600" }}>Round</Text>
+            <View style={{ flex: 1, gap: 6, marginVertical: 4 }}>
+              <Text style={{ color: theme.text, fontSize: 14, fontWeight: "600" }}>Round</Text>
               <Dropdown
                 theme={theme}
                 label="Round"
@@ -197,6 +197,7 @@ function Schedule() {
                 value={label}
                 onChangeText={setLabel}
                 placeholder="3 or 2–1"
+                keyboardType={stage === "Other / exception" ? "default" : "numbers-and-punctuation"}
               />
             </View>
           </View>

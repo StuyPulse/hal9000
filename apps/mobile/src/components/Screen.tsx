@@ -33,7 +33,8 @@ export function Screen({
   scrollEnabled?: boolean;
   scrollRef?: React.RefObject<unknown>;
   footer?: React.ReactNode;
-  footerInset?: boolean;
+  /** "tabs" keeps the footer clear of the floating tab bar, which counts as the bottom inset. */
+  footerInset?: boolean | "tabs";
   topInset?: boolean;
   /** A large title that scrolls with the page, for screens without a navigation bar. */
   title?: string;
@@ -95,7 +96,7 @@ export function Screen({
           paddingHorizontal: gutter,
           paddingTop: compactHeight ? 6 : 12,
           paddingBottom: footerInset
-            ? Math.max(compactHeight ? 6 : 12, insets.bottom)
+            ? Math.max(compactHeight ? 6 : 12, insets.bottom + (footerInset === "tabs" ? 10 : 0))
             : compactHeight
               ? 6
               : 12,

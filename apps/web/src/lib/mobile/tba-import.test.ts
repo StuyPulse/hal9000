@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mergeTeamRemaps } from "./tba-import";
+import { mergeTeamRemaps, tbaEventSchema } from "./tba-import";
 
 test("a TBA re-import keeps admin aliases and lets them win over TBA remaps", () => {
   const existing = { frc694: "frc694B", frc9999: "frc254C", frc1678: "frc1678A" };
@@ -28,4 +28,11 @@ test("malformed stored entries are ignored and malformed TBA payloads are reject
   });
   assert.deepEqual(mergeTeamRemaps({}, ["frc1"]), {});
   assert.throws(() => mergeTeamRemaps({ bad: "frc1" }, {}));
+});
+
+test("an ordinary TBA event, which has no team remaps, is accepted", () => {
+  const event = { name: "Finger Lakes Regional", start_date: "2026-03-11", end_date: "2026-03-14" };
+  assert.equal(tbaEventSchema.safeParse({ ...event, remap_teams: null }).success, true);
+  assert.equal(tbaEventSchema.safeParse(event).success, true);
+  assert.deepEqual(mergeTeamRemaps(null, { frc694: "frc694B" }), { frc694: "frc694B" });
 });

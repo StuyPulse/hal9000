@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Alert } from "react-native";
+import { Text } from "../../src/components/AppText";
 import { Stack } from "expo-router";
 import { useApp } from "../../src/core/context";
 import { apiRequest } from "../../src/core/mobile-api";
 import { friendlyError } from "../../src/core/friendly-error";
 import { Screen } from "../../src/components/Screen";
-import { Button, Input, Label, Row, Section } from "../../src/components/ui";
+import { Button, Card, Dropdown, Input, Label, Section } from "../../src/components/ui";
 type Member = { id: string; name: string; role: string };
 type Suspension = {
   user_id: string;
@@ -71,6 +72,10 @@ export default function SafetyAccess() {
       setSuspended(blocked.suspensions.filter((member) => !activeIds.has(member.user_id)));
     }
   };
+  // Lists load by themselves; the button below is for trying again or refreshing.
+  useEffect(() => {
+    void run(load);
+  }, [identity, online]);
   const change = (userId: string, name: string, restore: boolean) =>
     Alert.alert(
       restore ? "Restore team access?" : "Suspend team access?",
@@ -109,8 +114,8 @@ export default function SafetyAccess() {
       ) : (
         <>
           <Label theme={theme}>
-            Suspension blocks team membership without deleting accounts or scouting records. It is reversible
-            and requires a connection.
+            A suspended member can't open this team's data. Their account and reports stay, and you can undo
+            it.
           </Label>
           {viewer?.demo ? (
             <Label theme={theme}>
@@ -119,51 +124,63 @@ export default function SafetyAccess() {
           ) : null}
           {!!message ? <Label theme={theme}>{message}</Label> : null}
           <Button
-            title="Load team access"
+            title={busy ? "Loading…" : "Refresh"}
+            secondary
             theme={theme}
             disabled={busy || !online || viewer?.demo}
             onPress={() => void run(load)}
           />
           {members.length ? (
             <>
-              <Section title="Active members" theme={theme}>
-                {members
-                  .filter((member) => member.id !== viewer?.userId)
-                  .map((member) => (
-                    <Row
-                      key={member.id}
-                      title={member.name}
-                      subtitle={member.role}
-                      theme={theme}
-                      onPress={() => {
-                        if (!busy) {
-                          setTarget(member);
-                          setReason("");
-                        }
-                      }}
-                    />
-                  ))}
-                {target ? (
-                  <>
-                    <Label theme={theme}>Suspend {target.name}</Label>
-                    <Input
-                      label="Reason for suspension"
-                      theme={theme}
-                      value={reason}
-                      maxLength={500}
-                      onChangeText={setReason}
-                      editable={!busy}
-                    />
-                    <Button
-                      title="Suspend this member"
-                      theme={theme}
-                      disabled={busy || !online || !reason.trim()}
-                      onPress={() => change(target.id, target.name, false)}
-                    />
-                  </>
-                ) : null}
-              </Section>
+              {target ? (
+                <Card theme={theme}>
+                  <Text style={{ color: theme.text, fontSize: 18, fontWeight: "700" }}>
+                    Suspend {target.name}?
+                  </Text>
+                  <Input
+                    label="Reason"
+                    theme={theme}
+                    value={reason}
+                    maxLength={500}
+                    onChangeText={setReason}
+                    editable={!busy}
+                  />
+                  <Button
+                    title="Suspend this member"
+                    theme={theme}
+                    disabled={busy || !online || !reason.trim()}
+                    onPress={() => change(target.id, target.name, false)}
+                  />
+                  <Button title="Cancel" secondary theme={theme} onPress={() => setTarget(null)} />
+                </Card>
+              ) : (
+                <Dropdown
+                  theme={theme}
+                  label="Member"
+                  options={[
+                    ["", "Choose a member to suspend"],
+                    ...members
+                      .filter((member) => member.id !== viewer?.userId)
+                      .sort((a, b) => a.name.localeCompare(b.name))
+                      .map(
+                        (member) =>
+                          [member.id, `${member.name}, ${member.role.replaceAll("_", " ")}`] as const,
+                      ),
+                  ]}
+                  value=""
+                  onChange={(id) => {
+                    if (busy) return;
+                    setTarget(members.find((member) => member.id === id) ?? null);
+                    setReason("");
+                  }}
+                />
+              )}
               <Section title="Suspended members" theme={theme}>
+                {suspended.length ? null : (
+                  <Label theme={theme} muted>
+                    Nobody is suspended.
+                  </Label>
+                )}
                 {suspended.map((member) => (
                   <Section
                     key={member.user_id}
@@ -171,10 +188,10 @@ export default function SafetyAccess() {
                     theme={theme}
                   >
                     <Label theme={theme}>
-                      {member.reason} · prior role: {member.previous_role}
+                      {member.reason} (was {member.previous_role.replaceAll("_", " ")})
                     </Label>
                     <Button
-                      title="Restore prior team access"
+                      title="Restore access"
                       secondary
                       theme={theme}
                       disabled={busy || !online}

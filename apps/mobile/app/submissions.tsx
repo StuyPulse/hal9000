@@ -6,7 +6,7 @@ import { useApp } from "../src/core/context";
 import { eventEntries } from "../src/core/report-overlay";
 import { Screen } from "../src/components/Screen";
 import { Button, Dropdown, Segments, Label, List, ListRow, Status, TeamTag } from "../src/components/ui";
-import { matchLabel, manualMatchLabel } from "../src/features/stats";
+import { matchLabel, reportLabel } from "../src/features/stats";
 import type { NativeEntry } from "../src/core/types";
 /** Rows drawn at first; an event can hold hundreds of reports. */
 const PAGE = 50;
@@ -57,16 +57,7 @@ export default function Submissions() {
         a.submitted_at ?? (a as NativeEntry & { created_at?: string }).created_at ?? a.updated_at ?? "",
       ),
     );
-  const reportLabel = (entry: NativeEntry) =>
-    entry.entry_type === "match"
-      ? entry.payload.manual_match
-        ? manualMatchLabel(entry.payload.manual_match as Record<string, unknown>)
-        : bundle.matches.find((m) => m.id === entry.match_id)
-          ? matchLabel(bundle.matches.find((m) => m.id === entry.match_id)!)
-          : "Match report"
-      : entry.entry_type === "pit"
-        ? "Pit report"
-        : "Pre-scout report";
+  const labelOf = (entry: NativeEntry) => reportLabel(entry, bundle.matches);
   const scoutName = (id: string) =>
     bundle.profiles?.[id] ?? (id === viewer.userId ? viewer.displayName : "Scout");
   const teamNumber = (id: string) => bundle.teams.find((t) => t.id === id)?.displayNumber ?? "Team";
@@ -181,8 +172,8 @@ export default function Submissions() {
                 <ListRow
                   key={entry.id}
                   theme={theme}
-                  title={reportLabel(entry)}
-                  accessibilityLabel={`Team ${teamNumber(entry.team_id)}, ${reportLabel(entry)}, ${scoutName(entry.scout_user_id)}${state ? `, ${state}` : ""}`}
+                  title={labelOf(entry)}
+                  accessibilityLabel={`Team ${teamNumber(entry.team_id)}, ${labelOf(entry)}, ${scoutName(entry.scout_user_id)}${state ? `, ${state}` : ""}`}
                   detail={[
                     scoutName(entry.scout_user_id),
                     date

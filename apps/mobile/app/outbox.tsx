@@ -7,7 +7,7 @@ import { useRouter } from "expo-router";
 import { useApp } from "../src/core/context";
 import { Screen } from "../src/components/Screen";
 import { Button, GroupLabel, Label, List, ListRow, Status, TeamTag } from "../src/components/ui";
-import { matchLabel } from "../src/features/stats";
+import { reportLabel } from "../src/features/stats";
 import type { LocalSubmission } from "../src/core/types";
 import { deliveryLabel, deliveryState, qrCandidates } from "../src/core/qr-share";
 
@@ -46,11 +46,7 @@ export default function Outbox() {
   const waiting = bundle && viewer ? toSendCount(local, bundle.event.id, viewer.role) : 0;
   const pendingPhotos = photos.filter((p) => p.status !== "synced").length;
   const teamNumber = (id: string) => bundle?.teams.find((t) => t.id === id)?.displayNumber ?? "?";
-  const kind = (entry: LocalSubmission["entry"]) => {
-    if (entry.entry_type !== "match") return entry.entry_type === "pit" ? "Pit report" : "Pre-scout";
-    const match = bundle?.matches.find((m) => m.id === entry.match_id);
-    return match ? matchLabel(match) : "Match report";
-  };
+  const kind = (entry: LocalSubmission["entry"]) => reportLabel(entry, bundle?.matches ?? []);
   // A personal outbox: only this account's reports, not teammates'.
   const cloud = (bundle?.entries ?? [])
     .filter(
@@ -119,6 +115,7 @@ export default function Outbox() {
                   key={r.entry.id}
                   theme={theme}
                   title={kind(r.entry)}
+                  accessibilityLabel={`Team ${teamNumber(r.entry.team_id)}, ${kind(r.entry)}, ${state === "draft" ? "draft" : deliveryLabel[state]}`}
                   detail={r.status === "failed" ? r.error : (r.note ?? r.error)}
                   lead={
                     <TeamTag

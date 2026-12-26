@@ -4,7 +4,7 @@ import { useRouter } from "expo-router";
 import { useApp } from "../src/core/context";
 import { Screen } from "../src/components/Screen";
 import { Button, Segments, Label, List, ListRow, Section, TeamTag } from "../src/components/ui";
-import { compareMatches, matchLabel } from "../src/features/stats";
+import { compareMatches, matchLabel, reportLabel } from "../src/features/stats";
 
 export default function Search() {
   const { viewer, bundle, records, theme } = useApp(),
@@ -70,16 +70,6 @@ export default function Search() {
       </Screen>
     );
   const teamLabel = (id: string) => bundle.teams.find((t) => t.id === id)?.displayNumber ?? "?";
-  const reportTitle = (entry: { entry_type: string; match_id?: string | null }) => {
-    const match = entry.match_id ? bundle.matches.find((m) => m.id === entry.match_id) : undefined;
-    return entry.entry_type === "pit"
-      ? "Pit"
-      : entry.entry_type === "pre_scout"
-        ? "Pre-scout"
-        : match
-          ? matchLabel(match)
-          : "Match";
-  };
   const visible = filter === "All" ? ["Teams", "Matches", "Reports"] : [filter],
     count =
       filter === "Teams"
@@ -187,8 +177,8 @@ export default function Search() {
                   <ListRow
                     key={entry.id}
                     theme={theme}
-                    title={reportTitle(entry)}
-                    accessibilityLabel={`Team ${teamLabel(entry.team_id)}, ${reportTitle(entry)}`}
+                    title={reportLabel(entry, bundle.matches)}
+                    accessibilityLabel={`Team ${teamLabel(entry.team_id)}, ${reportLabel(entry, bundle.matches)}`}
                     lead={<TeamTag label={teamLabel(entry.team_id)} theme={theme} style={{ width: 80 }} />}
                     detail={`${bundle.profiles?.[entry.scout_user_id] ?? (entry.scout_user_id === viewer.userId ? viewer.displayName : "Scout")} · ${entry.status === "draft" ? "Draft" : !localStatus || localStatus === "synced" ? "Uploaded" : localStatus === "failed" ? "Not sent" : "Waiting to send"}`}
                     onPress={() => router.push(`/submission/${entry.id}` as never)}

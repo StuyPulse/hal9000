@@ -161,6 +161,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [photos, setPhotos] = useState<LocalPhoto[]>([]),
     [online, setOnline] = useState(true),
     [syncing, setSyncing] = useState(false),
+    // True only while there is no event on this device yet and one is on its way.
+    [firstDownload, setFirstDownload] = useState(false),
     [error, setErrorRaw] = useState<string | null>(null),
     [appearance, setAppearanceState] = useState<"light" | "dark" | "system">("system"),
     [systemDark, setSystemDark] = useState(Appearance.getColorScheme() === "dark");
@@ -264,6 +266,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         release = resolve;
       });
       refreshLock.current = { scope: lockScope, promise };
+      if (!eventRef.current) setFirstDownload(true);
       const epoch = eventEpoch.current;
       try {
         const fresh = await loadViewer(v.organizationId);
@@ -324,7 +327,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
         throw e;
       } finally {
-        if (refreshLock.current?.promise === promise) refreshLock.current = null;
+        if (refreshLock.current?.promise === promise) {
+          refreshLock.current = null;
+          setFirstDownload(false);
+        }
         release();
       }
     },
@@ -1285,6 +1291,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         theme,
         online,
         syncing,
+        firstDownload,
         error: online && isConnectionError(error) ? null : error,
         appearance,
         setAppearance: (v) => {

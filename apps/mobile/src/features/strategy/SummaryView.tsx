@@ -147,7 +147,7 @@ export function SummaryView({
     () => [...analysis.bundle.teams].sort((a, b) => a.number - b.number),
     [analysis.bundle.teams],
   );
-  const { large, wide, compactHeight } = useLayout();
+  const { large, wide, compactHeight, largeText } = useLayout();
 
   const layoutSwitch = (
     <Segments
@@ -344,14 +344,20 @@ export function SummaryView({
                       <View
                         key={metric.id}
                         style={{
-                          minWidth: "30%",
+                          // Even columns, so the same number sits in the same place on every card.
                           flexGrow: 1,
+                          flexBasis: largeText ? "46%" : "30%",
+                          maxWidth: largeText ? "49%" : "32%",
+                          justifyContent: "space-between",
                           padding: 8,
                           borderRadius: 10,
                           backgroundColor: background ?? theme.panel,
                         }}
                       >
-                        <Text style={{ color: theme.muted, fontSize: 12 }}>{metric.label}</Text>
+                        {/* Muted text is too faint on a colored tile. */}
+                        <Text style={{ color: background ? theme.text : theme.muted, fontSize: 12 }}>
+                          {metric.label}
+                        </Text>
                         <Text style={{ color: theme.text, fontSize: 17, fontWeight: "700" }}>
                           {metric.id === "rank" && raw === UNRANKED
                             ? "—"

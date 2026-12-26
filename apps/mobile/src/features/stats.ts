@@ -191,6 +191,18 @@ export function manualMatchLabel(manual: Record<string, unknown>) {
   return rawLabel ? `${stage || "Match"} ${rawLabel}` : stage || "Match details unavailable";
 }
 
+/** What a report is about: "Qualification 12" for a scheduled or manual match, or its kind. */
+export function reportLabel(
+  entry: { entry_type: string; match_id?: string | null; payload?: Record<string, unknown> | null },
+  matches: readonly (MatchLabelInput & { id: string })[],
+) {
+  if (entry.entry_type !== "match") return entry.entry_type === "pit" ? "Pit" : "Pre-scout";
+  const manual = entry.payload?.manual_match;
+  if (manual && typeof manual === "object") return manualMatchLabel(manual as Record<string, unknown>);
+  const match = matches.find((m) => m.id === entry.match_id);
+  return match ? matchLabel(match) : "Match report";
+}
+
 export function matchRoundOrder({
   match_type,
   tba_match_key,

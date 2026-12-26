@@ -1,47 +1,62 @@
 import React from "react";
-import { Button, Label, Row, Section } from "../../../components/ui";
+import { Button, Fold, Label, List, ListRow, Row, Status } from "../../../components/ui";
 import { activateEvent, deleteNativeEvent } from "../../../core/setup";
 import type { AdminToolsState } from "../useAdminTools";
 
 export function EventsPanel({ tools }: { tools: AdminToolsState }) {
   const { viewer, bundle, events, records, photos, theme, updatePractice, busy, confirm } = tools;
+  // Midday keeps the calendar day the same in every time zone.
+  const when = (value: string | null | undefined) =>
+    value
+      ? new Date(`${value.slice(0, 10)}T12:00:00`).toLocaleDateString([], {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+        })
+      : "No date";
+  const ordered = [...events].sort((a, b) => Number(b.status === "active") - Number(a.status === "active"));
   return (
     <>
-      <Section title="Active organization event" theme={theme}>
-        {events.map((e) => (
-          <Row
+      <List theme={theme}>
+        {ordered.map((e) => (
+          <ListRow
             key={e.id}
             theme={theme}
             title={e.name}
-            subtitle={e.status}
+            detail={when(e.starts_at)}
             tail={
-              <Button
-                secondary
-                title="Activate"
-                theme={theme}
-                disabled={busy || e.status === "active"}
-                onPress={() =>
-                  confirm(
-                    `Activate ${e.name}?`,
-                    "Every scout uses this event as the active workspace.",
-                    async () => {
-                      if (viewer.demo)
-                        await updatePractice({ ...bundle, event: { ...bundle.event, status: "active" } });
-                      else await activateEvent(viewer, e.id);
-                    },
-                    "Active event changed.",
-                  )
-                }
-              />
+              e.status === "active" ? (
+                <Status label="Active" tone="ok" theme={theme} />
+              ) : (
+                <Button
+                  secondary
+                  style={{ minHeight: 44, paddingVertical: 8, borderRadius: 22 }}
+                  title="Activate"
+                  accessibilityLabel={`Activate ${e.name}`}
+                  theme={theme}
+                  disabled={busy}
+                  onPress={() =>
+                    confirm(
+                      `Activate ${e.name}?`,
+                      "Every scout uses this event as the active workspace.",
+                      async () => {
+                        if (viewer.demo)
+                          await updatePractice({ ...bundle, event: { ...bundle.event, status: "active" } });
+                        else await activateEvent(viewer, e.id);
+                      },
+                      "Active event changed.",
+                    )
+                  }
+                />
+              )
             }
           />
         ))}
-      </Section>
+      </List>
       {!viewer.demo && (
-        <Section title="Delete unused event" theme={theme}>
+        <Fold title="Delete an unused event" theme={theme}>
           <Label theme={theme} muted>
-            Scouting submissions, local reports and photos protect an event from deletion. Deleting the
-            selected event returns this device to event setup.
+            An event with reports or photos can't be deleted.
           </Label>
           {events.map((e) => (
             <Row
@@ -52,6 +67,8 @@ export function EventsPanel({ tools }: { tools: AdminToolsState }) {
                 <Button
                   secondary
                   title="Delete"
+                  style={{ minHeight: 44, paddingVertical: 8, borderRadius: 22 }}
+                  accessibilityLabel={`Delete ${e.name}`}
                   theme={theme}
                   disabled={busy}
                   onPress={() =>
@@ -73,7 +90,7 @@ export function EventsPanel({ tools }: { tools: AdminToolsState }) {
               }
             />
           ))}
-        </Section>
+        </Fold>
       )}
     </>
   );

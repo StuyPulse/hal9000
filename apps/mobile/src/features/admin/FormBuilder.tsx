@@ -64,7 +64,7 @@ export function FormBuilder({
     }
   };
   return (
-    <Section title="Extra questions" theme={theme}>
+    <Section theme={theme}>
       <Label theme={theme} muted>
         Add your own questions to the end of a scouting form. Phones get them the next time they refresh the
         event.

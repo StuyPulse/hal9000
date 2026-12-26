@@ -469,7 +469,7 @@ Last updated 2026-10-13. Sections 1–8 preserve the initial website audit and i
 | T10 report-source picker | yes, admin-only | source grouping/validation | Combined/null or selected report supported; live RLS/write/readback untested. |
 | T11 official data | yes, server proxy + refresh | official stats/server auth | TBA read proxy supplies rank/record/OPR; unavailable production mobile API means live native feed not established. |
 | M1 event management | yes | setup models/activation SQL | Native chooser/activation/delete exist; atomic activation migration unapplied, live management untested. |
-| M2 TBA import | yes, server | authenticated import tests | Secret stays server-side; deployment and real import untested. |
+| M2 TBA import | yes, server | authenticated import tests | Secret stays server-side. December 26: a real import (2026nyro, 55 teams, 127 matches) worked from the iPhone simulator against a local server; deployed server untested. |
 | M3 manual events/teams | yes | validation/protection models | Root added synthetic Team 9999 in local practice; real event/roster writes untested. |
 | M4 manual matches/scores | yes | match/alias/score validation | Native create/edit/delete/results exist; real destructive and score flows untested. |
 | M5 rosters/generation | yes, native + server | rotation/slot protection | Preview and server generation exist; actual multi-scout assignments untested. |

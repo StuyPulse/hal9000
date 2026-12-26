@@ -61,9 +61,9 @@ export default function EditManual() {
         />
       </Section>
       <Input
-        label={stage === "Other / exception" ? "Optional match label" : "Match number"}
+        label={stage === "Other / exception" ? "Label (optional)" : "Match number"}
         theme={theme}
-        keyboardType="default"
+        keyboardType={stage === "Other / exception" ? "default" : "numbers-and-punctuation"}
         placeholder="e.g. 3 or 2–1"
         maxLength={30}
         value={label}

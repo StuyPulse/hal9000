@@ -249,35 +249,39 @@ export default function Submission() {
         !local.reviewRequired &&
         !viewer?.demo && (
           <Button
-            title={syncing ? "Syncing…" : online ? "Sync now" : "Sync when online"}
-            icon="sync"
+            title={syncing ? "Syncing…" : online ? "Sync now" : "Share by QR"}
+            icon={online ? "sync" : "qr"}
             secondary
             theme={theme}
-            disabled={syncing || !online}
-            onPress={() => void sync()}
+            disabled={syncing}
+            onPress={() => (online ? void sync() : router.push("/share-qr"))}
           />
         )}
-      {canEditReport(viewer, entry, local) && (
-        <Button
-          title={opening && !nextAssignment ? "Opening…" : "Edit report"}
-          secondary={Boolean(nextAssignment)}
-          disabled={opening}
-          theme={theme}
-          onPress={() => void edit()}
-        />
-      )}
-      {entry.status === "submitted" &&
-        Boolean(entry.payload.manual_match) &&
-        viewer &&
-        local?.origin !== "relay" &&
-        (["admin", "developer"].includes(viewer.role) || entry.scout_user_id === viewer.userId) && (
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+        {canEditReport(viewer, entry, local) && (
           <Button
-            title="Correct match details"
-            secondary
+            title={opening && !nextAssignment ? "Opening…" : "Edit report"}
+            secondary={Boolean(nextAssignment)}
+            disabled={opening}
             theme={theme}
-            onPress={() => router.push({ pathname: "/edit-manual", params: { id } })}
+            style={{ flexGrow: 1 }}
+            onPress={() => void edit()}
           />
         )}
+        {entry.status === "submitted" &&
+          Boolean(entry.payload.manual_match) &&
+          viewer &&
+          local?.origin !== "relay" &&
+          (["admin", "developer"].includes(viewer.role) || entry.scout_user_id === viewer.userId) && (
+            <Button
+              title="Correct match"
+              secondary
+              style={{ flexGrow: 1 }}
+              theme={theme}
+              onPress={() => router.push({ pathname: "/edit-manual", params: { id } })}
+            />
+          )}
+      </View>
       {reportGroups(
         entry.entry_type,
         entry.payload,

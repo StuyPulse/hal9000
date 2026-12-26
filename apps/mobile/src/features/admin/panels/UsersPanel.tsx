@@ -1,6 +1,6 @@
 import React from "react";
 import * as Crypto from "expo-crypto";
-import { Button, Dropdown, Input, Label, Section } from "../../../components/ui";
+import { Button, Dropdown, Fold, Input, Label, Section } from "../../../components/ui";
 import { serverSetupAction, setNativeRole } from "../../../core/setup";
 import { assertAssignableRole, inviteInput } from "../../../core/setup-model";
 import type { AdminToolsState } from "../useAdminTools";
@@ -26,7 +26,7 @@ export function UsersPanel({ tools }: { tools: AdminToolsState }) {
   const selectedMember = state.members.find((m) => m.id === memberId);
   return (
     <>
-      <Section title="Members and roles" theme={theme}>
+      <Section title="Change a role" theme={theme}>
         <Dropdown
           theme={theme}
           label="Member"
@@ -82,7 +82,7 @@ export function UsersPanel({ tools }: { tools: AdminToolsState }) {
           }
         />
       </Section>
-      <Section title="Invite someone" theme={theme}>
+      <Fold title="Invite someone" theme={theme}>
         <Dropdown
           theme={theme}
           label="Role for the invite"
@@ -139,7 +139,7 @@ export function UsersPanel({ tools }: { tools: AdminToolsState }) {
             )
           }
         />
-      </Section>
+      </Fold>
     </>
   );
 }

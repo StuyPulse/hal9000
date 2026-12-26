@@ -1,5 +1,5 @@
 import React from "react";
-import { Button, Input, Label, Row, Section } from "../../../components/ui";
+import { Button, Input, Label, List, ListRow } from "../../../components/ui";
 import { serverSetupAction } from "../../../core/setup";
 import { inviteInput } from "../../../core/setup-model";
 import type { AdminToolsState } from "../useAdminTools";
@@ -7,7 +7,7 @@ import type { AdminToolsState } from "../useAdminTools";
 export function EmailAccessPanel({ tools }: { tools: AdminToolsState }) {
   const { viewer, theme, state, busy, email, setEmail, persist, run } = tools;
   return (
-    <Section title="Authorized emails" theme={theme}>
+    <>
       {!state.canManageEmailAccess ? (
         <Label theme={theme}>Only email-access managers can change this list.</Label>
       ) : (
@@ -36,11 +36,13 @@ export function EmailAccessPanel({ tools }: { tools: AdminToolsState }) {
               }, "Email has access. No invitation sent.")
             }
           />
-          {state.emails.map((e) => (
-            <Row key={e} title={e} theme={theme} />
-          ))}
+          <List theme={theme}>
+            {state.emails.map((e) => (
+              <ListRow key={e} title={e} theme={theme} />
+            ))}
+          </List>
         </>
       )}
-    </Section>
+    </>
   );
 }

@@ -18,6 +18,7 @@ export type Event = {
   name: string;
   event_key: string;
   status: string;
+  starts_at?: string | null;
   is_manual?: boolean;
 };
 export type Match = {
@@ -178,6 +179,8 @@ export type FeatureContext = {
   theme: Palette;
   online: boolean;
   syncing: boolean;
+  /** No event is on this device yet and one is downloading. */
+  firstDownload: boolean;
   error: string | null;
   createDraft: (
     kind: EntryKind,

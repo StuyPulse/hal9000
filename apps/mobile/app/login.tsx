@@ -100,6 +100,17 @@ export default function Login() {
       onPress={() => void login()}
     />
   );
+  const textAction = (label: string, onPress: () => void, disabled = Boolean(busy)) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      disabled={disabled}
+      onPress={onPress}
+      style={{ minHeight: 48, paddingHorizontal: 4, justifyContent: "center", opacity: disabled ? 0.45 : 1 }}
+    >
+      <Text style={{ color: theme.text, fontSize: 16, fontWeight: "600" }}>{label}</Text>
+    </Pressable>
+  );
   const link = (url: string, label: string) => (
     <Pressable
       accessibilityRole="link"
@@ -188,29 +199,6 @@ export default function Login() {
           Sign-in isn't configured in this build.
         </Label>
       )}
-      <View style={{ flexDirection: largeText ? "column" : "row", gap: 8 }}>
-        {!register && (
-          <Button
-            title="Forgot password?"
-            theme={theme}
-            secondary
-            style={{ flex: 1 }}
-            disabled={Boolean(busy) || !configured}
-            onPress={() => router.push({ pathname: "/auth/request-reset", params: { email } })}
-          />
-        )}
-        <Button
-          title={register ? "I have an account" : "Create account"}
-          theme={theme}
-          secondary
-          style={{ flex: 1 }}
-          disabled={Boolean(busy)}
-          onPress={() => {
-            setRegister(!register);
-            setMessage("");
-          }}
-        />
-      </View>
       <Button
         title={busy === "Opening Google…" ? busy : "Continue with Google"}
         theme={theme}
@@ -225,18 +213,35 @@ export default function Login() {
           })
         }
       />
-      <Button
-        title="Try local practice"
-        theme={theme}
-        secondary
-        disabled={Boolean(busy)}
-        onPress={() =>
-          void run("Opening practice…", async () => {
-            await startDemo();
-            router.replace("/(tabs)");
-          })
-        }
-      />
+      <View
+        style={{
+          flexDirection: largeText ? "column" : "row",
+          alignItems: "center",
+          justifyContent: register || largeText ? "center" : "space-between",
+        }}
+      >
+        {!register &&
+          textAction(
+            "Forgot password?",
+            () => router.push({ pathname: "/auth/request-reset", params: { email } }),
+            Boolean(busy) || !configured,
+          )}
+        {textAction(register ? "I have an account" : "Create account", () => {
+          setRegister(!register);
+          setMessage("");
+        })}
+      </View>
+      <View style={{ alignItems: "center", marginTop: 16, gap: 4 }}>
+        <Text style={{ color: theme.muted, fontSize: 15 }}>Just looking around?</Text>
+        {textAction(
+          "Try local practice",
+          () =>
+            void run("Opening practice…", async () => {
+              await startDemo();
+              router.replace("/(tabs)");
+            }),
+        )}
+      </View>
       <View style={{ flexDirection: "row", gap: 20, justifyContent: "center" }}>
         {link("https://hal9000.stuypulse.com/terms", "Terms")}
         {link("https://hal9000.stuypulse.com/privacy", "Privacy")}
