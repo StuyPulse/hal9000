@@ -4,6 +4,7 @@ import {
   Pressable,
   StyleSheet,
   View,
+  useWindowDimensions,
   type TextInputProps,
   type ViewStyle,
   type ColorValue,
@@ -63,6 +64,18 @@ const TAG_SIZES = {
   xl: { font: 60, height: 78, pad: 16, width: 112 },
 } as const;
 
+/** Width of one digit in the display font, letter spacing included, as a share of the font size. */
+const DISPLAY_DIGIT_WIDTH = 0.5;
+
+/**
+ * The largest size, up to `size`, at which a display-font number fits in `room`. Use this instead of
+ * adjustsFontSizeToFit, which sometimes measures before layout on iOS and leaves the digits tiny.
+ */
+export const fitNumber = (size: number, text: string, room: number, textScale: number) =>
+  Math.min(size, room / (Math.max(text.length, 1) * DISPLAY_DIGIT_WIDTH * textScale));
+
+const TAG_MAX_TEXT_SCALE = 1.4;
+
 /** A team number drawn as a padded bumper. Colour only when the team is on that alliance. */
 export function TeamTag({
   label,
@@ -77,9 +90,10 @@ export function TeamTag({
   theme: Palette;
   style?: ViewStyle;
 }) {
-  // Shrink-to-fit only where the plate cannot grow; on a growing plate iOS can measure too early and leave tiny digits.
   const s = TAG_SIZES[size],
-    fit = size === "sm" || style?.width !== undefined;
+    textScale = Math.min(useWindowDimensions().fontScale, TAG_MAX_TEXT_SCALE),
+    room = typeof style?.width === "number" ? style.width - s.pad * 2 : Infinity,
+    fontSize = fitNumber(s.font, label, room, textScale);
   return (
     <View
       accessible
@@ -102,19 +116,17 @@ export function TeamTag({
       ]}
     >
       <Text
-        maxFontSizeMultiplier={1.4}
+        maxFontSizeMultiplier={TAG_MAX_TEXT_SCALE}
         numberOfLines={1}
-        adjustsFontSizeToFit={fit}
-        minimumFontScale={0.7}
         style={{
           color: "#fff",
-          fontSize: s.font,
-          lineHeight: Math.round(s.font * 1.05),
+          fontSize,
+          lineHeight: Math.round(fontSize * 1.05),
           fontFamily: DISPLAY,
           fontVariant: ["tabular-nums"],
           letterSpacing: 0.3,
           includeFontPadding: false,
-          transform: [{ translateY: Platform.OS === "ios" ? Math.round(s.font * 0.08) : 0 }],
+          transform: [{ translateY: Platform.OS === "ios" ? Math.round(fontSize * 0.08) : 0 }],
         }}
       >
         {label}

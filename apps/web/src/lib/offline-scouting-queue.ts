@@ -3,6 +3,7 @@
 import { createClient } from "@/lib/supabase/client";
 import type { QrReport } from "@wildcard/shared/src/qr-batch";
 import { canonicalJson } from "@wildcard/shared/src/relay-contract";
+import { reportConnection } from "./connection";
 import {
   flushQueue,
   isSameQueuedVersion,
@@ -32,6 +33,9 @@ const receiptStoreName = "qr-receipts";
 const queueChangedEvent = "hal9000:offline-queue-changed";
 const lastSyncKey = "hal9000:last-successful-sync";
 const uploadTimeoutMs = 8_000;
+const sessionTimeoutMs = 10_000;
+/** How long a scout waits before the saved copy is good enough to move on. */
+const saveWaitMs = 5_000;
 const readBackTimeoutMs = 5_000;
 
 type UploadAttempt = {
@@ -92,13 +96,14 @@ export async function listQueuedScoutingEntries() {
   return entries.sort((left, right) => right.queued_at.localeCompare(left.queued_at));
 }
 
-export async function queueScoutingEntry(entry: Omit<QueuedScoutingEntry, "queued_at">) {
+async function putQueuedEntry(entry: Omit<QueuedScoutingEntry, "queued_at">) {
+  const queuedAt = new Date().toISOString();
   const database = await openDatabase();
   const transaction = database.transaction(storeName, "readwrite");
-  transaction.objectStore(storeName).put({ ...entry, queued_at: new Date().toISOString() });
+  transaction.objectStore(storeName).put({ ...entry, queued_at: queuedAt });
   await transactionDone(transaction);
   database.close();
-  notifyQueueChanged();
+  return queuedAt;
 }
 
 export async function getQueuedScoutingEntry(id: string) {
@@ -167,12 +172,28 @@ async function entryWasStored(supabase: any, entry: Omit<QueuedScoutingEntry, "q
   }
 }
 
+/** Without a usable sign-in the client would quietly send the report as a signed-out visitor, and the
+ * server's refusal would look like a problem with the report. */
+async function checkSignIn(supabase: any): Promise<UploadAttempt | null> {
+  const result = await Promise.race([
+    supabase.auth.getSession(),
+    new Promise<null>((resolve) => window.setTimeout(resolve, sessionTimeoutMs, null)),
+  ]);
+  if (!result) return { error: "Sign-in check timed out", timedOut: true, transient: true };
+  if (result.data?.session) return null;
+  if (result.error?.name === "AuthRetryableFetchError")
+    return { error: getErrorMessage(result.error), timedOut: false, transient: true };
+  return { error: "your sign-in ended; sign in again", timedOut: false, transient: false };
+}
+
 async function upsertScoutingEntry(
   supabase: any,
   entry: Omit<QueuedScoutingEntry, "queued_at">,
 ): Promise<UploadAttempt> {
   const controller = new AbortController();
   let timedOut = false;
+  const signIn = await checkSignIn(supabase);
+  if (signIn) return signIn;
   const timeout = window.setTimeout(() => {
     timedOut = true;
     controller.abort();
@@ -207,7 +228,7 @@ async function failedUpload(
 function syncFailureMessage(attempt: UploadAttempt) {
   if (attempt.timedOut) return "Upload timed out. Check the connection and retry.";
   if (attempt.transient) return "Could not reach the server. Check the connection and retry.";
-  return `The server refused a report (${attempt.error ?? "unknown error"}). It remains saved on this device.`;
+  return `The server refused a report (${attempt.error ?? "unknown error"}). It stays saved on this device.`;
 }
 
 let activeSync: Promise<QueuedSyncResult> | null = null;
@@ -236,6 +257,7 @@ async function runQueuedSync(): Promise<QueuedSyncResult> {
     entries,
     async ({ queued_at: _queuedAt, ...entry }) => {
       const attempt = await upsertScoutingEntry(supabase, entry);
+      reportConnection(!attempt.transient);
       if (attempt.error) failureMessage ??= syncFailureMessage(attempt);
       return { error: attempt.error, transient: attempt.transient };
     },
@@ -245,14 +267,37 @@ async function runQueuedSync(): Promise<QueuedSyncResult> {
   return { synced: result.synced, failed: result.failed, pending: result.pending, failureMessage };
 }
 
-/** A captive portal can leave fetch pending even though navigator.onLine says
- * true. Prefer the local queue over keeping a scout-facing form disabled. */
-export async function tryUpsertScoutingEntry(entry: Omit<QueuedScoutingEntry, "queued_at">) {
-  if (!navigator.onLine) return { error: null as string | null, shouldQueue: true };
-  const supabase: any = createClient();
-  const attempt = await upsertScoutingEntry(supabase, entry);
-  if (attempt.transient) return { error: null as string | null, shouldQueue: true };
-  return { error: attempt.error, shouldQueue: false };
+export type SaveResult = { outcome: "uploaded" | "queued" | "refused"; error: string | null };
+
+/** Saves on this device before any request, so closing the page, a dead battery or bad Wi-Fi can't lose
+ * the report. The copy is removed once the server has it. A slow upload is left to finish on its own
+ * while the scout moves on; sending the same ID twice is safe. */
+export async function saveScoutingEntry(entry: Omit<QueuedScoutingEntry, "queued_at">): Promise<SaveResult> {
+  // Private browsing can block storage; the upload is then the only copy, so wait for it.
+  const queuedAt = await putQueuedEntry(entry).catch(() => null);
+  if (!navigator.onLine) {
+    if (!queuedAt) throw new Error("this browser can't store reports and there is no connection");
+    notifyQueueChanged();
+    return { outcome: "queued", error: null };
+  }
+  const upload = upsertScoutingEntry(createClient(), entry).then(async (attempt) => {
+    reportConnection(!attempt.transient);
+    // A failed cleanup only means the queue sends the same ID again later.
+    if (!attempt.error && queuedAt)
+      await removeQueuedScoutingEntry(entry.id, queuedAt).catch(() => undefined);
+    return attempt;
+  });
+  const attempt = queuedAt
+    ? await Promise.race([
+        upload,
+        new Promise<null>((resolve) => window.setTimeout(resolve, saveWaitMs, null)),
+      ])
+    : await upload;
+  if (attempt && !attempt.error) return { outcome: "uploaded", error: null };
+  if (!queuedAt) throw new Error(attempt?.error ?? "the upload failed");
+  notifyQueueChanged();
+  if (attempt && !attempt.transient) return { outcome: "refused", error: syncFailureMessage(attempt) };
+  return { outcome: "queued", error: null };
 }
 
 export function onOfflineQueueChanged(listener: () => void) {

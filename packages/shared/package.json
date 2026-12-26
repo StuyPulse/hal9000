@@ -5,8 +5,8 @@
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "dependencies": {
-    "zod": "4.4.3",
-    "fflate": "0.8.2",
+    "zod": "4.6.7",
+    "fflate": "0.8.4",
     "@noble/hashes": "2.4.0"
   }
 }

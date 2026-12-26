@@ -122,6 +122,7 @@ export default async function Dashboard() {
   const scoutHref = (assignment: any) => `/scout/match/${assignment.matches?.id}?assignment=${assignment.id}`;
   const offline = offlineGroups(
     queue.map((assignment) => ({ id: assignment.id, matchId: assignment.matches?.id })),
+    activeEvent?.event_key,
   );
   const next = queue[0];
   const nextAlliance = next ? allianceOf(next) : null;

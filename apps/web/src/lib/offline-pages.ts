@@ -17,8 +17,18 @@ export type OfflineReadiness = {
 };
 
 /** The pages a scout needs with no connection. Assigned matches come in match order, soonest first. */
-export function offlineGroups(assignments: { id: string; matchId: string }[]): OfflineGroup[] {
+export function offlineGroups(
+  assignments: { id: string; matchId: string }[],
+  eventKey?: string | null,
+): OfflineGroup[] {
   return [
+    {
+      label: "Home, schedule and teams",
+      paths: [
+        "/dashboard",
+        ...(eventKey ? [`/events/${eventKey}/matches`, `/events/${eventKey}/teams`] : []),
+      ],
+    },
     { label: "Match list and QR sharing", paths: ["/scout/match", "/scout/offline", "/scout/qr"] },
     {
       label: "Your assigned matches",

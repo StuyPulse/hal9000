@@ -10,11 +10,11 @@ import {
 } from "@wildcard/shared/src/seasons";
 import { AppSelect } from "@/components/app-select";
 import { SearchableTeamSelect, type TeamOption } from "@/components/searchable-team-select";
+import { needsConnection } from "@/lib/connection";
 import {
   getQueuedScoutingEntry,
-  queueScoutingEntry,
   removeQueuedScoutingEntry,
-  tryUpsertScoutingEntry,
+  saveScoutingEntry,
 } from "@/lib/offline-scouting-queue";
 import { updateMatchScoutingEntry } from "@/app/scout/match/[matchId]/actions";
 import { chooseMatchEntryId, matchEntryStorageKey } from "@/app/scout/match/[matchId]/entry-key";
@@ -270,21 +270,22 @@ export function useMatchReport(props: MatchFormBodyProps, formVersion: number) {
     };
     let navigate = false;
     try {
-      const { error, shouldQueue } = editingEntryId
+      const { error, outcome } = editingEntryId
         ? {
             error:
               (
-                await updateMatchScoutingEntry({
-                  entryId: editingEntryId,
-                  payload,
-                  ...(manualMatch ? { teamId, matchId: linkedMatchId } : {}),
-                })
+                await needsConnection(
+                  updateMatchScoutingEntry({
+                    entryId: editingEntryId,
+                    payload,
+                    ...(manualMatch ? { teamId, matchId: linkedMatchId } : {}),
+                  }),
+                )
               ).error ?? null,
-            shouldQueue: false,
+            outcome: "uploaded" as const,
           }
-        : await tryUpsertScoutingEntry(entry);
-      if (shouldQueue) {
-        await queueScoutingEntry(entry);
+        : await saveScoutingEntry(entry);
+      if (outcome === "queued") {
         if (finalize) {
           setSubmitted(true);
           writeStoredId(storageKey, null);
@@ -301,15 +302,10 @@ export function useMatchReport(props: MatchFormBodyProps, formVersion: number) {
         setMessageIsError(true);
         return;
       }
-      // The report is on the server. A failed cleanup of an older local copy
-      // only means the queue re-sends the same ID later, which is safe.
+      // An older copy still waiting on this device must not overwrite the edit later.
+      if (editingEntryId) await removeQueuedScoutingEntry(entryId).catch(() => undefined);
       // The database completes the matching assignment on submitted match reports.
       // That also covers reports opened from the scheduled-match picker.
-      try {
-        await removeQueuedScoutingEntry(entryId);
-      } catch {
-        /* non-fatal */
-      }
       if (finalize) {
         setSubmitted(true);
         writeStoredId(storageKey, null);

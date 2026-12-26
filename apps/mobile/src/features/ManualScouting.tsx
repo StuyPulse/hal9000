@@ -70,6 +70,8 @@ export function ManualScoutingScreen({ kind, entryId }: { kind: ManualKind; entr
   const [saveError, setSaveError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [drawing, setDrawing] = useState(false);
+  // Kept here because the canvas is rebuilt when the first line creates the draft.
+  const [drawingOn, setDrawingOn] = useState(false);
   const [photoTeamId, setPhotoTeamId] = useState<string | null>(null);
   const [photoMessage, setPhotoMessage] = useState<{ text: string; error: boolean } | null>(null);
 
@@ -94,6 +96,7 @@ export function ManualScoutingScreen({ kind, entryId }: { kind: ManualKind; entr
     recordIdRef.current = record.entry.id;
     creating.current = Promise.resolve(record.entry.id);
     setRecordId(record.entry.id);
+    setDrawingOn(false);
     setTeamId(record.entry.team_id);
     setPhotoTeamId(record.entry.team_id);
     setFields(split.fields);
@@ -333,6 +336,7 @@ export function ManualScoutingScreen({ kind, entryId }: { kind: ManualKind; entr
     loadedEntry.current = null;
     basePayload.current = {};
     setRecordId(null);
+    setDrawingOn(false);
     setTeamId(null);
     setFields({});
     setExtras({});
@@ -607,6 +611,8 @@ export function ManualScoutingScreen({ kind, entryId }: { kind: ManualKind; entr
               theme={theme}
               value={fields[field.id] ?? ""}
               fieldArt={fieldArt}
+              drawingOn={drawingOn}
+              onDrawingOnChange={setDrawingOn}
               onDrawingChange={setDrawing}
               onChange={(svg) => setField(field.id, svg)}
             />

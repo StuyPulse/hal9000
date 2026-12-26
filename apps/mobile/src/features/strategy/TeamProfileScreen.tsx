@@ -7,7 +7,7 @@ import {
   summarizeExtraAnswers,
 } from "@wildcard/shared/src/seasons";
 import React, { useState } from "react";
-import { Linking, Pressable, ScrollView, View } from "react-native";
+import { Linking, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 import { shortDateTime } from "../../core/format-date";
 import { Text } from "../../components/AppText";
 import { useRouter } from "expo-router";
@@ -15,7 +15,7 @@ import type { NativeEntry } from "../../core/types";
 import { type ScoredMatch, Badge, Notice, Screen, useFeatureApp } from "../common";
 import { eventEntries } from "../../core/report-overlay";
 import { MetricChart } from "../MetricChart";
-import { Button, Card, Choice, DISPLAY_BOLD, Section, TeamTag } from "../../components/ui";
+import { Button, Card, Choice, DISPLAY_BOLD, Section, TeamTag, fitNumber } from "../../components/ui";
 import { useLayout } from "../../components/layout";
 import {
   breakageIssues,
@@ -39,6 +39,7 @@ import { PayloadList } from "./PayloadList";
 
 export function TeamProfileScreen({ teamId }: { teamId: string }) {
   const { wide } = useLayout();
+  const { width, fontScale } = useWindowDimensions();
   const app = useFeatureApp();
   const { theme } = app;
   const router = useRouter();
@@ -233,6 +234,8 @@ export function TeamProfileScreen({ teamId }: { teamId: string }) {
     ).map((entry) => entry.payload),
   );
   const headlines = cards.filter((card) => card.headline);
+  // Screen edges and card padding are 16 on each side.
+  const headlineRoom = (width - 32) / Math.max(headlines.length, 1) - 32;
   const facts: { label: string; value: string; detail: string }[] = [
     ...cards.filter((card) => !card.headline),
     {
@@ -315,10 +318,9 @@ export function TeamProfileScreen({ teamId }: { teamId: string }) {
               <Text style={{ color: theme.muted, fontSize: 14, fontWeight: "600" }}>{card.label}</Text>
               <Text
                 numberOfLines={1}
-                adjustsFontSizeToFit
                 style={{
                   color: card.warn ? theme.warning : theme.text,
-                  fontSize: 52,
+                  fontSize: fitNumber(52, card.value, headlineRoom, fontScale),
                   lineHeight: 58,
                   fontFamily: DISPLAY_BOLD,
                 }}

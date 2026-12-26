@@ -1,7 +1,7 @@
 import { DRIVETRAINS, seasonForEvent } from "@wildcard/shared/src/seasons";
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from "react";
 import { Appearance, AppState } from "react-native";
-import NetInfo from "@react-native-community/netinfo";
+import { NetInfo } from "./reachability";
 import * as Crypto from "expo-crypto";
 import { client, requireClient } from "./client";
 import {

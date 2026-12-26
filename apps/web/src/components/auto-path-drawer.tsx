@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from "react";
 
 type Point = { x: number; y: number };
 type Stroke = { color: string; points: Point[] };
@@ -114,11 +114,16 @@ export function AutoPathDrawer({
     };
   }
   function begin(event: PointerEvent<HTMLCanvasElement>) {
+    // A thumb scrolling down the form must not draw. On touch, a tap opens the full-screen view to draw in.
+    if (event.pointerType === "touch" && !expanded) return;
     if (strokesRef.current.length >= maxStrokes) return;
     event.preventDefault();
     drawing.current = true;
     event.currentTarget.setPointerCapture(event.pointerId);
     replaceStrokes([...strokesRef.current, { color, points: [point(event)] }]);
+  }
+  function openOnTap(event: MouseEvent<HTMLCanvasElement>) {
+    if ((event.nativeEvent as globalThis.PointerEvent).pointerType === "touch") setExpanded(true);
   }
   function move(event: PointerEvent<HTMLCanvasElement>) {
     if (!drawing.current) return;
@@ -192,6 +197,7 @@ export function AutoPathDrawer({
           </button>
         </div>
       </div>
+      {!expanded && <p className="auto-path-hint">Tap the field to draw</p>}
       <canvas
         ref={canvasRef}
         width={width}
@@ -201,6 +207,7 @@ export function AutoPathDrawer({
         style={{ backgroundImage: `url("/${fieldArt.file}")` }}
         aria-label="Draw autonomous routes over the field"
         onContextMenu={(event) => event.preventDefault()}
+        onClick={openOnTap}
         onPointerDown={begin}
         onPointerMove={move}
         onPointerUp={end}

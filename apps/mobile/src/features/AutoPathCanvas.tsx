@@ -31,12 +31,18 @@ export function AutoPathCanvas({
   theme,
   value,
   onChange,
+  drawingOn,
+  onDrawingOnChange,
   onDrawingChange,
   fieldArt,
 }: {
   theme: Palette;
   value: string;
   onChange: (svg: string) => void;
+  /** Off until the picture is tapped: otherwise a thumb scrolling down the form draws a line across it. */
+  drawingOn: boolean;
+  onDrawingOnChange: (on: boolean) => void;
+  /** True while a finger is down. */
   onDrawingChange?: (drawing: boolean) => void;
   fieldArt?: ImageSourcePropType;
 }) {
@@ -71,6 +77,7 @@ export function AutoPathCanvas({
   const pan = useMemo(
     () =>
       Gesture.Pan()
+        .enabled(drawingOn)
         .runOnJS(true)
         .minDistance(0)
         // Hold the screen's scroll view back while a finger is on the canvas.
@@ -90,7 +97,7 @@ export function AutoPathCanvas({
         })
         .onFinalize(() => finish()),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
+    [drawingOn],
   );
 
   function finish() {
@@ -148,7 +155,7 @@ export function AutoPathCanvas({
         <GestureHandlerRootView style={{ width: size.width, maxWidth: "100%" }}>
           <GestureDetector gesture={pan}>
             <View
-              accessible
+              accessible={drawingOn}
               accessibilityLabel={`Autonomous path drawing area. ${usable.length} of ${MAX_STROKES} routes drawn. Draw with one finger.`}
               style={{
                 width: "100%",
@@ -203,9 +210,11 @@ export function AutoPathCanvas({
                   />
                 ))}
               </Svg>
-              {!usable.length ? (
-                <View
-                  pointerEvents="none"
+              {!drawingOn ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={usable.length ? "Draw more routes" : "Draw autonomous routes"}
+                  onPress={() => onDrawingOnChange(true)}
                   style={{
                     position: "absolute",
                     top: 0,
@@ -213,11 +222,25 @@ export function AutoPathCanvas({
                     right: 0,
                     bottom: 0,
                     alignItems: "center",
-                    justifyContent: "center",
+                    justifyContent: usable.length ? "flex-end" : "center",
+                    padding: 8,
                   }}
                 >
-                  <Text style={{ color: theme.muted, fontSize: 14 }}>Draw each autonomous route here</Text>
-                </View>
+                  <Text
+                    style={{
+                      color: "#fff",
+                      backgroundColor: "rgba(12,15,20,.82)",
+                      borderRadius: 10,
+                      overflow: "hidden",
+                      paddingHorizontal: 12,
+                      paddingVertical: 6,
+                      fontSize: 15,
+                      fontWeight: "600",
+                    }}
+                  >
+                    {usable.length ? "Tap to draw more" : "Tap to draw routes"}
+                  </Text>
+                </Pressable>
               ) : null}
             </View>
           </GestureDetector>
@@ -227,7 +250,7 @@ export function AutoPathCanvas({
         <Button
           theme={theme}
           secondary
-          title="Undo stroke"
+          title="Undo"
           icon="undo"
           disabled={!strokes.length}
           onPress={() => commit(strokesRef.current.slice(0, -1), true)}
@@ -236,11 +259,14 @@ export function AutoPathCanvas({
         <Button
           theme={theme}
           secondary
-          title="Clear all"
+          title="Clear"
           disabled={!strokes.length}
           onPress={() => commit([], true)}
           style={{ flex: 1 }}
         />
+        {drawingOn ? (
+          <Button theme={theme} title="Done" onPress={() => onDrawingOnChange(false)} style={{ flex: 1 }} />
+        ) : null}
       </View>
     </View>
   );

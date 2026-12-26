@@ -8,7 +8,7 @@ export function SignOutButton() {
   const router = useRouter();
   async function signOut() {
     navigator.serviceWorker?.controller?.postMessage({ type: "hal9000:clear-private-caches" });
-    await createClient().auth.signOut();
+    await createClient().auth.signOut({ scope: "local" });
     router.replace("/auth/login");
     router.refresh();
   }

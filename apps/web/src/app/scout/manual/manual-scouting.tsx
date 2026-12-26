@@ -13,11 +13,8 @@ import {
 import { useRouter } from "next/navigation";
 import { ExtraQuestions } from "@/components/scouting-blocks/extra-questions";
 import { SearchableTeamSelect } from "@/components/searchable-team-select";
-import {
-  queueScoutingEntry,
-  removeQueuedScoutingEntry,
-  tryUpsertScoutingEntry,
-} from "@/lib/offline-scouting-queue";
+import { needsConnection } from "@/lib/connection";
+import { removeQueuedScoutingEntry, saveScoutingEntry } from "@/lib/offline-scouting-queue";
 import { updateManualScoutingEntry } from "./actions";
 import { ManualFields, type ManualPayload } from "./manual-fields";
 
@@ -110,20 +107,21 @@ export function ManualScouting({
     };
     setSaving(true);
     try {
-      const { error, shouldQueue } = editingEntryId
+      const { error, outcome } = editingEntryId
         ? {
             error: (
-              await updateManualScoutingEntry({
-                entryId: editingEntryId,
-                entryType: type,
-                payload: fullPayload,
-              })
+              await needsConnection(
+                updateManualScoutingEntry({
+                  entryId: editingEntryId,
+                  entryType: type,
+                  payload: fullPayload,
+                }),
+              )
             ).error,
-            shouldQueue: false,
+            outcome: "uploaded" as const,
           }
-        : await tryUpsertScoutingEntry(entry);
-      if (shouldQueue) {
-        await queueScoutingEntry(entry);
+        : await saveScoutingEntry(entry);
+      if (outcome === "queued") {
         setMessageIsError(false);
         if (!editingEntryId)
           return resetForNewReport(
@@ -134,12 +132,8 @@ export function ManualScouting({
         );
       }
       if (error) return setMessage(error);
-      // The report is on the server; an older local copy re-sending the same ID later is harmless.
-      try {
-        await removeQueuedScoutingEntry(entryId);
-      } catch {
-        /* non-fatal */
-      }
+      // An older copy still waiting on this device must not overwrite the edit later.
+      if (editingEntryId) await removeQueuedScoutingEntry(entryId).catch(() => undefined);
       setMessageIsError(false);
       if (type === "pit" && !editingEntryId)
         return resetForNewReport("Pit scouting saved. Start a new report when you are ready.");

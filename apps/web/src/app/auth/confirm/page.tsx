@@ -33,7 +33,7 @@ export default function ConfirmPage() {
       setStatus("Checking account access…");
       const { ok } = await verifyConfirmedSession().catch(() => ({ ok: false }));
       if (!ok) {
-        await supabase.auth.signOut();
+        await supabase.auth.signOut({ scope: "local" });
         return window.location.replace("/auth/login?error=unauthorized_account");
       }
       window.location.replace(confirmDestination(link.type));

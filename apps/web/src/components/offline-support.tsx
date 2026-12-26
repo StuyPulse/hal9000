@@ -1,8 +1,8 @@
 "use client";
 
 import { CloudOff, RefreshCw, X } from "lucide-react";
-import { useOffline } from "next/offline";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useIsOffline } from "@/lib/connection";
 import {
   listQueuedScoutingEntries,
   onOfflineQueueChanged,
@@ -10,7 +10,7 @@ import {
 } from "@/lib/offline-scouting-queue";
 
 export function OfflineSupport() {
-  const offline = useOffline();
+  const offline = useIsOffline();
   const [pending, setPending] = useState(0);
   const pendingRef = useRef(0);
   const [syncing, setSyncing] = useState(false);

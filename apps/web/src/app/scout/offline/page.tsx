@@ -26,7 +26,7 @@ export default async function OfflineSyncPage() {
   return (
     <AppShell active="Saved on device">
       <PageHeader title="Saved on device" eyebrow="Offline scouting" />
-      <OfflineReadinessPanel groups={offlineGroups(assignments)} />
+      <OfflineReadinessPanel groups={offlineGroups(assignments, viewer?.activeEvent?.event_key)} />
       <OfflineQueuePanel />
     </AppShell>
   );

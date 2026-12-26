@@ -29,6 +29,9 @@ self.addEventListener("activate", (event) => {
 const NETWORK_WAIT_MS = 4000;
 // With no saved copy, a slow but working server is still the best answer, so wait longer before giving up.
 const NETWORK_GIVE_UP_MS = 25000;
+// After one failure, open saved pages at once for a while instead of making every tap wait again.
+const ASSUME_OFFLINE_MS = 10000;
+let offlineUntil = 0;
 const OFFLINE_PAGE = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Offline | HAL9000</title><style>:root{color-scheme:light dark}body{font:16px/1.5 system-ui;margin:0;padding:24px;background:#eceef1;color:#14171c}a{display:block;margin:10px 0;padding:14px 16px;border-radius:12px;background:#fff;color:inherit;font-weight:700;text-decoration:none}@media (prefers-color-scheme:dark){body{background:#121418;color:#f2f4f7}a{background:#1c1f25}}</style><h1 style="font-size:24px;margin:0 0 8px">This page isn't saved on this device</h1><p>Reports you already saved are safe. Open a page you have used before, or check the connection.</p><a href="/scout/offline">Saved reports</a><a href="/scout/qr">Share by QR</a><a href="/scout/match">Match scouting</a><a href="/dashboard">Assignments</a>`;
 
 function isOfflineRoute(url) {
@@ -43,7 +46,19 @@ function isOfflineRoute(url) {
 function fetchWithin(request, milliseconds) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), milliseconds);
-  return fetch(request, { signal: controller.signal }).finally(() => clearTimeout(timer));
+  return fetch(request, { signal: controller.signal })
+    .then(
+      (response) => {
+        offlineUntil = 0;
+        return response;
+      },
+      (error) => {
+        // The page itself cancels requests it no longer needs; that says nothing about the connection.
+        if (!request.signal.aborted) offlineUntil = Date.now() + ASSUME_OFFLINE_MS;
+        throw error;
+      },
+    )
+    .finally(() => clearTimeout(timer));
 }
 
 /** Forms are for one robot, so their saved copies must match the whole URL, query included. */
@@ -87,12 +102,17 @@ async function navigate(event) {
   });
   // Keep saving the fresh copy even if the saved one is shown first.
   event.waitUntil(network.catch(() => undefined));
+  const assumeOffline = Date.now() < offlineUntil;
+  if (assumeOffline) {
+    const known = (await savedPage(request)) ?? (await savedFormFor(request));
+    if (known) return known;
+  }
   const slow = new Promise((resolve) => setTimeout(resolve, NETWORK_WAIT_MS, "slow"));
   const first = await Promise.race([network, slow]).catch(() => "failed");
   if (first instanceof Response) return first;
   const saved = (await savedPage(request)) ?? (await savedFormFor(request));
   if (saved) return saved;
-  if (first === "failed") return offlinePage();
+  if (first === "failed" || assumeOffline) return offlinePage();
   return network.catch(
     async () => (await savedPage(request)) ?? (await savedFormFor(request)) ?? offlinePage(),
   );
@@ -104,6 +124,10 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
   if (request.mode === "navigate" && isOfflineRoute(url)) {
     event.respondWith(navigate(event));
+    return;
+  }
+  if (request.mode === "navigate") {
+    event.respondWith(fetch(request).catch(() => offlinePage()));
     return;
   }
   // In-app navigation. Failing fast makes the router fall back to a full page load, handled above.

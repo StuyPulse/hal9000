@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user?.email || !(await isAuthorizedEmail(user.email))) {
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: "local" });
     return authRedirect(request, "/auth/login", response, "unauthorized_account");
   }
   return response;

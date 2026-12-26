@@ -9,6 +9,6 @@ export async function verifyConfirmedSession(): Promise<{ ok: boolean }> {
     data: { user },
   } = await supabase.auth.getUser();
   if (user?.email && (await isAuthorizedEmail(user.email))) return { ok: true };
-  await supabase.auth.signOut();
+  await supabase.auth.signOut({ scope: "local" });
   return { ok: false };
 }

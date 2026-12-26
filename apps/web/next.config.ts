@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   transpilePackages: ["@wildcard/shared"],
-  experimental: { useOffline: true },
+  // Leave experimental.useOffline off: it holds every link tap until the internet returns, so the
+  // pages saved on the device could never open.
   async headers() {
     return [
       {

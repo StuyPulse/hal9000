@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useState, type ChangeEvent } from "react";
 import { requestPasswordReset, signIn, signUp, type AuthState } from "./actions";
 import { createClient } from "@/lib/supabase/client";
 import { loginErrorMessage } from "@/lib/auth/login-errors";
@@ -18,6 +18,14 @@ export function LoginForm({ errorCode }: { errorCode?: string }) {
   // Show the result of whichever email action ran last, not whichever happens to hold an error.
   const [lastAction, setLastAction] = useState<"sign-in" | "sign-up" | "reset">();
   const isSignUp = mode === "sign-up";
+  // React clears the form after every attempt. Putting what was typed back as the default keeps everything
+  // except the password, so a wrong password only means typing the password again.
+  const [typed, setTyped] = useState({ firstName: "", lastName: "", email: "" });
+  const keep = (name: keyof typeof typed) => ({
+    defaultValue: typed[name],
+    onChange: (event: ChangeEvent<HTMLInputElement>) =>
+      setTyped((current) => ({ ...current, [name]: event.target.value })),
+  });
   const pending = pendingLogin || pendingSignup || pendingReset;
   const state = isSignUp
     ? signupState
@@ -72,11 +80,25 @@ export function LoginForm({ errorCode }: { errorCode?: string }) {
         <div className="auth-name-row">
           <div className="field">
             <label htmlFor="firstName">First name</label>
-            <input id="firstName" name="firstName" autoComplete="given-name" placeholder="Ada" required />
+            <input
+              id="firstName"
+              name="firstName"
+              autoComplete="given-name"
+              placeholder="Ada"
+              required
+              {...keep("firstName")}
+            />
           </div>
           <div className="field">
             <label htmlFor="lastName">Last name</label>
-            <input id="lastName" name="lastName" autoComplete="family-name" placeholder="Lovelace" required />
+            <input
+              id="lastName"
+              name="lastName"
+              autoComplete="family-name"
+              placeholder="Lovelace"
+              required
+              {...keep("lastName")}
+            />
           </div>
         </div>
       )}
@@ -89,6 +111,7 @@ export function LoginForm({ errorCode }: { errorCode?: string }) {
           autoComplete="email"
           placeholder="you@stuypulse.com"
           required
+          {...keep("email")}
         />
       </div>
       <div className="field">
