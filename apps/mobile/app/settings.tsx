@@ -15,8 +15,9 @@ import {
   ListRow,
   Row,
   Section,
-  Choice,
   Status,
+  Fold,
+  Segments,
 } from "../src/components/ui";
 import { getMobileCapabilities, type MobileCapabilities } from "../src/core/mobile-api";
 import { registerRelayDevice, relayDeviceStatus, revokeRelayDevice } from "../src/core/relay-device";
@@ -63,8 +64,7 @@ export default function Settings() {
     [deviceLoaded, setDeviceLoaded] = useState(false),
     [deviceName, setDeviceName] = useState("Scouting phone");
   const [capabilities, setCapabilities] = useState<MobileCapabilities | null>(null),
-    [capabilityError, setCapabilityError] = useState(""),
-    [checkedAt, setCheckedAt] = useState<string | null>(null);
+    [capabilityError, setCapabilityError] = useState("");
   const [pendingBoards, setPendingBoards] = useState(0),
     [boardError, setBoardError] = useState<string | null>(null);
   const [pendingSafety, setPendingSafety] = useState(0),
@@ -157,13 +157,11 @@ export default function Settings() {
       if (valid(captured)) {
         setCapabilities(data);
         setCapabilityError("");
-        setCheckedAt(new Date().toISOString());
       }
     } catch (e) {
       if (valid(captured)) {
         setCapabilities(null);
         setCapabilityError(friendlyError(e));
-        setCheckedAt(new Date().toISOString());
       }
     }
   };
@@ -176,7 +174,6 @@ export default function Settings() {
     setDeviceLoaded(false);
     setCapabilities(null);
     setCapabilityError("");
-    setCheckedAt(null);
     if (!viewer) return;
     relayDeviceStatus(viewer)
       .then((status) => {
@@ -218,7 +215,7 @@ export default function Settings() {
       else {
         if (!viewer?.demo && !online)
           throw Error(
-            "No connection. The event on this phone stays as it is; refresh again once you are online.",
+            "No connection. The event on this device stays as it is; refresh again once you are online.",
           );
         await refresh();
       }
@@ -334,43 +331,41 @@ export default function Settings() {
           onPress={() => void download()}
         />
       </Section>
-      <Section title="Offline check" theme={theme}>
-        <Card theme={theme}>
-          <Status
+      <Fold title="Offline check" theme={theme} summary={ready ? "Ready" : "Needs a look"}>
+        <Status
+          theme={theme}
+          tone={ready ? "ok" : "warn"}
+          label={ready ? "Offline ready" : "Not ready to work offline"}
+        />
+        {checks.map((check) => (
+          <Row
+            key={check.label}
             theme={theme}
-            tone={ready ? "ok" : "warn"}
-            label={ready ? "Offline ready" : "Not ready to work offline"}
+            title={check.label}
+            subtitle={check.detail}
+            tail={
+              <Status
+                theme={theme}
+                tone={check.state === "todo" ? "warn" : check.state === "ok" ? "ok" : "quiet"}
+                label={check.state === "todo" ? "To do" : check.state === "ok" ? "Ready" : "Empty"}
+              />
+            }
           />
-          {checks.map((check) => (
-            <Row
-              key={check.label}
-              theme={theme}
-              title={check.label}
-              subtitle={check.detail}
-              tail={
-                <Status
-                  theme={theme}
-                  tone={check.state === "todo" ? "warn" : check.state === "ok" ? "ok" : "quiet"}
-                  label={check.state === "todo" ? "To do" : check.state === "ok" ? "Ready" : "Empty"}
-                />
-              }
-            />
-          ))}
-          <Button
-            title={showDrill ? "Hide the test" : "Test this device before the event"}
-            secondary
-            theme={theme}
-            onPress={() => setShowDrill((value) => !value)}
-          />
-          {showDrill
-            ? DRILL.map((step, index) => (
-                <Label key={step} theme={theme}>
-                  {index + 1}. {step}
-                </Label>
-              ))
-            : null}
-        </Card>
-      </Section>
+        ))}
+        <Button
+          title={showDrill ? "Hide the test" : "Test this device before the event"}
+          secondary
+          theme={theme}
+          onPress={() => setShowDrill((value) => !value)}
+        />
+        {showDrill
+          ? DRILL.map((step, index) => (
+              <Label key={step} theme={theme}>
+                {index + 1}. {step}
+              </Label>
+            ))
+          : null}
+      </Fold>
       <Section title="Delivery" theme={theme}>
         <Card theme={theme}>
           <Label theme={theme}>
@@ -407,93 +402,102 @@ export default function Settings() {
         </Card>
       </Section>
       {!viewer?.demo && Platform.OS !== "web" ? (
-        <Section title="QR relay signing" theme={theme}>
-          <Card theme={theme}>
-            {deviceLoaded ? (
-              <Status
-                theme={theme}
-                tone={registered ? "ok" : "warn"}
-                label={registered ? "This device is registered" : "This device is not registered"}
-              />
-            ) : (
-              <Label theme={theme} muted>
-                Checking…
-              </Label>
-            )}
-            {!registered && (
-              <Input
-                label="Device name"
-                theme={theme}
-                value={deviceName}
-                onChangeText={setDeviceName}
-                maxLength={DEVICE_NAME_MAX}
-              />
-            )}
-            {registered ? (
-              <View style={{ flexDirection: largeText ? "column" : "row", gap: 8 }}>
-                <Button
-                  title="Check again"
-                  secondary
-                  theme={theme}
-                  style={largeText ? undefined : { flex: 1 }}
-                  disabled={busy || !online || !nativeLive || !relayAvailable}
-                  onPress={() => void register()}
-                />
-                <Button
-                  title="Revoke device"
-                  secondary
-                  theme={theme}
-                  style={largeText ? undefined : { flex: 1 }}
-                  disabled={busy || !online || !nativeLive || !relayAvailable}
-                  onPress={revoke}
-                />
-              </View>
-            ) : (
+        <Fold
+          title="QR relay signing"
+          theme={theme}
+          summary={!deviceLoaded ? "Checking…" : registered ? "Registered" : "Not registered"}
+        >
+          {deviceLoaded ? (
+            <Status
+              theme={theme}
+              tone={registered ? "ok" : "warn"}
+              label={registered ? "This device is registered" : "This device is not registered"}
+            />
+          ) : (
+            <Label theme={theme} muted>
+              Checking…
+            </Label>
+          )}
+          {!registered && (
+            <Input
+              label="Device name"
+              theme={theme}
+              value={deviceName}
+              onChangeText={setDeviceName}
+              maxLength={DEVICE_NAME_MAX}
+            />
+          )}
+          {registered ? (
+            <View style={{ flexDirection: largeText ? "column" : "row", gap: 8 }}>
               <Button
-                title="Register this device"
+                title="Check again"
+                secondary
                 theme={theme}
+                style={largeText ? undefined : { flex: 1 }}
                 disabled={busy || !online || !nativeLive || !relayAvailable}
                 onPress={() => void register()}
               />
-            )}
-          </Card>
-        </Section>
-      ) : null}
-      {!viewer?.demo ? (
-        <Section title="Server" theme={theme}>
-          <Card theme={theme}>
-            <Label theme={theme}>
-              {capabilities
-                ? capabilities.configured && !down.length
-                  ? "Ready"
-                  : down.length
-                    ? `Unavailable: ${down.join(", ")}`
-                    : "Configuration incomplete"
-                : capabilityError || "Not checked"}
-            </Label>
-            <Button
-              secondary
-              title="Check server"
-              theme={theme}
-              disabled={busy || !online}
-              onPress={() => void action(checkServer)}
-            />
-          </Card>
-        </Section>
-      ) : null}
-      <Section title="Appearance" theme={theme}>
-        <View style={{ flexDirection: largeText ? "column" : "row", gap: 8 }}>
-          {(["light", "dark", "system"] as const).map((mode) => (
-            <View key={mode} style={largeText ? undefined : { flex: 1 }}>
-              <Choice
-                label={mode[0].toUpperCase() + mode.slice(1)}
-                selected={appearance === mode}
+              <Button
+                title="Revoke device"
+                secondary
                 theme={theme}
-                onPress={() => setAppearance(mode)}
+                style={largeText ? undefined : { flex: 1 }}
+                disabled={busy || !online || !nativeLive || !relayAvailable}
+                onPress={revoke}
               />
             </View>
-          ))}
-        </View>
+          ) : (
+            <Button
+              title="Register this device"
+              theme={theme}
+              disabled={busy || !online || !nativeLive || !relayAvailable}
+              onPress={() => void register()}
+            />
+          )}
+        </Fold>
+      ) : null}
+      {!viewer?.demo ? (
+        <Fold
+          title="Server"
+          theme={theme}
+          summary={
+            capabilities
+              ? capabilities.configured && !down.length
+                ? "Ready"
+                : "Needs a look"
+              : "Not checked"
+          }
+        >
+          <Label theme={theme}>
+            {capabilities
+              ? capabilities.configured && !down.length
+                ? "Ready"
+                : down.length
+                  ? `Unavailable: ${down.join(", ")}`
+                  : "Configuration incomplete"
+              : capabilityError || "Not checked"}
+          </Label>
+          <Button
+            secondary
+            title="Check server"
+            theme={theme}
+            disabled={busy || !online}
+            onPress={() => void action(checkServer)}
+          />
+        </Fold>
+      ) : null}
+      <Section title="Appearance" theme={theme}>
+        <Segments
+          theme={theme}
+          label="Appearance"
+          options={[
+            ["light", "Light"],
+            ["dark", "Dark"],
+            ["system", "System"],
+          ]}
+          value={appearance}
+          onChange={setAppearance}
+        />
       </Section>
       <Section title="Help and privacy" theme={theme}>
         <List theme={theme}>
@@ -531,7 +535,7 @@ export default function Settings() {
             disabled={busy}
             onPress={() => {
               const captured = scope;
-              Alert.alert("Sign out?", "Your local reports stay on this phone.", [
+              Alert.alert("Sign out?", "Your local reports stay on this device.", [
                 { text: "Keep working", style: "cancel" },
                 {
                   text: "Sign out",

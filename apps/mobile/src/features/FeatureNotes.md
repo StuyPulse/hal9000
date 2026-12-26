@@ -6,7 +6,7 @@ Honest record of what these screens can and cannot do. Source semantics are in `
 
 | Area                                                        | Written | Run on device                                    | Notes                                                                                      |
 | ----------------------------------------------------------- | ------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------ |
-| `stats.ts`, `picklist.ts`, `autoPath.ts`, `manualFields.ts` | yes     | unit-tested (`features.test.ts`, 12 tests, Node) | Pure TS; ports of website logic.                                                           |
+| `stats.ts`, `picklist.ts`, `manualFields.ts`, shared `auto-path.ts` | yes     | unit-tested (`features.test.ts`, 12 tests, Node) | Pure TS; ports of website logic.                                                           |
 | `ManualScoutingScreen` (pit, pre-scout)                     | yes     | **no**                                           | Typechecks against `FeatureContext`. Not exercised on iOS/Android.                         |
 | `AutoPathCanvas`                                            | yes     | **no**                                           | PanResponder + react-native-svg. Touch coordinates (`locationX/Y`) unverified on hardware. |
 | Photo capture                                               | yes     | **no**                                           | Uses `expo-image-picker`; depends on `context.addPhoto` for compression/upload.            |

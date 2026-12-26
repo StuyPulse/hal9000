@@ -5,6 +5,7 @@ import { useRouter } from "expo-router";
 import { useApp } from "../../src/core/context";
 import { useLayout } from "../../src/components/layout";
 import { Screen } from "../../src/components/Screen";
+import { TabFrame } from "../../src/components/TabFrame";
 import { AppIcon, GroupLabel, List, ListRow } from "../../src/components/ui";
 import { canOpenEmailAccess } from "../../src/core/setup-model";
 import type { Viewer } from "../../src/core/types";
@@ -54,7 +55,14 @@ const groups: { title: string; routes: Route[]; roles?: string[] }[] = [
   },
   { title: "Device", routes: [["Settings and event download", "/settings", "settings"]] },
 ];
-export default function More() {
+export default function MoreTab() {
+  return (
+    <TabFrame>
+      <More />
+    </TabFrame>
+  );
+}
+function More() {
   const { theme, viewer } = useApp();
   const router = useRouter();
   const { wide } = useLayout();
@@ -74,7 +82,7 @@ export default function More() {
   // Tablets and landscape fit two columns, split so the first two groups stay together.
   const columns = wide ? [visible.slice(0, 2), visible.slice(2)] : [visible];
   return (
-    <Screen>
+    <Screen title="More" topInset>
       <List theme={theme}>
         <ListRow
           theme={theme}

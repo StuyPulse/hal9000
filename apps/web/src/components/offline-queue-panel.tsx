@@ -9,6 +9,12 @@ import {
   syncQueuedScoutingEntries,
   type QueuedScoutingEntry,
 } from "@/lib/offline-scouting-queue";
+import {
+  listQueuedPitPhotos,
+  onPitPhotosChanged,
+  syncQueuedPitPhotos,
+  type QueuedPitPhoto,
+} from "@/lib/pit-photo-queue";
 
 const labels: Record<QueuedScoutingEntry["entry_type"], string> = {
   match: "Match report",
@@ -18,20 +24,24 @@ const labels: Record<QueuedScoutingEntry["entry_type"], string> = {
 
 export function OfflineQueuePanel() {
   const [entries, setEntries] = useState<QueuedScoutingEntry[]>([]);
+  const [photos, setPhotos] = useState<QueuedPitPhoto[]>([]);
   const [lastSync, setLastSync] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
   const [syncIsError, setSyncIsError] = useState(false);
   const refresh = useCallback(async () => {
     setEntries(await listQueuedScoutingEntries());
+    setPhotos(await listQueuedPitPhotos().catch(() => []));
     setLastSync(getLastSuccessfulSync());
   }, []);
   useEffect(() => {
     const initialRefresh = window.setTimeout(() => void refresh(), 0);
     const unsubscribe = onOfflineQueueChanged(() => void refresh());
+    const unsubscribePhotos = onPitPhotosChanged(() => void refresh());
     return () => {
       window.clearTimeout(initialRefresh);
       unsubscribe();
+      unsubscribePhotos();
     };
   }, [refresh]);
   async function sync() {
@@ -41,14 +51,17 @@ export function OfflineQueuePanel() {
     setSyncIsError(false);
     try {
       const result = await syncQueuedScoutingEntries();
-      setSyncMessage(
-        result.failureMessage ??
-          (result.synced ? `Uploaded ${result.synced} report${result.synced === 1 ? "" : "s"}.` : null),
-      );
-      setSyncIsError(Boolean(result.failureMessage));
+      const photoResult = await syncQueuedPitPhotos();
+      const failure = result.failureMessage ?? photoResult.message;
+      const sent = [
+        result.synced && `${result.synced} report${result.synced === 1 ? "" : "s"}`,
+        photoResult.synced && `${photoResult.synced} photo${photoResult.synced === 1 ? "" : "s"}`,
+      ].filter(Boolean);
+      setSyncMessage(failure ?? (sent.length ? `Uploaded ${sent.join(" and ")}.` : null));
+      setSyncIsError(Boolean(failure));
     } catch (reason) {
       setSyncMessage(
-        `Sync stopped${reason instanceof Error && reason.message ? `: ${reason.message}` : ""}. Reports remain saved on this device.`,
+        `Sync stopped${reason instanceof Error && reason.message ? `: ${reason.message}` : ""}. Everything remains saved on this device.`,
       );
       setSyncIsError(true);
     } finally {
@@ -71,9 +84,10 @@ export function OfflineQueuePanel() {
       <div className="sc-kpis">
         <div className="sc-kpi">
           <span className="stat-label">Waiting to upload</span>
-          <b>{entries.length}</b>
+          <b>{entries.length + photos.length}</b>
           <small>
             {ready} ready, {entries.length - ready} draft{entries.length - ready === 1 ? "" : "s"}
+            {photos.length > 0 && `, ${photos.length} photo${photos.length === 1 ? "" : "s"}`}
           </small>
         </div>
         <div className="sc-kpi">
@@ -90,7 +104,7 @@ export function OfflineQueuePanel() {
         <div className="sc-panel-head">
           <div>
             <h2>Saved on this device</h2>
-            <p className="muted">Each report keeps its ID, so uploading twice is safe.</p>
+            <p className="muted">Uploading twice is safe. Photos can’t be shared by QR.</p>
           </div>
           <div className="sc-head-actions">
             <button className="button" type="button" onClick={() => void sync()} disabled={syncing}>
@@ -113,7 +127,7 @@ export function OfflineQueuePanel() {
             {syncMessage}
           </p>
         )}
-        {entries.length ? (
+        {entries.length + photos.length ? (
           <ul className="sc-queue">
             {entries.map((entry) => (
               <li key={entry.id}>
@@ -124,6 +138,15 @@ export function OfflineQueuePanel() {
                 <span className={`tag ${entry.status === "submitted" ? "complete" : "pending"}`}>
                   {entry.status === "submitted" ? "Ready" : "Draft"}
                 </span>
+              </li>
+            ))}
+            {photos.map((photo) => (
+              <li key={photo.id}>
+                <div>
+                  <b>Pit photo</b>
+                  <small>Saved {new Date(photo.queued_at).toLocaleString()}</small>
+                </div>
+                <span className="tag complete">Ready</span>
               </li>
             ))}
           </ul>

@@ -1,6 +1,6 @@
+import { teamOptions } from "../../common";
 import React from "react";
-import { View } from "react-native";
-import { Button, Choice, Row, Section } from "../../../components/ui";
+import { Button, Dropdown, Row, Section } from "../../../components/ui";
 import { setPrescoutNative } from "../../../core/setup";
 import type { AdminToolsState } from "../useAdminTools";
 
@@ -21,28 +21,23 @@ export function PrescoutPanel({ tools }: { tools: AdminToolsState }) {
     eligible,
   } = tools;
   return (
-    <Section title="Prescout assignments" theme={theme}>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-        {bundle.teams.map((t) => (
-          <Choice
-            key={t.id}
-            label={t.displayNumber}
-            theme={theme}
-            selected={t.id === teamId}
-            onPress={() => setTeamId(t.id)}
-          />
-        ))}
-      </View>
-      {eligible.map((m) => (
-        <Row
-          key={m.id}
-          theme={theme}
-          title={`${m.name}${m.id === scoutId ? " · selected" : ""}`}
-          onPress={() => setScoutId(m.id)}
-        />
-      ))}
+    <Section title="Pre-scout assignments" theme={theme}>
+      <Dropdown
+        theme={theme}
+        label="Team"
+        options={[["", "Choose a team"], ...teamOptions(bundle.teams)]}
+        value={teamId}
+        onChange={setTeamId}
+      />
+      <Dropdown
+        theme={theme}
+        label="Scout"
+        options={[["", "Choose a scout"], ...eligible.map((m) => [m.id, m.name] as const)]}
+        value={scoutId}
+        onChange={setScoutId}
+      />
       <Button
-        title="Assign prescout team"
+        title="Assign team"
         theme={theme}
         disabled={busy || !teamId || !scoutId}
         onPress={() =>
@@ -62,7 +57,7 @@ export function PrescoutPanel({ tools }: { tools: AdminToolsState }) {
                 ],
               });
             } else await setPrescoutNative(viewer, bundle, teamId, scoutId);
-          }, "Prescout assignment saved.")
+          }, "Pre-scout assignment saved.")
         }
       />
       {(bundle.prescoutAssignments ?? []).map((a) => (
@@ -79,8 +74,8 @@ export function PrescoutPanel({ tools }: { tools: AdminToolsState }) {
               disabled={busy}
               onPress={() =>
                 confirm(
-                  "Remove prescout assignment?",
-                  "Submitted prescout reports remain protected.",
+                  "Remove pre-scout assignment?",
+                  "Submitted pre-scout reports remain protected.",
                   async () => {
                     if (viewer.demo) {
                       if (
@@ -92,14 +87,14 @@ export function PrescoutPanel({ tools }: { tools: AdminToolsState }) {
                             e.status === "submitted",
                         )
                       )
-                        throw Error("Submitted prescout assignments stay assigned.");
+                        throw Error("Submitted pre-scout assignments stay assigned.");
                       await updatePractice({
                         ...bundle,
                         prescoutAssignments: (bundle.prescoutAssignments ?? []).filter((v) => v !== a),
                       });
                     } else await setPrescoutNative(viewer, bundle, a.team_id, a.scout_user_id, true);
                   },
-                  "Prescout assignment removed.",
+                  "Pre-scout assignment removed.",
                 )
               }
             />

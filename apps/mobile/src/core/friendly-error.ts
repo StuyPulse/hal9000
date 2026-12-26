@@ -1,13 +1,18 @@
 // Turns raw library/server errors into short sentences a scout can act on.
 // Anything already written for people passes through untouched.
+const SESSION_TOO_NEW = /jwt issued at future/i;
 const RULES: [RegExp, string][] = [
   [
+    /database is locked|sqlite_busy/i,
+    "This device was busy saving. Your work is safe. Try again in a moment.",
+  ],
+  [
     /mobile server|not available on this deployment|endpoint is not available/i,
-    "We cannot reach the server right now. Your work is safe on this phone.",
+    "We cannot reach the server right now. Your work is safe on this device.",
   ],
   [
     /network request failed|failed to fetch|fetch failed|networkerror|internet connection appears|econnrefused|enotfound|network is unreachable|could not connect|load failed/i,
-    "No connection. Your work is saved on this phone and will send when you are back online.",
+    "No connection. Your work is saved on this device and will send when you are back online.",
   ],
   [/timed? ?out|timeout|aborterror|aborted/i, "That took too long. Check your connection and try again."],
   [
@@ -31,6 +36,7 @@ const RULES: [RegExp, string][] = [
     /rate limit|too many requests|over_.*rate_limit|(?:http|status)\D{0,3}429/i,
     "Too many tries. Wait a minute and try again.",
   ],
+  [SESSION_TOO_NEW, "Sign-in is still finishing. Try again in a moment."],
   [
     /jwt expired|invalid jwt|auth session missing|refresh token|session.*expired|not authenticated|(?:http|status)\D{0,3}401|unauthorized|invalid claim/i,
     "Your session ended. Sign in again to continue.",
@@ -63,7 +69,7 @@ const RULES: [RegExp, string][] = [
 ];
 
 const TECHNICAL =
-  /pgrst\d|sqlstate|relation "|column "|\bpostgres|violates|\bat \w+\.|undefined is not|null is not|\bTypeError\b|\bSyntaxError\b|\{"|\[object|json|\bexception\b|uuid|\bexpected\b.*\bgot\b/i;
+  /pgrst\d|sqlstate|relation "|column "|\bpostgres|violates|\bat \w+\.|undefined is not|null is not|\bTypeError\b|\bSyntaxError\b|\{"|\[object|json|exception\b|sqlite|\.swift\b|\.kt\b|uuid|\bexpected\b.*\bgot\b/i;
 
 export const GENERIC_ERROR = "Something went wrong. Please try again.";
 
@@ -92,3 +98,7 @@ export function isConnectionError(message: string | null | undefined): boolean {
     )
   );
 }
+
+/** True when the server refused a session only because its clock is slightly behind. */
+export const isSessionTooNew = (error: { message?: string } | null | undefined) =>
+  SESSION_TOO_NEW.test(error?.message ?? "");

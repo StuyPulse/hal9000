@@ -257,12 +257,14 @@ function teamCards(stats: StatValues): ReturnType<SeasonStats["teamCards"]> {
   return [
     {
       label: "Fuel per match",
+      stat: "totalFuel",
       headline: true,
       value: stats.matches ? one(stats.totalFuel) : "—",
       detail: stats.matches ? `Peak ${whole(stats.peakFuel)}` : "No match data yet",
     },
     {
       label: "Auto scored",
+      stat: "autoAvgScored",
       value: stats.matches ? one(stats.autoAvgScored) : "—",
       detail: stats.matches
         ? `Peak ${whole(stats.autoMaxScored)} · ferried ${one(stats.autoAvgFerried)}`
@@ -270,6 +272,7 @@ function teamCards(stats: StatValues): ReturnType<SeasonStats["teamCards"]> {
     },
     {
       label: "Teleop scored",
+      stat: "teleopAvgScored",
       value: stats.matches ? one(stats.teleopAvgScored) : "—",
       detail: stats.matches
         ? `Peak ${whole(stats.teleopMaxScored)} · ferried ${one(stats.teleopAvgFerried)}`
@@ -277,6 +280,8 @@ function teamCards(stats: StatValues): ReturnType<SeasonStats["teamCards"]> {
     },
     {
       label: "Reliability",
+      stat: "brokenPercent",
+      better: "lower",
       headline: true,
       value: reliability === null ? "—" : `${Math.round(reliability)}%`,
       detail:
@@ -395,8 +400,14 @@ export const REBUILT_2026_STATS: SeasonStats = {
     ...teamCards(stats),
     ...(stats.matches
       ? [
-          { label: "Fouls", value: stats.avgFouls.toFixed(2), detail: "Average per match" },
-          { label: "Defense", value: one(stats.defense), detail: "Average, out of 10" },
+          {
+            label: "Fouls",
+            stat: "avgFouls",
+            better: "lower" as const,
+            value: stats.avgFouls.toFixed(2),
+            detail: "Average per match",
+          },
+          { label: "Defense", stat: "defense", value: one(stats.defense), detail: "Average, out of 10" },
         ]
       : []),
   ],

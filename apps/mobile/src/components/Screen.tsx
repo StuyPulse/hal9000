@@ -23,6 +23,8 @@ export function Screen({
   footer,
   footerInset = true,
   topInset = false,
+  title,
+  titleAction,
   pinFooter = false,
   narrow = false,
 }: {
@@ -33,6 +35,9 @@ export function Screen({
   footer?: React.ReactNode;
   footerInset?: boolean;
   topInset?: boolean;
+  /** A large title that scrolls with the page, for screens without a navigation bar. */
+  title?: string;
+  titleAction?: React.ReactNode;
   /** Keep the footer on screen even on short windows, for actions that must always be in reach. */
   pinFooter?: boolean;
   /** A short form (sign-in): keep it a readable column on tablets instead of stretching edge to edge. */
@@ -56,7 +61,7 @@ export function Screen({
   }, []);
   const insets = useSafeAreaInsets();
   const headerHeight = useContext(HeaderHeightContext) ?? 0;
-  const { gutter, maxWidth, compactHeight, inlineActions, safeWidth } = useLayout();
+  const { gutter, maxWidth, compactHeight, inlineActions, safeWidth, largeText } = useLayout();
   // An exact width, not '100%': iOS keeps the old percentage width when the phone rotates with this screen open.
   // Android gets the percentage, so the page fits the turned screen before React has re-rendered.
   const columnMax = narrow ? 460 : maxWidth;
@@ -103,6 +108,29 @@ export function Screen({
         </View>
       </View>
     ) : null;
+  const heading = title ? (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 12, minHeight: 44 }}>
+      <Text
+        accessibilityRole="header"
+        maxFontSizeMultiplier={1.3}
+        numberOfLines={2}
+        style={{
+          // Large text moves the buttons to their own line instead of splitting the title mid-word.
+          flexGrow: 1,
+          flexShrink: 1,
+          minWidth: largeText ? "60%" : 0,
+          flexBasis: largeText ? "60%" : 0,
+          color: theme.text,
+          fontSize: compactHeight ? 24 : 32,
+          fontWeight: "800",
+          letterSpacing: -0.6,
+        }}
+      >
+        {title}
+      </Text>
+      {titleAction}
+    </View>
+  ) : null;
   return (
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: theme.bg }}
@@ -160,11 +188,23 @@ export function Screen({
             }}
           >
             {practiceNotice}
+            {heading}
             {children}
             {inlineFooter ? action : null}
           </ScrollView>
         ) : (
-          <View style={{ flex: 1, minHeight: 0, padding: gutter, gap: compactHeight ? 8 : 12, ...column }}>
+          <View
+            style={{
+              flex: 1,
+              minHeight: 0,
+              padding: gutter,
+              // On an iOS tab the floating bar covers the bottom of the page.
+              paddingBottom: title && Platform.OS === "ios" ? Math.max(gutter, insets.bottom) : gutter,
+              gap: compactHeight ? 8 : 12,
+              ...column,
+            }}
+          >
+            {heading}
             {children}
           </View>
         )}

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { appendPoint, strokesToSvg, svgToStrokes, type Stroke } from "./autoPath";
+import { appendPoint, strokesToSvg, svgToStrokes, type Stroke } from "@wildcard/shared/src/auto-path";
 import {
   joinPayload,
   setDimensions,
@@ -24,8 +24,10 @@ import {
   officialMetrics,
   strategyMatchOrder,
   matchLabel,
+  nextOnField,
   matchReportKey,
   selectedMatchReportEntries,
+  statHeat,
   statsForTeam,
   type ReportEntry,
 } from "./stats";
@@ -567,7 +569,6 @@ test("strategy strokes are normalized, flipped and parsed defensively", () => {
 });
 
 import {
-  byOfficialRank,
   entryRound,
   leaderboardRows,
   officialForTeam,
@@ -638,7 +639,6 @@ test("official rank, record and OPR come from bundle.official and never fall bac
   const missing = officialForTeam(official, 999);
   assert.deepEqual([missing.rank, missing.record, missing.opr], [null, null, null]);
   assert.deepEqual(officialForTeam(undefined, 254).rank, null);
-  assert.ok(byOfficialRank({ rank: 1, number: 9 }, { rank: null, number: 1 }) < 0);
 });
 
 test("prescout assignments only coordinate", () => {
@@ -743,54 +743,7 @@ test("qr size adapts to the measured container", () => {
   assert.equal(qrSize(120), 160);
 });
 
-import { scheduleView, scoutDisplayName } from "./stats";
-test("schedule focus and query always offer the displayed match roster", () => {
-  const teams = [1, 2, 3, 4, 5, 6, 7].map((n) => ({
-    id: `t${n}`,
-    displayNumber: String(690 + n),
-    name: `Team ${n}`,
-  }));
-  const matches = [
-    {
-      id: "m18",
-      match_number: 18,
-      match_type: "qualification",
-      tba_match_key: "2026x_qm18",
-      red_teams: ["t1", "t2", "t3"],
-      blue_teams: ["t4", "t5", "t6"],
-    },
-    {
-      id: "m19",
-      match_number: 19,
-      match_type: "qualification",
-      tba_match_key: "2026x_qm19",
-      red_teams: ["t7", "t2", "t3"],
-      blue_teams: ["t4", "t5", "t6"],
-    },
-  ];
-  const focused = scheduleView(teams, matches, "Qualification 18", "m18");
-  assert.deepEqual(
-    focused.teams.map((t) => t.id),
-    ["t1", "t2", "t3", "t4", "t5", "t6"],
-  );
-  assert.equal(focused.matches.length, 1);
-  const byLabel = scheduleView(teams, matches, "Qualification 18", null);
-  assert.equal(byLabel.matches.length, 1);
-  assert.equal(byLabel.teams.length, 6);
-  const byTeam = scheduleView(teams, matches, "697", null);
-  assert.deepEqual(
-    byTeam.teams.map((t) => t.id),
-    ["t7"],
-  );
-  assert.deepEqual(
-    byTeam.matches.map((m) => m.id),
-    ["m19"],
-  );
-  assert.equal(scheduleView(teams, matches, "", null).teams.length, 7);
-  assert.equal(scheduleView(teams, matches, "zzz", null).teams.length, 0);
-  assert.equal(scheduleView(teams, matches, "x", "gone").matches.length, 0);
-});
-
+import { scoutDisplayName } from "./stats";
 test("scout display name falls back to the viewer for their own reports only", () => {
   const viewer = { userId: "me", displayName: "Mekot" };
   assert.equal(scoutDisplayName({ me: "Profile Me" }, "me", viewer), "Profile Me");
@@ -990,4 +943,21 @@ test("tier order renumbers 0..n on every move and new tiers go last", () => {
   assert.deepEqual(planTierOrder(tiers, "a", -1), []);
   assert.equal(nextSortOrder(tiers), 3);
   assert.equal(nextSortOrder([]), 0);
+});
+
+test("the match on the field follows the last one played", () => {
+  const m = (id: number, status: string) => ({ id, status });
+  const played = [m(1, "scheduled"), m(2, "played"), m(3, "cancelled"), m(4, "scheduled"), m(5, "scheduled")];
+  assert.equal(nextOnField(played as never[])?.["id"], 4);
+  assert.equal(nextOnField([m(1, "scheduled"), m(2, "scheduled")] as never[])?.["id"], 1);
+  assert.equal(nextOnField([m(1, "scheduled"), m(2, "played")] as never[]), undefined);
+});
+
+test("table shading marks strong and weak teams and leaves the middle plain", () => {
+  const values = [0, 10, 20, 30, 40];
+  assert.deepEqual(statHeat(40, values), { tone: "strong", strength: 1 });
+  assert.equal(statHeat(20, values), null);
+  assert.equal(statHeat(0, values)?.tone, "weak");
+  assert.equal(statHeat(0, values, true)?.tone, "strong");
+  assert.equal(statHeat(5, [5, 5, 5]), null);
 });

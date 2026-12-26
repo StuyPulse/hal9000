@@ -4,13 +4,13 @@ import { Pressable, ScrollView, View } from "react-native";
 import { Text, TextInput } from "../../components/AppText";
 import { useRouter } from "expo-router";
 import type { Palette } from "../../core/types";
-import { Choice } from "../../components/ui";
+import { Dropdown, Segments } from "../../components/ui";
 import { Badge, Screen } from "../common";
 import { DataTable } from "../../components/DataTable";
 import { useLayout } from "../../components/layout";
 import {
   formatStat,
-  heatColor,
+  statHeat,
   officialForTeam,
   officialMetrics,
   latestPreScout as selectLatestPreScout,
@@ -18,9 +18,17 @@ import {
 import { type Analysis, useStatsByTeam } from "./analysis";
 import { metricGroups, metricValue, heatable, isOfficial, UNRANKED } from "./metrics";
 import { SourceNotice, goTeam } from "./shared";
-import { rgba } from "./teamColors";
+import { heatWash } from "./teamColors";
 
-export function SummaryView({ analysis, theme }: { analysis: Analysis; theme: Palette }) {
+export function SummaryView({
+  analysis,
+  theme,
+  title,
+}: {
+  analysis: Analysis;
+  theme: Palette;
+  title?: string;
+}) {
   const router = useRouter();
   const stats = useStatsByTeam(analysis, "competitive");
   const groups = useMemo(
@@ -55,7 +63,6 @@ export function SummaryView({ analysis, theme }: { analysis: Analysis; theme: Pa
     (analysis.bundle.official.rankings.length || Object.keys(analysis.bundle.official.oprs).length),
   );
   const [direction, setDirection] = useState<"asc" | "desc">("desc");
-  const [preScoutOpen, setPreScoutOpen] = useState<string | null>(null);
   const [layout, setLayout] = useState("table");
   const active = groups.find((item) => item.id === group) ?? groups[0];
   // Start from the season's main number, or the first column that has any.
@@ -142,13 +149,25 @@ export function SummaryView({ analysis, theme }: { analysis: Analysis; theme: Pa
   );
   const { large, wide, compactHeight } = useLayout();
 
+  const layoutSwitch = (
+    <Segments
+      theme={theme}
+      label="Layout"
+      fit
+      options={[
+        ["table", "Table"],
+        ["cards", "Cards"],
+        ["prescout", "Pre-scout"],
+      ]}
+      value={layout}
+      onChange={setLayout}
+    />
+  );
   return (
-    <Screen theme={theme} fill={!compactHeight}>
+    <Screen theme={theme} fill={!compactHeight} title={title} titleAction={layoutSwitch}>
       {compactHeight ? null : <SourceNotice theme={theme} analysis={analysis} />}
-      <View
-        style={{ flexDirection: wide ? "row" : "column", alignItems: wide ? "center" : "stretch", gap: 12 }}
-      >
-        <View style={{ flexDirection: "row", width: wide ? 180 : undefined }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+        <View style={{ flexDirection: "row", flex: wide ? undefined : 1, width: wide ? 240 : undefined }}>
           <TextInput
             accessibilityLabel="Filter teams"
             value={filter}
@@ -161,7 +180,7 @@ export function SummaryView({ analysis, theme }: { analysis: Analysis; theme: Pa
               flex: 1,
               minHeight: 46,
               borderWidth: 1,
-              borderRadius: 12,
+              borderRadius: 14,
               paddingHorizontal: 14,
               fontSize: 16,
               color: theme.text,
@@ -170,49 +189,25 @@ export function SummaryView({ analysis, theme }: { analysis: Analysis; theme: Pa
             }}
           />
         </View>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={{ flexGrow: 0, flexShrink: wide ? 1 : 0 }}
-          contentContainerStyle={{ gap: 8, alignItems: "center" }}
-        >
-          {[
-            ["table", "Table"],
-            ["cards", "Cards"],
-            ["prescout", "Pre-scout"],
-          ].map(([id, label]) => (
-            <Choice
-              key={id}
-              theme={theme}
-              label={label}
-              selected={layout === id}
-              onPress={() => setLayout(id)}
-            />
-          ))}
-          {layout !== "prescout" ? (
-            <View style={{ width: 1, height: 28, backgroundColor: theme.line, marginHorizontal: 4 }} />
-          ) : null}
-          {layout !== "prescout"
-            ? groups.map((item) => (
-                <Choice
-                  key={item.id}
-                  theme={theme}
-                  label={item.label}
-                  selected={group === item.id}
-                  onPress={() => setGroup(item.id)}
-                />
-              ))
-            : null}
-        </ScrollView>
+        {layout !== "prescout" ? (
+          <Dropdown
+            theme={theme}
+            label="Numbers shown"
+            style={{ minWidth: 150 }}
+            options={groups.map((item) => [item.id, item.label] as const)}
+            value={group}
+            onChange={setGroup}
+          />
+        ) : null}
       </View>
       {layout === "table" ? (
         <View
           style={{
             flex: compactHeight ? undefined : 1,
             height: compactHeight ? 300 : undefined,
-            borderWidth: 1,
-            borderColor: theme.line,
-            borderRadius: 14,
+            borderRadius: 20,
+            borderCurve: "continuous",
+            backgroundColor: theme.surface,
             overflow: "hidden",
           }}
         >
@@ -227,7 +222,11 @@ export function SummaryView({ analysis, theme }: { analysis: Analysis; theme: Pa
             rowLabel={(team) => `Open team ${team.displayNumber}`}
             onPressRow={(team) => goTeam(router, team.id)}
             renderFirst={(team) => (
-              <Text numberOfLines={1} style={{ color: theme.tint, fontWeight: "800", fontSize: 16 }}>
+              <Text
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.3}
+                style={{ color: theme.tint, fontWeight: "800", fontSize: 16 }}
+              >
                 {team.displayNumber}
               </Text>
             )}
@@ -243,7 +242,10 @@ export function SummaryView({ analysis, theme }: { analysis: Analysis; theme: Pa
                 typeof value === "number" &&
                 (scouted || isOfficial(analysis.season, metric.id)) &&
                 heatable(metric)
-                  ? rgba(heatColor(value, columnValues.get(metric.id) ?? [], metric.better === "lower"))
+                  ? heatWash(
+                      theme,
+                      statHeat(value, columnValues.get(metric.id) ?? [], metric.better === "lower"),
+                    )
                   : undefined;
               return (
                 <View
@@ -288,9 +290,8 @@ export function SummaryView({ analysis, theme }: { analysis: Analysis; theme: Pa
                 onPress={() => goTeam(router, team.id)}
                 style={{
                   backgroundColor: theme.surface,
-                  borderWidth: 1,
-                  borderColor: theme.line,
-                  borderRadius: 16,
+                  borderRadius: 20,
+                  borderCurve: "continuous",
                   padding: 14,
                   gap: 10,
                   flexGrow: 1,
@@ -334,7 +335,10 @@ export function SummaryView({ analysis, theme }: { analysis: Analysis; theme: Pa
                       typeof raw === "number" &&
                       (value.matches || isOfficial(analysis.season, metric.id)) &&
                       heatable(metric)
-                        ? rgba(heatColor(raw, columnValues.get(metric.id) ?? [], metric.better === "lower"))
+                        ? heatWash(
+                            theme,
+                            statHeat(raw, columnValues.get(metric.id) ?? [], metric.better === "lower"),
+                          )
                         : undefined;
                     return (
                       <View
@@ -373,9 +377,9 @@ export function SummaryView({ analysis, theme }: { analysis: Analysis; theme: Pa
           style={{
             flex: compactHeight ? undefined : 1,
             height: compactHeight ? 300 : undefined,
-            borderWidth: 1,
-            borderColor: theme.line,
-            borderRadius: 14,
+            borderRadius: 20,
+            borderCurve: "continuous",
+            backgroundColor: theme.surface,
             overflow: "hidden",
           }}
         >

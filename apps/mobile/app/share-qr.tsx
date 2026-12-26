@@ -9,7 +9,7 @@ import { Text } from "../src/components/AppText";
 import { Screen } from "../src/components/Screen";
 import { shortMatchLabel } from "../src/features/stats";
 import { useLayout } from "../src/components/layout";
-import { Button, DISPLAY, DISPLAY_BOLD, Label, TeamTag } from "../src/components/ui";
+import { Button, Label, TeamTag } from "../src/components/ui";
 import { useApp } from "../src/core/context";
 import { friendlyError } from "../src/core/friendly-error";
 import {
@@ -118,15 +118,17 @@ export default function ShareQr() {
     return (
       <Screen
         footer={
-          <Button
-            title={
-              busy ? "Preparing…" : `Show QR for ${chosen.length} report${chosen.length === 1 ? "" : "s"}`
-            }
-            icon="qr"
-            theme={theme}
-            disabled={busy || !chosen.length}
-            onPress={() => void start()}
-          />
+          candidates.length ? (
+            <Button
+              title={
+                busy ? "Preparing…" : `Show QR for ${chosen.length} report${chosen.length === 1 ? "" : "s"}`
+              }
+              icon="qr"
+              theme={theme}
+              disabled={busy || !chosen.length}
+              onPress={() => void start()}
+            />
+          ) : undefined
         }
       >
         {candidates.length ? null : (
@@ -219,12 +221,12 @@ export default function ShareQr() {
     );
   const heading = (
     <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" }}>
-      <Text style={{ color: theme.text, fontSize: 24, fontFamily: DISPLAY_BOLD }}>
+      <Text style={{ color: theme.text, fontSize: 20, fontWeight: "700" }}>
         {transfer.reports.length} report{transfer.reports.length === 1 ? "" : "s"}
       </Text>
       <Text
         accessibilityLabel={`Code ${transfer.encoder.code.split("").join(" ")}`}
-        style={{ color: theme.text, fontSize: 36, fontFamily: DISPLAY, letterSpacing: 3 }}
+        style={{ color: theme.text, fontSize: 32, fontWeight: "800", letterSpacing: 3 }}
       >
         {transfer.encoder.code}
       </Text>
@@ -243,14 +245,11 @@ export default function ShareQr() {
     >
       {confirmed ? (
         <>
-          <Text
-            accessibilityRole="header"
-            style={{ color: theme.success, fontSize: 40, fontFamily: DISPLAY }}
-          >
+          <Text accessibilityRole="header" style={{ color: theme.success, fontSize: 34, fontWeight: "800" }}>
             Shared
           </Text>
           <Label theme={theme} muted>
-            {transfer.reports.length === 1 ? "It still uploads" : "They still upload"} from this phone when
+            {transfer.reports.length === 1 ? "It still uploads" : "They still upload"} from this device when
             you're online.
           </Label>
         </>
@@ -317,7 +316,7 @@ export default function ShareQr() {
                   accessibilityRole="alert"
                   style={{ color: theme.warning, fontSize: 15, lineHeight: 21 }}
                 >
-                  {transfer.unsignedCount} unsigned: only this phone can upload{" "}
+                  {transfer.unsignedCount} unsigned: only this device can upload{" "}
                   {transfer.unsignedCount === 1 ? "it" : "them"}. Go online once to fix this.
                 </Text>
               )}

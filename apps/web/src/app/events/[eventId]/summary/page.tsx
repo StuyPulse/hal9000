@@ -5,7 +5,6 @@ import { AppShell, PageHeader } from "@/components/app-shell";
 import { createClient } from "@/lib/supabase/server";
 import { LiveRefresh } from "@/components/live-refresh";
 import {
-  type TeamScoutEntry,
   calculateScoutStats,
   competitiveMatchEntries,
   groupByTeam,

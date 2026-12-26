@@ -107,9 +107,10 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#0c1538",
+        "backgroundColor": "#1b1d24",
         "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png"
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": true,
       "package": "org.stuypulse.hal9000.scout",

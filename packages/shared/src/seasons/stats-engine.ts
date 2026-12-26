@@ -120,8 +120,3 @@ export function startingSpotLabel(season: Season, value: unknown): string {
       .join(" ")
   );
 }
-
-/** Label for any stat id the season knows (team or official). */
-export function statLabel(season: Season, id: string) {
-  return season.stats.labels[id] ?? season.stats.officialLabels[id] ?? id;
-}

@@ -3,12 +3,14 @@
 import { ImagePlus, X } from "lucide-react";
 import { useId, useState } from "react";
 import { SearchableTeamSelect } from "@/components/searchable-team-select";
-import { createClient } from "@/lib/supabase/client";
+import { savePitPhotos, syncQueuedPitPhotos } from "@/lib/pit-photo-queue";
 
 type Team = { id: string; number: number; displayNumber?: string; name: string };
 const MAX_SOURCE_PIT_PHOTO_BYTES = 25 * 1024 * 1024;
 const MAX_PIT_PHOTO_BYTES = 10 * 1024 * 1024;
 const MAX_PIT_PHOTO_EDGE = 1920;
+/** How long a scout waits before the saved copy is good enough to move on. */
+const UPLOAD_WAIT_MS = 8_000;
 
 async function compressPitPhoto(file: File): Promise<File> {
   if (file.type === "image/gif" || typeof createImageBitmap !== "function") return file;
@@ -37,11 +39,15 @@ async function compressPitPhoto(file: File): Promise<File> {
 
 export function PitPhotoUpload({
   eventId,
+  organizationId,
+  scoutUserId,
   teams,
   selectedTeamId,
   onSelectedTeamChange,
 }: {
   eventId: string;
+  organizationId: string;
+  scoutUserId: string;
   teams: Team[];
   selectedTeamId?: string;
   onSelectedTeamChange?: (teamId: string) => void;
@@ -94,56 +100,41 @@ export function PitPhotoUpload({
     setBusy(true);
     setMessage("");
     setMessageIsError(false);
+    const count = files.length;
+    const photos = (n: number) => `${n} photo${n === 1 ? "" : "s"}`;
     try {
-      const supabase = createClient();
-      const {
-        data: { user },
-        error: userError,
-      } = await supabase.auth.getUser();
-      if (userError || !user) throw new Error("Your session has expired. Sign in again before uploading.");
-      const { data: membership, error: membershipError } = await supabase
-        .from("organization_members")
-        .select("organization_id")
-        .eq("user_id", user.id)
-        .limit(1)
-        .maybeSingle();
-      if (membershipError || !membership)
-        throw new Error("Your organization membership could not be verified. Sign in again and retry.");
-
-      const failed: File[] = [];
-      for (const file of files) {
-        const path = `${user.id}/${eventId}/${activeTeamId}/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "-")}`;
-        const { error: uploadError } = await supabase.storage
-          .from("pit-photos")
-          .upload(path, file, { contentType: file.type || undefined, cacheControl: "3600" });
-        if (uploadError) {
-          failed.push(file);
-          continue;
-        }
-        const { error: recordError } = await supabase.from("pit_photos").insert({
-          organization_id: membership.organization_id,
+      // Saved on this device first, so losing Wi-Fi or closing the page can't lose a photo.
+      await savePitPhotos(
+        files.map((file) => ({
+          id: crypto.randomUUID(),
+          organization_id: organizationId,
           event_id: eventId,
           team_id: activeTeamId,
-          storage_path: path,
-          uploaded_by: user.id,
-        });
-        if (recordError) {
-          await supabase.storage.from("pit-photos").remove([path]);
-          failed.push(file);
-        }
-      }
-
-      const uploaded = files.length - failed.length;
-      setFiles(failed);
-      setMessageIsError(failed.length > 0);
-      setMessage(
-        failed.length
-          ? `${uploaded ? `${uploaded} uploaded. ` : ""}${failed.length} photo${failed.length === 1 ? " still needs" : "s still need"} to be uploaded. Check your connection and try again.`
-          : `${uploaded} pit photo${uploaded === 1 ? "" : "s"} uploaded and shown on the team page.`,
+          uploaded_by: scoutUserId,
+          name: file.name,
+          type: file.type,
+          file,
+        })),
       );
-    } catch (error) {
+      setFiles([]);
+      const result = await Promise.race([
+        syncQueuedPitPhotos(),
+        new Promise<null>((resolve) => window.setTimeout(resolve, UPLOAD_WAIT_MS, null)),
+      ]);
+      if (!result) setMessage(`${photos(count)} saved on this device and still uploading. You can move on.`);
+      else if (result.message) {
+        setMessageIsError(true);
+        setMessage(`${photos(result.pending)} saved on this device but not uploaded. ${result.message}`);
+      } else if (result.pending)
+        setMessage(
+          `${photos(result.pending)} saved on this device. They upload when the connection returns.`,
+        );
+      else setMessage(`${photos(count)} uploaded and shown on the team page.`);
+    } catch {
       setMessageIsError(true);
-      setMessage(error instanceof Error ? error.message : "Photos could not be uploaded. Try again.");
+      setMessage(
+        "This device could not store the photos. Free up some space or leave private browsing, then try again.",
+      );
     } finally {
       setBusy(false);
     }
@@ -154,7 +145,7 @@ export function PitPhotoUpload({
       <div className="sc-panel-head">
         <div>
           <h2>Add pit photos</h2>
-          <p className="muted">Pick a team and photos in any order. They upload when you tap the button.</p>
+          <p className="muted">Pick a team and photos in any order. No Wi-Fi? They wait on this device.</p>
         </div>
       </div>
       <div className="field">

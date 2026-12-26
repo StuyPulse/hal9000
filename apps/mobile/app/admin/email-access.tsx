@@ -116,9 +116,6 @@ export default function EmailAccess() {
   };
   return (
     <Screen>
-      <Text accessibilityRole="header" style={{ color: theme.text, fontSize: 24, fontWeight: "700" }}>
-        Email access
-      </Text>
       <Label theme={theme} muted>
         Only email-access managers can use this.
       </Label>

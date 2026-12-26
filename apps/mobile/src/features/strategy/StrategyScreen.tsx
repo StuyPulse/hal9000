@@ -7,7 +7,13 @@ import { PicklistView } from "./PicklistView";
 import { MatchStrategyView } from "./MatchStrategyView";
 import { SummaryView } from "./SummaryView";
 
-export function StrategyScreen({ mode }: { mode: "summary" | "compare" | "picklist" | "strategy" }) {
+export function StrategyScreen({
+  mode,
+  title,
+}: {
+  mode: "summary" | "compare" | "picklist" | "strategy";
+  title?: string;
+}) {
   const { theme } = useFeatureApp();
   const analysis = useAnalysis();
   if (!analysis) return <NoEvent theme={theme} />;
@@ -21,5 +27,5 @@ export function StrategyScreen({ mode }: { mode: "summary" | "compare" | "pickli
         theme={theme}
       />
     );
-  return <SummaryView analysis={analysis} theme={theme} />;
+  return <SummaryView analysis={analysis} theme={theme} title={title} />;
 }

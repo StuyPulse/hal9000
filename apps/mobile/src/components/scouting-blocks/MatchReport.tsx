@@ -3,7 +3,7 @@ import { AppState, Pressable, View } from "react-native";
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import { Text } from "../AppText";
-import { Button, Choice, DISPLAY_BOLD, Input, Section, Status, TeamTag } from "../ui";
+import { Button, Choice, Input, Section, Status, TeamTag } from "../ui";
 import { useApp } from "../../core/context";
 import { friendlyError } from "../../core/friendly-error";
 import {
@@ -190,7 +190,7 @@ export function MatchHeader({
         <Text
           numberOfLines={2}
           maxFontSizeMultiplier={1.5}
-          style={{ color: theme.text, fontSize: 24, fontFamily: DISPLAY_BOLD }}
+          style={{ color: theme.text, fontSize: 20, fontWeight: "700" }}
         >
           {title}
         </Text>

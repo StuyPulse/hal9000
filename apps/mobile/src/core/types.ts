@@ -146,6 +146,10 @@ export type Palette = {
   bg: string;
   surface: string;
   panel: string;
+  /** The raised part of a segmented control. */
+  thumb: string;
+  /** Data: chart bars, ranks and progress. Never an alliance, so never red or blue. */
+  accent: string;
   text: string;
   muted: string;
   line: string;

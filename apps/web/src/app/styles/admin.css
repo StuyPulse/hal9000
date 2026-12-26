@@ -364,9 +364,6 @@
   align-items: start;
   gap: 14px;
 }
-.adm-split.side-left {
-  grid-template-columns: 360px minmax(0, 1fr);
-}
 .adm-side {
   display: grid;
   gap: 14px;
@@ -780,8 +777,7 @@
 }
 
 @media (max-width: 1100px) {
-  .adm-split,
-  .adm-split.side-left {
+  .adm-split {
     grid-template-columns: minmax(0, 1fr);
   }
   /* The list people came for stays first; adding something new follows it. */
@@ -1619,22 +1615,6 @@
 .adm-none.error {
   color: rgb(var(--sp-error));
 }
-
-.adm-notice {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin: 0 0 14px;
-  padding: 12px 16px;
-  border-radius: 16px;
-  background: rgb(var(--sp-warning) / 0.12);
-}
-.adm-notice p {
-  margin: 0;
-  font-size: 0.8438rem;
-  line-height: 1.5;
-  color: rgb(var(--sp-text));
-}
 .adm-notice-dot {
   display: inline-block;
   flex: none;
@@ -1644,77 +1624,6 @@
   border-radius: 50%;
   background: rgb(var(--sp-warning));
   box-shadow: 0 0 0 3px rgb(var(--sp-warning) / 0.2);
-}
-.adm-code,
-.field textarea.adm-code {
-  width: 100%;
-  min-height: 420px;
-  padding: 14px;
-  font-family: var(--font-geist-mono), ui-monospace, monospace !important;
-  font-size: 0.75rem;
-  line-height: 1.55;
-  resize: vertical;
-}
-.adm-form-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-.adm-form-actions .button {
-  min-height: 44px;
-}
-.adm-form-actions .error,
-.adm-form-actions .trend {
-  margin: 0;
-}
-.adm-version-list {
-  display: grid;
-  gap: 6px;
-}
-.adm-version {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-  padding: 10px;
-  border-radius: 14px;
-}
-.adm-version.is-active {
-  background: rgb(var(--sp-success) / 0.08);
-}
-.adm-version-num {
-  display: grid;
-  place-items: center;
-  min-width: 42px;
-  height: 34px;
-  padding: 0 8px;
-  border-radius: 10px;
-  background: rgb(var(--sp-elevated));
-  font-size: 0.875rem;
-  font-weight: 650;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-}
-.adm-version.is-active .adm-version-num {
-  background: rgb(var(--sp-surface));
-  box-shadow: var(--sp-shadow);
-}
-.adm-version-copy {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-.adm-version-copy strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-.adm-version-copy span {
-  font-size: 0.7812rem;
-  color: rgb(var(--sp-textFaint));
 }
 
 /* =========================================================
@@ -1826,10 +1735,6 @@
   }
   .card-head.adm-head:has(.adm-role-counts) {
     flex-direction: column;
-  }
-  .adm-code,
-  .field textarea.adm-code {
-    min-height: 300px;
   }
 }
 

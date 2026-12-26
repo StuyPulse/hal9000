@@ -317,48 +317,11 @@
   .offline-banner a {
     @apply inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-bold text-stuypulse-textMuted transition hover:bg-stuypulse-bg hover:text-stuypulse-text;
   }
-  .qr-stage {
-    @apply mx-auto my-3 w-full max-w-[560px] overflow-hidden rounded-lg bg-white p-2;
-  }
-  .qr-stage canvas,
-  .qr-stage video {
-    @apply mx-auto block h-auto max-w-full;
-  }
-  .qr-stage video {
-    @apply w-full;
-  }
-  .qr-actions {
-    @apply mb-3;
-  }
-  .qr-report-list {
-    @apply mb-4 grid gap-2;
-  }
-  .qr-start {
-    @apply w-full;
-  }
   .qr-progress {
     @apply my-3 grid gap-2;
   }
   .qr-progress progress {
     @apply h-3 w-full;
-  }
-  .qr-received-head {
-    @apply mt-5;
-  }
-  .offline-queue-actions {
-    @apply flex flex-wrap gap-2;
-  }
-  .offline-queue-actions .button {
-    @apply min-h-9 px-3 py-1.5 text-xs;
-  }
-  .offline-queue-list {
-    @apply grid gap-2;
-  }
-  .offline-queue-list > div {
-    @apply flex flex-wrap items-center justify-between gap-2 rounded-lg border border-stuypulse-border bg-stuypulse-bg/50 px-3 py-2 text-sm;
-  }
-  .offline-queue-list span {
-    @apply text-xs text-stuypulse-textMuted;
   }
 
   .grid {
@@ -368,15 +331,8 @@
   .stats {
     @apply grid-cols-4;
   }
-  .dashboard-stats {
-    @apply mb-[18px] grid-cols-1;
-    max-width: 340px;
-  }
   .card {
     @apply rounded-panel bg-stuypulse-surface p-5 shadow-panel;
-  }
-  .admin-stack {
-    @apply grid gap-4;
   }
   .email-access-list {
     @apply grid gap-3;
@@ -385,18 +341,12 @@
     margin: 0;
     overflow-wrap: anywhere;
   }
-  .stat-value {
-    @apply mt-3.5 text-3xl font-extrabold leading-none tracking-[-0.07em];
-  }
   .stat-label {
     @apply text-xs font-semibold text-stuypulse-textMuted;
   }
   .trend {
     @apply mt-2 text-[0.6875rem] font-medium text-stuypulse-success;
     font-family: var(--font-dm-mono), monospace;
-  }
-  .dashboard-grid {
-    @apply mt-[18px] grid grid-cols-[1.45fr_1fr] items-start gap-4;
   }
   .card-head {
     @apply mb-[18px] flex items-center justify-between gap-3;
@@ -461,31 +411,6 @@
   .button.danger {
     @apply bg-stuypulse-allianceRed text-white hover:bg-stuypulse-allianceRed/85 active:bg-stuypulse-allianceRed/75;
   }
-
-  .page-grid {
-    @apply grid grid-cols-[minmax(0,1fr)_320px] gap-[18px];
-  }
-  .list-row {
-    @apply flex items-center justify-between gap-2.5 border-t border-stuypulse-border py-4;
-  }
-  .submission-row {
-    @apply transition-colors hover:bg-stuypulse-elevated;
-  }
-  .submission-row-main {
-    @apply flex min-w-0 flex-1 items-center justify-between gap-3;
-  }
-  .submission-row-main > :first-child {
-    @apply min-w-0;
-  }
-  .submission-row-action {
-    @apply flex shrink-0 items-center gap-3 text-sm font-bold text-stuypulse-textMuted;
-  }
-  .submission-filter-row {
-    @apply mb-5 grid max-w-2xl grid-cols-2 gap-3;
-  }
-  .submission-top-controls {
-    @apply flex flex-wrap items-end justify-end gap-3;
-  }
   .submission-event-filter {
     @apply grid min-w-[220px] gap-1 text-[0.625rem] font-bold tracking-normal text-stuypulse-textMuted;
     font-variant-numeric: tabular-nums;
@@ -520,23 +445,6 @@
   }
   .submission-detail {
     @apply max-w-5xl overflow-hidden p-0;
-  }
-  .submission-detail-head {
-    @apply flex items-start justify-between gap-4 border-b border-stuypulse-border bg-stuypulse-elevated/50 px-5 py-5;
-  }
-  .submission-detail-head h2 {
-    @apply mt-1 text-xl;
-  }
-  .submission-detail-head p {
-    @apply mb-0 mt-1;
-  }
-  .submission-kind {
-    @apply text-[0.625rem] font-bold tracking-normal text-stuypulse-redHover;
-    font-variant-numeric: tabular-nums;
-  }
-  .submission-meta {
-    @apply mx-5 mb-5 flex flex-wrap gap-x-5 gap-y-2 border-b border-stuypulse-border py-3 text-[0.625rem] font-medium tracking-normal text-stuypulse-textMuted;
-    font-variant-numeric: tabular-nums;
   }
   .submission-detail-grid {
     @apply grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] items-start gap-x-8 px-5 pb-5;
@@ -609,15 +517,6 @@
   .auto-path-preview img {
     @apply absolute inset-0 h-full w-full;
   }
-  .photo-input-actions {
-    @apply flex flex-wrap gap-2;
-  }
-  .photo-input-actions input {
-    @apply sr-only;
-  }
-  .photo-input-actions label {
-    @apply mb-0;
-  }
   .pit-photo-queue {
     @apply mt-3 rounded-lg border border-stuypulse-border bg-stuypulse-bg p-3;
   }
@@ -636,27 +535,11 @@
   .pit-photo-queue button {
     @apply grid h-7 w-7 shrink-0 place-items-center rounded-md border border-stuypulse-border text-stuypulse-textMuted transition hover:border-stuypulse-red hover:text-stuypulse-text disabled:cursor-not-allowed disabled:opacity-50;
   }
-  .pit-photo-submit {
-    @apply mt-4 flex flex-wrap items-center gap-3;
-  }
-  .pit-photo-submit p {
-    @apply mb-0;
-  }
-  .pit-photo-submit > .button:disabled {
-    @apply cursor-not-allowed opacity-50;
-  }
   .muted {
     @apply text-xs text-stuypulse-textMuted;
   }
   .section {
     @apply mt-[18px];
-  }
-  .section-title {
-    @apply mb-2.5 mt-[22px] text-[0.6875rem] font-medium tracking-normal text-stuypulse-textMuted;
-    font-variant-numeric: tabular-nums;
-  }
-  .form-grid {
-    @apply grid grid-cols-2 gap-4;
   }
   .auto-path-field {
     @apply col-span-full;
@@ -905,32 +788,6 @@
     @apply text-white;
   }
   /* The same seven positions as tappable names: the map's circles are too small for a fingertip on a phone. */
-  .spot-list {
-    @apply mt-3 grid grid-cols-2 gap-2;
-  }
-  .spot-list .spot-option:last-child {
-    grid-column: 1 / -1;
-  }
-  .spot-option {
-    @apply flex min-h-11 items-center gap-2.5 rounded-lg border border-stuypulse-border bg-stuypulse-surface px-3 text-left text-sm font-semibold text-stuypulse-text transition hover:border-stuypulse-text;
-  }
-  .spot-option b {
-    @apply grid h-6 w-6 shrink-0 place-items-center rounded-full bg-stuypulse-elevated text-xs;
-  }
-  .spot-option.red {
-    @apply border-stuypulse-allianceRed bg-stuypulse-allianceRed text-white;
-  }
-  .spot-option.blue {
-    @apply border-stuypulse-allianceBlue bg-stuypulse-allianceBlue text-white;
-  }
-  .spot-option.red b,
-  .spot-option.blue b {
-    @apply bg-white/25;
-  }
-  .spot-choice {
-    @apply mt-3 text-xs font-semibold text-stuypulse-textMuted;
-    font-family: var(--font-dm-mono), monospace;
-  }
   @container (max-width: 44rem) {
     /* Too narrow for labels: numbered circles, named in the line under the map. */
     .field-map .spot {
@@ -953,76 +810,9 @@
       font-size: 0.8rem;
     }
   }
-  .team-picker {
-    @apply mt-3 flex flex-wrap gap-2;
-  }
-  .team-pick {
-    @apply min-h-11 rounded-lg border border-stuypulse-border bg-stuypulse-bg px-3 py-2 text-sm font-bold;
-  }
-  .team-pick.red {
-    @apply border-stuypulse-allianceRed bg-stuypulse-allianceRed text-white;
-  }
-  .team-pick.blue {
-    @apply border-stuypulse-allianceBlue bg-stuypulse-allianceBlue text-white;
-  }
-  .team-pick.manual {
-    @apply border-stuypulse-red bg-stuypulse-red/20 text-stuypulse-text;
-  }
-  .scheduled-scout-fields {
-    @apply grid gap-5;
-  }
-  .robot-picker {
-    @apply mt-2 grid gap-2;
-  }
-  .robot-alliance {
-    @apply grid grid-cols-[auto_repeat(3,minmax(0,1fr))] items-stretch gap-2;
-  }
-  .robot-alliance-label {
-    @apply px-1 text-[0.625rem] font-extrabold tracking-normal;
-    font-variant-numeric: tabular-nums;
-  }
-  .robot-alliance.red .robot-alliance-label {
-    @apply text-stuypulse-redText;
-  }
-  .robot-alliance.blue .robot-alliance-label {
-    @apply text-stuypulse-blueText;
-  }
-  .robot-pick {
-    @apply min-h-12 min-w-0 rounded-lg border-2 px-3 py-2 text-left text-sm font-extrabold transition hover:brightness-110;
-  }
-  .robot-pick.red {
-    @apply border-stuypulse-allianceRed bg-stuypulse-allianceRed/10 text-stuypulse-text;
-  }
-  .robot-pick.blue {
-    @apply border-stuypulse-allianceBlue bg-stuypulse-allianceBlue/10 text-stuypulse-text;
-  }
-  .robot-pick.selected.red {
-    @apply bg-stuypulse-allianceRed text-white;
-  }
-  .robot-pick.selected.blue {
-    @apply bg-stuypulse-allianceBlue text-white;
-  }
-  .option-toggle {
-    @apply flex min-h-11 items-center gap-3 rounded-lg border border-stuypulse-border bg-stuypulse-elevated px-3 text-sm font-bold text-stuypulse-text;
-  }
-  .option-toggle input {
-    @apply h-5 w-5 accent-stuypulse-red;
-  }
 
   .auth {
     @apply grid min-h-screen grid-cols-[1.15fr_.85fr];
-  }
-  .auth-aside {
-    @apply relative overflow-hidden bg-stuypulse-surface p-14;
-    background-image: radial-gradient(
-      circle at 20% 15%,
-      theme("colors.stuypulse.redPressed"),
-      theme("colors.stuypulse.surface") 52%,
-      theme("colors.stuypulse.bg")
-    );
-  }
-  .auth-panel {
-    @apply grid place-items-center bg-stuypulse-bg p-7;
   }
   .auth-form {
     @apply w-full max-w-[390px];
@@ -1071,15 +861,6 @@
   .auth-card {
     @apply w-full max-w-[430px] rounded-panel border border-stuypulse-border bg-stuypulse-surface p-6 shadow-elevated;
   }
-  .auth-feature {
-    @apply absolute bottom-14 left-14 right-14 rounded-panel border border-stuypulse-border bg-stuypulse-elevated/90 p-5 shadow-elevated;
-  }
-  .auth-feature strong {
-    @apply mb-1.5 block text-xl tracking-[-0.05em];
-  }
-  .auth-feature p {
-    @apply m-0 text-[0.8125rem] leading-relaxed text-stuypulse-textMuted;
-  }
   .error {
     @apply mt-2 text-xs text-stuypulse-error;
   }
@@ -1091,10 +872,6 @@
   }
   .steps strong {
     @apply text-stuypulse-redHover;
-  }
-
-  .assignment-toolbar {
-    @apply flex items-end justify-between gap-[18px];
   }
   /* Not overflow-hidden: the Clear confirmation opens below its button and must stay reachable. */
   .assignment-setup {
@@ -1164,9 +941,6 @@
   .assignment-clear > .error,
   .assignment-clear > .trend {
     @apply absolute left-5 top-[calc(100%-1rem)] z-10 max-w-[20rem];
-  }
-  .assignment-setup-hint {
-    @apply m-0 border-t border-stuypulse-border bg-stuypulse-bg/40 px-5 py-3 text-xs leading-relaxed text-stuypulse-textMuted;
   }
   .assignment-rosters {
     @apply mb-[18px];
@@ -1344,160 +1118,11 @@
   .searchable-member-results .muted {
     @apply m-0 p-3 text-xs;
   }
-  .pit-photo-grid {
-    @apply grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3;
-  }
-  .pit-photo-grid img {
-    @apply h-auto max-h-[420px] w-full rounded-lg border border-stuypulse-border bg-stuypulse-bg object-contain;
-  }
-  .pit-tabs-workspace {
-    @apply grid gap-4;
-  }
-  .pit-tabs {
-    @apply flex gap-1 overflow-x-auto rounded-lg border border-stuypulse-border bg-stuypulse-bg/50 p-1;
-    -webkit-overflow-scrolling: touch;
-  }
-  .pit-tabs button {
-    @apply min-h-11 shrink-0 rounded-md px-3 text-xs font-extrabold text-stuypulse-textMuted transition hover:bg-stuypulse-elevated hover:text-stuypulse-text;
-  }
-  .pit-tabs button.active {
-    @apply bg-stuypulse-surface text-stuypulse-text shadow-sm;
-  }
-  .pit-tabs button span {
-    @apply ml-1.5 rounded-full bg-stuypulse-warning/15 px-1.5 py-0.5 text-[0.625rem] text-stuypulse-warning;
-    font-family: var(--font-dm-mono), monospace;
-  }
-  .team-directory-row {
-    @apply transition-colors hover:bg-stuypulse-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stuypulse-redHover;
-  }
-  .photo-coverage {
-    @apply grid grid-cols-2 gap-3;
-  }
-  .photo-coverage > div {
-    @apply rounded-lg border border-stuypulse-border bg-stuypulse-bg p-3;
-  }
-  .photo-coverage strong {
-    @apply text-xs tracking-normal text-stuypulse-textMuted;
-  }
-  .photo-coverage p {
-    @apply mb-0 mt-2 text-sm font-bold;
-  }
-  .pit-photo-tab-stack,
-  .scouting-page-stack {
-    @apply grid gap-4;
-  }
-  .pit-photo-missing {
-    @apply rounded-lg border border-stuypulse-border bg-stuypulse-bg/50 p-4;
-  }
-  .pit-photo-missing > p {
-    @apply mb-3 text-sm font-bold text-stuypulse-text;
-  }
-  .pit-photo-missing-list {
-    @apply flex flex-wrap gap-2;
-  }
-  .pit-photo-missing-list button {
-    @apply inline-flex min-h-10 items-center gap-2 rounded-lg border border-stuypulse-border bg-stuypulse-surface px-3 text-left transition hover:border-stuypulse-red hover:bg-stuypulse-elevated;
-  }
-  .pit-photo-missing-list strong {
-    @apply text-sm text-stuypulse-text;
-  }
-  .pit-photo-missing-list small {
-    @apply max-w-36 truncate text-xs text-stuypulse-textMuted;
-  }
-  .pit-photo-complete {
-    @apply flex items-center gap-4 rounded-lg border border-emerald-400/30 bg-emerald-500/10 p-4;
-    animation: pit-photo-complete 700ms ease-out both;
-  }
-  .pit-photo-complete > span {
-    @apply grid h-12 w-12 shrink-0 place-items-center rounded-full bg-emerald-400 text-2xl font-black text-stuypulse-bg;
-    animation: pit-photo-check 500ms 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  }
-  .pit-photo-complete strong {
-    @apply text-sm text-emerald-200;
-  }
-  .pit-photo-complete p {
-    @apply mb-0 mt-1 text-xs text-emerald-100/70;
-  }
-  @keyframes pit-photo-complete {
-    from {
-      opacity: 0;
-      transform: translateY(8px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-  @keyframes pit-photo-check {
-    from {
-      transform: scale(0.45) rotate(-15deg);
-    }
-    to {
-      transform: scale(1) rotate(0);
-    }
-  }
   .global-document {
     @apply overflow-hidden;
   }
-  .global-document-editor {
-    @apply mb-4 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3;
-  }
-  .global-document-frame {
-    @apply h-[70vh] w-full rounded-lg border border-stuypulse-border bg-white;
-  }
-  .comparison-row {
-    @apply mb-4 grid gap-1.5;
-  }
-  .comparison-row strong {
-    @apply text-xs text-stuypulse-textMuted;
-  }
-  .comparison-bar {
-    @apply min-h-7 rounded-md px-2 py-1 text-xs font-bold text-white;
-  }
-  .comparison-bar.red {
-    @apply bg-stuypulse-allianceRed;
-  }
-  .comparison-bar.blue {
-    @apply bg-stuypulse-allianceBlue;
-  }
-  .form-launcher {
-    @apply grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3;
-  }
-  .form-launch {
-    @apply grid min-h-36 content-between rounded-panel border border-stuypulse-border bg-stuypulse-surface p-5 transition hover:-translate-y-0.5 hover:border-stuypulse-redHover hover:bg-stuypulse-elevated;
-  }
-  .form-launch span,
-  .form-kicker {
-    @apply text-[0.625rem] font-medium tracking-normal text-stuypulse-redHover;
-    font-variant-numeric: tabular-nums;
-  }
-  .form-launch strong {
-    @apply text-base text-stuypulse-text;
-  }
-  .form-launch small {
-    @apply text-xs text-stuypulse-textMuted;
-  }
   .match-scout-grid {
     @apply grid grid-cols-2 items-start gap-5;
-  }
-  .match-scout-grid .scouting-card {
-    @apply mx-0 w-full;
-  }
-  .scouting-card {
-    @apply mx-auto grid max-w-5xl gap-5 rounded-panel border border-stuypulse-border bg-stuypulse-surface p-6 shadow-elevated;
-  }
-  .form-grid > *,
-  .scoring-row > * {
-    min-width: 0;
-  }
-  .form-intro {
-    @apply border-b border-stuypulse-border pb-5;
-  }
-  .form-intro h2 {
-    @apply mt-2 text-2xl;
-  }
-  .form-intro p {
-    @apply mb-0 mt-2 max-w-2xl text-sm leading-relaxed text-stuypulse-textMuted;
   }
   .match-roster {
     @apply flex gap-5 rounded-lg border border-stuypulse-border bg-stuypulse-bg px-3 py-2 text-xs font-bold;
@@ -1505,73 +1130,11 @@
   .manual-team-search {
     @apply relative;
   }
-  .manual-team-results {
-    @apply mt-2 max-h-56 overflow-y-auto rounded-lg border border-stuypulse-border bg-stuypulse-bg;
-  }
-  .manual-team-results button {
-    @apply flex min-h-11 w-full min-w-0 items-center justify-between border-b border-stuypulse-border px-3 py-2 text-left text-sm font-bold text-stuypulse-text transition-colors last:border-b-0 hover:bg-stuypulse-elevated;
-  }
-  .manual-team-results button span {
-    @apply ml-3 flex-1 truncate text-right text-xs font-medium text-stuypulse-textMuted;
-  }
-  .manual-team-results button.selected {
-    @apply bg-stuypulse-red/15 text-stuypulse-text;
-  }
-  .manual-team-results .muted {
-    @apply m-0 px-3 py-3;
-  }
-  .manual-selection {
-    @apply mb-0 mt-2 text-xs text-stuypulse-textMuted;
-  }
   .form-section {
     @apply rounded-lg border border-stuypulse-border bg-stuypulse-bg/40 p-5;
   }
-  .form-section .section-title {
-    @apply mt-0 text-stuypulse-redHover;
-  }
-  .scoring-table {
-    @apply mt-4 overflow-hidden rounded-lg border border-stuypulse-border;
-  }
-  .scoring-head,
-  .scoring-row {
-    @apply grid grid-cols-[minmax(130px,1fr)_minmax(185px,1fr)_minmax(185px,1fr)] items-center gap-3 border-b border-stuypulse-border px-3 py-3;
-  }
-  .scoring-head {
-    @apply bg-stuypulse-elevated text-[0.625rem] font-medium tracking-normal text-stuypulse-textMuted;
-    font-variant-numeric: tabular-nums;
-  }
-  .scoring-row:last-child {
-    @apply border-b-0;
-  }
-  .scoring-row.auto-row {
-    @apply border-l-2 border-l-stuypulse-red bg-stuypulse-red/10;
-  }
-  .scoring-row strong {
-    @apply text-sm;
-  }
-  .form-actions {
-    @apply flex justify-end gap-3;
-  }
-  .form-field-actions {
-    @apply mb-4 flex flex-wrap gap-2;
-  }
   .breakage-issues {
     @apply mt-4 grid gap-3;
-  }
-  .breakage-issue {
-    @apply rounded-lg border border-stuypulse-border bg-stuypulse-surface p-4;
-  }
-  .breakage-issue-head {
-    @apply mb-3 flex items-center justify-between gap-3;
-  }
-  .breakage-issue-head strong {
-    @apply text-sm;
-  }
-  .icon-button {
-    @apply grid h-9 w-9 place-items-center rounded-lg border border-stuypulse-border bg-stuypulse-bg text-stuypulse-textMuted transition hover:border-stuypulse-red hover:text-stuypulse-text;
-  }
-  .breakage-add {
-    @apply justify-self-start;
   }
   .match-timestamp {
     @apply flex items-center gap-1.5;
@@ -1587,27 +1150,6 @@
   }
   .match-timestamp span {
     @apply text-lg font-bold text-stuypulse-textMuted;
-  }
-  .manual-alliance-picker {
-    @apply border-0 p-0;
-  }
-  .manual-alliance-picker legend {
-    @apply mb-2 text-sm font-semibold text-stuypulse-text;
-  }
-  .alliance-toggle {
-    @apply grid grid-cols-2 overflow-hidden rounded-lg border border-stuypulse-border;
-  }
-  .alliance-toggle button {
-    @apply min-h-11 bg-stuypulse-bg px-4 text-sm font-extrabold tracking-normal text-stuypulse-textMuted transition-colors;
-  }
-  .alliance-toggle button + button {
-    @apply border-l border-stuypulse-border;
-  }
-  .alliance-toggle button.red[aria-checked="true"] {
-    @apply bg-stuypulse-red text-stuypulse-text;
-  }
-  .alliance-toggle button.blue[aria-checked="true"] {
-    @apply bg-blue-600 text-stuypulse-text;
   }
   .match-page-header {
     @apply sticky top-0 z-20 -mx-3 mb-5 bg-stuypulse-bg/95 px-3 pt-3;
@@ -1628,14 +1170,8 @@
   .schedule-local-match-actions .error {
     @apply basis-full text-xs;
   }
-  .history-details {
-    @apply mt-4 border-t border-stuypulse-border pt-4;
-  }
   details summary {
     @apply cursor-pointer text-sm font-bold text-stuypulse-text;
-  }
-  .note-group {
-    @apply mt-4 border-t border-stuypulse-border pt-3 text-xs;
   }
   .table-scroll {
     @apply overflow-x-auto;
@@ -1643,9 +1179,6 @@
   }
   .table-scroll table {
     @apply min-w-[680px];
-  }
-  .schedule-filters {
-    @apply mb-4 grid grid-cols-3 gap-3;
   }
   .practice-setup {
     @apply mb-4 rounded-lg border border-stuypulse-border bg-stuypulse-bg p-4;
@@ -1783,14 +1316,8 @@
   .manual-match-list button span {
     @apply text-stuypulse-textMuted;
   }
-  .schedule-filters select {
-    @apply w-full rounded-lg border border-stuypulse-border bg-stuypulse-bg px-3 py-2 text-sm text-stuypulse-text;
-  }
   .searchable-team-select {
     @apply relative min-w-0;
-  }
-  .selection-value {
-    @apply flex min-h-11 items-center rounded-lg border border-stuypulse-border bg-stuypulse-elevated px-3 text-sm font-semibold text-stuypulse-text;
   }
   .searchable-team-input {
     @apply flex min-h-11 overflow-hidden rounded-lg border border-stuypulse-border bg-stuypulse-bg;
@@ -1828,15 +1355,12 @@
   .searchable-team-results .muted {
     @apply m-0 px-3 py-2 text-xs;
   }
-  .filter-tabs,
   .event-selector-links {
     @apply flex flex-wrap gap-2;
   }
-  .filter-tabs a,
   .event-selector-links a {
     @apply rounded-lg border border-stuypulse-border px-3 py-2 text-xs font-bold text-stuypulse-textMuted hover:bg-stuypulse-elevated hover:text-stuypulse-text;
   }
-  .filter-tabs a.active,
   .event-selector-links a.active {
     @apply border-stuypulse-red bg-stuypulse-red/15 text-stuypulse-text;
   }
@@ -1849,284 +1373,11 @@
   .event-select select {
     @apply min-h-11 w-full rounded-lg border border-stuypulse-border bg-stuypulse-bg px-3 py-2 text-sm text-stuypulse-text;
   }
-  .team-stat-grid {
-    @apply grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3;
-  }
-  .team-stat-grid .card {
-    @apply min-h-[104px] p-4;
-  }
-  .team-stat-value {
-    @apply mt-3 text-xl font-extrabold tracking-[-0.05em];
-    font-family: var(--font-dm-mono), monospace;
-  }
-  .team-hero {
-    @apply grid grid-cols-[minmax(250px,.85fr)_minmax(0,1.15fr)] overflow-hidden p-0;
-    min-height: clamp(26rem, 38dvh, 34rem);
-  }
-  .team-hero-photo {
-    @apply min-h-[26rem] border-r border-stuypulse-border bg-stuypulse-bg/60;
-  }
-  .team-photo-carousel,
-  .team-photo-empty {
+  .team-photo-carousel {
     @apply relative grid h-full min-h-0 overflow-hidden;
   }
   .team-photo-carousel > img {
     @apply h-full min-h-0 w-full bg-stuypulse-bg object-cover;
-  }
-  .team-photo-empty {
-    @apply content-center justify-items-center gap-1 px-5 text-center text-stuypulse-textMuted;
-  }
-  .team-photo-empty strong {
-    @apply text-sm font-extrabold text-stuypulse-text;
-  }
-  .team-photo-empty span {
-    @apply text-xs leading-relaxed;
-  }
-  .team-photo-controls {
-    @apply absolute bottom-0 left-0 right-0 grid grid-cols-[auto_auto_1fr] items-center gap-2 border-t border-stuypulse-border bg-stuypulse-bg/95 p-2;
-  }
-  .team-photo-controls button {
-    @apply min-h-10 rounded-md border border-stuypulse-border bg-stuypulse-surface px-3 text-xs font-bold text-stuypulse-text transition hover:border-stuypulse-textMuted hover:bg-stuypulse-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stuypulse-redHover;
-  }
-  .team-photo-expand {
-    @apply border-stuypulse-redHover bg-stuypulse-red/10 text-stuypulse-text;
-  }
-  .team-photo-controls .team-photo-expand {
-    @apply justify-self-end;
-  }
-  .team-photo-expand-solo {
-    @apply absolute bottom-3 right-3 z-10 min-h-10 rounded-md border px-3 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stuypulse-redHover;
-  }
-  .team-photo-lightbox {
-    @apply fixed inset-0 z-[120] grid grid-rows-[minmax(0,1fr)_auto] gap-3 bg-stuypulse-bg/95 p-4;
-    padding-top: max(1rem, env(safe-area-inset-top));
-    padding-right: max(1rem, env(safe-area-inset-right));
-    padding-bottom: max(1rem, env(safe-area-inset-bottom));
-    padding-left: max(1rem, env(safe-area-inset-left));
-  }
-  .team-photo-lightbox > img {
-    @apply min-h-0 max-h-full w-full max-w-full self-center justify-self-center object-contain;
-  }
-  .team-photo-lightbox-controls {
-    @apply mx-auto flex w-full max-w-2xl flex-wrap items-center justify-center gap-2;
-  }
-  .team-photo-lightbox-controls button {
-    @apply min-h-11 rounded-md border border-stuypulse-border bg-stuypulse-surface px-4 text-sm font-bold text-stuypulse-text transition hover:border-stuypulse-textMuted hover:bg-stuypulse-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stuypulse-redHover;
-  }
-  .team-photo-lightbox-controls span {
-    @apply px-2 text-xs font-bold text-stuypulse-textMuted;
-    font-family: var(--font-dm-mono), monospace;
-  }
-  .team-hero-summary {
-    @apply grid content-center gap-5 p-5;
-  }
-  .team-hero-head,
-  .team-research-head {
-    @apply flex flex-wrap items-start justify-between gap-3;
-  }
-  .team-hero-head h2,
-  .team-research-head h2 {
-    @apply text-base font-extrabold tracking-[-0.02em] text-stuypulse-text;
-  }
-  .team-overview-metrics {
-    @apply grid grid-cols-2 gap-x-5 gap-y-4;
-  }
-  .team-overview-metrics > div {
-    @apply border-l border-stuypulse-border pl-3;
-  }
-  .team-overview-metrics span,
-  .team-overview-metrics small {
-    @apply block text-xs text-stuypulse-textMuted;
-  }
-  .team-overview-metrics strong {
-    @apply mt-1.5 block whitespace-nowrap text-2xl font-extrabold tracking-[-0.05em];
-    font-family: var(--font-dm-mono), monospace;
-    font-size: clamp(1.25rem, 2.1vw, 2rem);
-  }
-  .team-overview-metrics small {
-    @apply mt-1 text-[0.625rem];
-  }
-  .coverage-list {
-    @apply mt-4 grid gap-3;
-  }
-  .team-research-empty {
-    @apply flex items-center justify-between gap-4 rounded-lg border border-stuypulse-border bg-stuypulse-bg/40 px-4 py-3 text-xs;
-  }
-  .team-research-empty > span:last-child {
-    @apply text-right text-stuypulse-textMuted;
-  }
-  .team-pit-details,
-  .team-research-details {
-    @apply overflow-hidden rounded-lg border border-stuypulse-border bg-stuypulse-bg/40;
-  }
-  .team-pit-details summary,
-  .team-research-details summary {
-    @apply flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 px-4 py-3;
-  }
-  .team-pit-details summary::-webkit-details-marker,
-  .team-research-details summary::-webkit-details-marker {
-    display: none;
-  }
-  .team-research-details summary:focus-visible {
-    @apply outline-none ring-2 ring-inset ring-stuypulse-redHover;
-  }
-  .team-research-category {
-    @apply grid gap-1 text-left;
-  }
-  .team-research-category strong {
-    @apply text-sm font-extrabold text-stuypulse-text;
-  }
-  .team-research-category small {
-    @apply text-xs text-stuypulse-textMuted;
-  }
-  .team-research-action {
-    @apply inline-flex min-h-10 shrink-0 items-center rounded-md border border-stuypulse-border bg-stuypulse-surface px-3 text-xs font-bold text-stuypulse-textMuted transition;
-  }
-  .team-research-details summary:hover .team-research-action,
-  .team-research-details[open] .team-research-action {
-    @apply border-stuypulse-red bg-stuypulse-red/15 text-stuypulse-text;
-  }
-  .team-pit-reports {
-    @apply grid gap-3 border-t border-stuypulse-border p-3;
-  }
-  .team-pit-report {
-    @apply grid gap-3;
-  }
-  .team-pit-report + .team-pit-report {
-    @apply border-t border-stuypulse-border pt-3;
-  }
-  .team-pit-report-head {
-    @apply flex items-center justify-between gap-3 text-xs text-stuypulse-textMuted;
-  }
-  .team-research-photos {
-    @apply m-3;
-  }
-  .team-timeline-card {
-    @apply max-w-6xl;
-  }
-  .team-timeline-head-actions {
-    @apply flex items-center justify-end gap-3;
-  }
-  .team-timeline-head-actions .app-select {
-    @apply min-w-52 max-w-none;
-  }
-  .team-timeline-metrics {
-    @apply mb-3 flex flex-wrap gap-2;
-  }
-  .team-timeline-metrics button {
-    @apply min-h-9 rounded-md border border-stuypulse-border bg-stuypulse-bg px-2.5 text-[0.6875rem] font-bold text-stuypulse-textMuted transition hover:bg-stuypulse-elevated hover:text-stuypulse-text;
-  }
-  .team-timeline-metrics button.active {
-    @apply border-stuypulse-red bg-stuypulse-red/15 text-stuypulse-text;
-  }
-  .team-timeline-chart {
-    @apply mb-5 h-[320px] rounded-lg border border-stuypulse-border bg-stuypulse-bg/60 p-3;
-  }
-  .team-timeline-empty {
-    @apply mb-5 rounded-lg border border-stuypulse-border bg-stuypulse-bg/60 p-4;
-  }
-  .team-timeline-list {
-    @apply overflow-hidden rounded-lg border border-stuypulse-border;
-  }
-  .team-timeline-row {
-    @apply grid grid-cols-[minmax(110px,.8fr)_minmax(92px,.65fr)_minmax(150px,1fr)_auto] items-center gap-3 border-b border-stuypulse-border bg-stuypulse-surface px-4 py-3 last:border-b-0;
-  }
-  .team-timeline-row.scouted {
-    box-shadow: inset 3px 0 0 theme("colors.stuypulse.success");
-  }
-  .team-timeline-row.missing {
-    box-shadow: inset 3px 0 0 theme("colors.stuypulse.warning");
-  }
-  .team-timeline-match,
-  .team-timeline-result,
-  .team-timeline-coverage {
-    @apply grid gap-0.5;
-  }
-  .team-timeline-coverage-head {
-    @apply flex min-w-0 items-center gap-2;
-  }
-  .team-timeline-match strong,
-  .team-timeline-result strong,
-  .team-timeline-coverage strong {
-    @apply text-xs;
-  }
-  .team-timeline-match span,
-  .team-timeline-result span,
-  .team-timeline-coverage span {
-    @apply text-[0.625rem] font-medium text-stuypulse-textMuted;
-    font-family: var(--font-dm-mono), monospace;
-  }
-  .team-timeline-source {
-    @apply font-medium text-stuypulse-textMuted;
-  }
-  .team-timeline-source-picker {
-    @apply min-w-[90px] max-w-[120px];
-  }
-  .team-timeline-source-picker .app-select-trigger {
-    @apply min-h-7 px-2 text-[0.625rem];
-  }
-  .team-timeline-source-picker .app-select-menu {
-    @apply z-20 text-[0.625rem];
-  }
-  .team-timeline-match span {
-    @apply font-bold;
-  }
-  .team-timeline-actions {
-    @apply flex justify-end gap-3 text-nowrap;
-  }
-  .team-timeline-compact-reports {
-    @apply col-span-full grid gap-2 border-t border-stuypulse-border pt-2;
-  }
-  .team-timeline-compact-report {
-    @apply grid gap-1;
-  }
-  .team-timeline-compact-report + .team-timeline-compact-report {
-    @apply border-t border-stuypulse-border pt-2;
-  }
-  .team-timeline-compact-report-head {
-    @apply text-[0.625rem] font-bold tracking-normal text-stuypulse-textMuted;
-    font-variant-numeric: tabular-nums;
-  }
-  .team-timeline-quick-stats-scroll {
-    @apply max-w-full overflow-x-auto pb-1;
-    -webkit-overflow-scrolling: touch;
-  }
-  .team-timeline-quick-stats {
-    @apply grid min-w-[820px] grid-cols-[minmax(130px,1.25fr)_minmax(130px,1.25fr)_minmax(60px,.55fr)_minmax(150px,1.5fr)_minmax(130px,1.25fr)_minmax(110px,1fr)] gap-x-3 text-[0.625rem] text-stuypulse-textMuted;
-    font-family: var(--font-dm-mono), monospace;
-  }
-  .team-timeline-quick-stats > div {
-    @apply min-w-0 border-l border-stuypulse-border pl-3 first:border-l-0 first:pl-0;
-  }
-  .team-timeline-quick-stats dt {
-    @apply mb-0.5 font-bold tracking-normal text-stuypulse-text;
-  }
-  .team-timeline-quick-stats dd {
-    @apply m-0 break-words leading-relaxed;
-  }
-  .team-timeline-starting-position {
-    @apply text-stuypulse-text;
-  }
-  .team-timeline-quick-stats strong {
-    @apply mr-1 font-bold text-stuypulse-textMuted;
-  }
-  .timeline-action-button {
-    @apply inline-flex min-h-9 items-center gap-1 rounded-md border border-stuypulse-border bg-stuypulse-bg px-2.5 text-xs font-bold text-stuypulse-textMuted transition hover:border-stuypulse-red hover:text-stuypulse-text;
-  }
-  .timeline-action-button svg {
-    @apply transition-transform duration-200;
-  }
-  .timeline-action-button[aria-expanded="true"] svg {
-    @apply rotate-180;
-  }
-  .team-timeline-reports {
-    @apply col-span-full grid gap-3 border-t border-stuypulse-border pt-3;
-  }
-  .team-timeline-report {
-    @apply rounded-md border border-stuypulse-border bg-stuypulse-bg/40 p-3;
-  }
-  .team-timeline-report-head {
-    @apply mb-2 flex items-center justify-between gap-3 text-xs font-semibold text-stuypulse-textMuted;
   }
   .match-report-summary {
     @apply grid gap-4;
@@ -2186,169 +1437,11 @@
     border-radius: 9999px;
     background: theme("colors.stuypulse.border");
   }
-  .graph-picker {
-    @apply mb-5 flex flex-wrap gap-2;
-  }
-  .graph-picker label {
-    @apply flex min-h-10 items-center gap-2 rounded-lg border border-stuypulse-border bg-stuypulse-bg px-3 text-xs font-bold text-stuypulse-textMuted;
-  }
-  .graph-picker input {
-    @apply h-4 w-4 accent-stuypulse-red;
-  }
   .stats-graph {
     @apply grid gap-4;
   }
-  .graph-row {
-    @apply grid grid-cols-[150px_minmax(0,1fr)] gap-3;
-  }
-  .graph-row > strong {
-    @apply pt-1 text-xs text-stuypulse-textMuted;
-  }
-  .graph-bars {
-    @apply grid gap-2;
-  }
-  .graph-bar-wrap {
-    @apply grid grid-cols-[minmax(60px,1fr)_84px] items-center gap-2;
-  }
-  .graph-bar {
-    @apply block min-h-7 rounded-md px-2 py-1 text-right text-xs font-bold text-white;
-    min-width: 3.5rem;
-  }
-  .graph-bar-wrap small {
-    @apply truncate text-right text-[0.625rem] text-stuypulse-textMuted;
-    font-family: var(--font-dm-mono), monospace;
-  }
-  .comparison-table {
-    @apply mt-4 overflow-hidden rounded-lg border border-stuypulse-border;
-  }
-  .comparison-head,
-  .comparison-metric {
-    @apply grid grid-cols-[minmax(160px,1fr)_minmax(90px,.4fr)_minmax(90px,.4fr)] gap-3 border-b border-stuypulse-border px-4 py-3 text-xs;
-  }
-  .comparison-head {
-    @apply bg-stuypulse-elevated text-[0.625rem] tracking-normal text-stuypulse-textMuted;
-    font-variant-numeric: tabular-nums;
-  }
-  .comparison-metric:last-child {
-    @apply border-b-0;
-  }
-  .comparison-metric strong {
-    @apply text-right;
-    font-family: var(--font-dm-mono), monospace;
-  }
-  .category-list {
-    @apply flex flex-wrap gap-2;
-  }
-  .category-chip {
-    @apply rounded-full border px-3 py-1.5 text-xs font-extrabold;
-    border-color: var(--category);
-    color: var(--category);
-  }
-  .category-create {
-    @apply mt-4 flex flex-wrap gap-2;
-  }
-  .category-create input:first-child {
-    @apply min-h-11 min-w-[190px] flex-1 rounded-lg border border-stuypulse-border bg-stuypulse-bg px-3 text-sm;
-  }
-  .category-create input[type="color"] {
-    @apply h-11 w-11 rounded-lg border border-stuypulse-border bg-stuypulse-bg p-1;
-  }
-  .picklist-grid {
-    @apply grid gap-2;
-  }
-  .pick-row {
-    @apply grid grid-cols-[minmax(150px,1fr)_86px_170px_minmax(180px,1.4fr)_auto] items-end gap-3 rounded-lg border border-stuypulse-border bg-stuypulse-bg/50 p-3;
-  }
-  .pick-row > div {
-    @apply pb-1;
-  }
-  .pick-row > div strong {
-    @apply mr-2 text-base;
-  }
-  .pick-row > div span {
-    @apply text-xs text-stuypulse-textMuted;
-  }
-  .pick-row label {
-    @apply text-[0.625rem] font-bold tracking-normal text-stuypulse-textMuted;
-    font-variant-numeric: tabular-nums;
-  }
-  .pick-row input,
-  .pick-row select,
-  .pick-row textarea {
-    @apply mt-1 block min-h-10 w-full rounded-md border border-stuypulse-border bg-stuypulse-surface px-2 py-1 text-sm text-stuypulse-text;
-    font-family: var(--font-manrope), sans-serif;
-  }
-  .pick-row textarea {
-    @apply min-h-10 max-h-20 resize-y;
-  }
-  .pick-mobile-order {
-    display: none;
-  }
-  .picklist-activity {
-    @apply grid gap-2;
-  }
-  .picklist-activity-row {
-    @apply flex items-start justify-between gap-4 rounded-lg border border-stuypulse-border bg-stuypulse-bg/50 px-3 py-2.5;
-  }
-  .picklist-activity-row > div {
-    @apply grid gap-0.5;
-  }
-  .picklist-activity-row strong {
-    @apply text-sm;
-  }
-  .picklist-activity-row span,
-  .picklist-activity-row small {
-    @apply text-xs text-stuypulse-textMuted;
-  }
-  .picklist-activity-row small {
-    @apply shrink-0 text-right;
-    font-family: var(--font-dm-mono), monospace;
-  }
-  .picklist-activity-actions {
-    @apply flex shrink-0 items-center gap-2;
-  }
-  .picklist-undo-button {
-    @apply inline-flex min-h-8 items-center gap-1 rounded-md border border-stuypulse-border bg-stuypulse-elevated px-2 text-xs font-bold text-stuypulse-text transition hover:border-stuypulse-red hover:text-stuypulse-red disabled:cursor-wait disabled:opacity-60;
-  }
-  .picklist-revision {
-    @apply rounded-lg border border-stuypulse-border bg-stuypulse-surface;
-  }
-  .picklist-revision-head {
-    @apply flex items-center justify-between gap-3 px-3 py-3;
-  }
-  .picklist-revision-head > div {
-    @apply grid gap-0.5;
-  }
-  .picklist-revision-head strong {
-    @apply text-sm;
-  }
-  .picklist-revision-head span {
-    @apply text-xs text-stuypulse-textMuted;
-  }
-  .picklist-revision-details {
-    @apply border-t border-stuypulse-border;
-  }
-  .picklist-revision-details summary {
-    @apply cursor-pointer px-3 py-2.5 text-xs font-bold text-stuypulse-textMuted transition hover:text-stuypulse-text;
-  }
-  .picklist-revision-details > div {
-    @apply grid gap-1 border-t border-stuypulse-border p-2;
-  }
-  .picklist-workspace {
-    @apply sticky top-3 z-30 mb-4 p-0 shadow-elevated;
-  }
   .picklist-tier-manager {
     @apply flex flex-wrap items-center gap-x-5 gap-y-3 px-4 py-3;
-  }
-  .picklist-manager-notice {
-    @apply mb-0 basis-full text-xs;
-  }
-  .picklist-toolbar-group {
-    @apply relative flex flex-wrap items-center gap-2;
-  }
-  .picklist-manager-label {
-    @apply text-[0.625rem] font-bold tracking-normal text-stuypulse-textMuted;
-    font-variant-numeric: tabular-nums;
   }
   .picklist-tier-controls {
     @apply flex flex-wrap items-center gap-2;
@@ -2356,32 +1449,6 @@
   .picklist-tier-jump {
     @apply min-h-9 rounded-full border border-stuypulse-border bg-stuypulse-bg px-3 text-xs font-extrabold transition hover:border-current;
     color: var(--tier);
-  }
-  .picklist-tag-controls {
-    @apply flex flex-wrap items-center gap-2;
-  }
-  .picklist-tag-filter {
-    @apply inline-flex min-h-9 items-center gap-1.5 rounded-full border bg-stuypulse-bg px-3 text-xs font-bold transition;
-    color: var(--tag);
-    border-color: color-mix(in srgb, var(--tag) 45%, transparent);
-  }
-  .picklist-tag-filter:hover,
-  .picklist-tag-filter.active {
-    border-color: var(--tag);
-    color: var(--tag);
-    background-color: color-mix(in srgb, var(--tag) 12%, transparent);
-  }
-  .picklist-clear-tags {
-    @apply inline-flex min-h-9 items-center gap-1 rounded-full border border-stuypulse-border px-3 text-xs font-bold text-stuypulse-textMuted transition hover:border-stuypulse-text hover:text-stuypulse-text;
-  }
-  .picklist-manage-button {
-    @apply grid h-9 w-9 place-items-center rounded-full border border-stuypulse-border bg-stuypulse-bg text-stuypulse-textMuted transition hover:border-stuypulse-text hover:text-stuypulse-text;
-  }
-  .picklist-manager-popover {
-    @apply absolute left-0 top-[calc(100%+0.65rem)] z-50 grid min-w-[340px] gap-3 rounded-lg border border-stuypulse-border bg-stuypulse-elevated p-3 shadow-elevated;
-  }
-  .picklist-manager-popover-list {
-    @apply flex flex-wrap gap-2;
   }
   .picklist-tier-control {
     @apply inline-flex min-h-10 items-center gap-1 rounded-lg border border-stuypulse-border bg-stuypulse-bg py-1 pl-3 pr-1 text-xs font-extrabold;
@@ -2396,32 +1463,17 @@
   .picklist-tier-actions .picklist-tier-remove:hover {
     @apply bg-stuypulse-error/10 text-stuypulse-error;
   }
-  .picklist-tier-form,
-  .picklist-tag-form {
+  .picklist-tier-form {
     @apply flex items-center gap-2;
   }
-  .picklist-tier-form input:first-of-type,
-  .picklist-tag-form input:first-of-type {
+  .picklist-tier-form input:first-of-type {
     @apply min-h-10 min-w-0 flex-1 rounded-lg border border-stuypulse-border bg-stuypulse-bg px-3 text-sm text-stuypulse-text outline-none placeholder:text-stuypulse-textMuted focus:border-stuypulse-red;
   }
-  .picklist-tier-form input[type="color"],
-  .picklist-tag-form input[type="color"] {
+  .picklist-tier-form input[type="color"] {
     @apply h-10 w-10 rounded-lg border border-stuypulse-border bg-stuypulse-bg p-1;
-  }
-  .picklist-managed-tag {
-    @apply inline-flex min-h-9 items-center gap-1.5 rounded-full border bg-stuypulse-bg px-3 text-xs font-bold;
-    color: var(--tag);
-    border-color: color-mix(in srgb, var(--tag) 45%, transparent);
-  }
-  .picklist-managed-tag button {
-    @apply grid h-5 w-5 place-items-center rounded-full text-stuypulse-textMuted transition hover:bg-red-500/15 hover:text-red-400;
   }
   .picklist-tier-board {
     @apply grid grid-cols-1 gap-4;
-  }
-  .picklist-tier {
-    @apply overflow-visible border-0 p-0;
-    scroll-margin-top: 5.5rem;
   }
   .picklist-tier-head {
     @apply flex items-center justify-between border-b border-stuypulse-border bg-stuypulse-bg/60 px-4 py-3;
@@ -2437,105 +1489,8 @@
   .picklist-tier-list {
     @apply grid gap-px bg-stuypulse-border;
   }
-  .picklist-team-row {
-    @apply grid grid-cols-[minmax(190px,280px)_minmax(500px,660px)_auto_minmax(190px,1fr)_auto_auto] items-center gap-2 bg-stuypulse-surface p-3 transition-colors;
-  }
-  .picklist-team-row.dragging {
-    @apply opacity-45;
-  }
-  .picklist-team-row.drop-target {
-    @apply bg-stuypulse-elevated;
-  }
-  .picklist-team-row.is-selected {
-    @apply bg-stuypulse-bg/70;
-    opacity: 0.62;
-    filter: grayscale(0.4);
-  }
-  .picklist-team-name {
-    @apply flex min-w-0 items-center gap-2;
-  }
-  .picklist-drag-source {
-    @apply grid shrink-0 cursor-grab touch-none active:cursor-grabbing;
-  }
-  .picklist-drag-handle {
-    @apply text-stuypulse-textMuted;
-  }
-  .picklist-team-position {
-    @apply grid h-7 w-7 shrink-0 place-items-center rounded-full bg-stuypulse-elevated text-xs font-extrabold text-stuypulse-textMuted;
-    font-family: var(--font-dm-mono), monospace;
-  }
-  .picklist-team-name > :is(span, a):last-child {
-    @apply flex min-w-0 flex-col;
-  }
-  .picklist-team-summary-link {
-    @apply rounded-sm outline-none transition hover:text-stuypulse-red focus-visible:ring-2 focus-visible:ring-stuypulse-red;
-  }
-  .picklist-team-name strong {
-    @apply inline-flex items-center gap-1.5 text-sm;
-  }
-  .picklist-team-name small {
-    @apply truncate text-xs text-stuypulse-textMuted;
-  }
-  .picklist-scouting-metrics {
-    @apply grid grid-cols-[minmax(165px,1fr)_minmax(165px,1fr)_auto] gap-x-3 text-[0.625rem] text-stuypulse-textMuted;
-    font-family: var(--font-dm-mono), monospace;
-  }
-  .picklist-scouting-metrics > div {
-    @apply min-w-0 border-l border-stuypulse-border pl-3 first:border-l-0 first:pl-0;
-  }
-  .picklist-scouting-metrics dt {
-    @apply mb-0.5 font-bold tracking-normal text-stuypulse-text;
-  }
-  .picklist-scouting-metrics dd {
-    @apply m-0 whitespace-nowrap;
-  }
-  .picklist-scouting-metrics dd + dd {
-    @apply mt-0.5;
-  }
-  .picklist-scouting-metrics dd span {
-    @apply mr-1 font-semibold text-stuypulse-textMuted;
-  }
-  .picklist-scouting-metrics b {
-    @apply font-bold text-stuypulse-text;
-  }
-  .picklist-scouting-empty {
-    @apply text-[0.625rem] font-medium text-stuypulse-textMuted;
-    font-family: var(--font-dm-mono), monospace;
-  }
-  .picklist-event-rank {
-    @apply not-italic text-[0.625rem] font-bold text-stuypulse-textMuted;
-    font-family: var(--font-dm-mono), monospace;
-  }
-  .picklist-tag-picker {
-    @apply relative;
-  }
-  .picklist-row-controls {
-    @apply relative flex items-center gap-1;
-  }
   .picklist-tier-picker {
     @apply relative;
-  }
-  .picklist-tag-picker-trigger {
-    @apply inline-flex h-9 min-w-9 items-center justify-center gap-1 rounded-md border border-stuypulse-border bg-stuypulse-bg px-2 text-stuypulse-textMuted transition hover:border-stuypulse-text hover:text-stuypulse-text disabled:cursor-wait disabled:opacity-60;
-  }
-  .picklist-tag-picker-trigger.has-tags {
-    @apply border-stuypulse-textMuted/50;
-  }
-  .picklist-tag-dot {
-    @apply h-2 w-2 rounded-full;
-    background-color: var(--tag);
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--tag) 45%, transparent);
-  }
-  .picklist-tag-picker-menu {
-    @apply absolute left-0 top-[calc(100%+0.5rem)] z-40 grid w-56 gap-1 rounded-lg border border-stuypulse-border bg-stuypulse-elevated p-2 shadow-elevated;
-  }
-  .picklist-tag-picker-menu button {
-    @apply min-h-9 rounded-md border border-transparent px-2 text-left text-xs font-bold text-stuypulse-textMuted transition hover:bg-stuypulse-bg;
-  }
-  .picklist-tag-picker-menu button.active {
-    border-color: var(--tag);
-    color: var(--tag);
-    background-color: color-mix(in srgb, var(--tag) 12%, transparent);
   }
   .picklist-tier-picker-menu {
     @apply absolute left-0 top-[calc(100%+0.5rem)] z-40 grid w-44 gap-1 rounded-lg border border-stuypulse-border bg-stuypulse-elevated p-2 shadow-elevated;
@@ -2548,96 +1503,6 @@
     color: var(--tier);
     background-color: color-mix(in srgb, var(--tier) 12%, transparent);
   }
-  .picklist-team-tags {
-    @apply flex min-w-0 flex-wrap items-center gap-1.5;
-  }
-  .picklist-team-tags.read-only span {
-    @apply min-h-7 rounded-full border border-stuypulse-border bg-stuypulse-bg px-2 text-[0.625rem] font-bold text-stuypulse-textMuted;
-    border-color: var(--tag);
-    color: var(--tag);
-    background-color: color-mix(in srgb, var(--tag) 12%, transparent);
-  }
-  .picklist-selected {
-    @apply inline-flex min-h-9 items-center gap-1.5 rounded-md border border-stuypulse-border px-2 text-xs font-bold text-stuypulse-textMuted;
-  }
-  .picklist-selected input {
-    @apply sr-only;
-  }
-  .picklist-selected.is-selected {
-    @apply border-stuypulse-textMuted/50 bg-stuypulse-elevated text-stuypulse-textMuted;
-  }
-  .picklist-order-buttons {
-    @apply inline-flex overflow-hidden rounded-md border border-stuypulse-border;
-  }
-  .picklist-order-buttons button {
-    @apply grid min-h-9 min-w-9 place-items-center border-r border-stuypulse-border text-stuypulse-text hover:bg-stuypulse-elevated last:border-r-0 disabled:cursor-not-allowed disabled:opacity-35;
-  }
-  .picklist-note {
-    @apply min-w-0;
-  }
-  @media (min-width: 1501px) {
-    .picklist-team-row.has-empty-note {
-      grid-template-columns: minmax(190px, 280px) minmax(500px, 660px) auto minmax(190px, 260px) auto auto;
-    }
-  }
-  .picklist-note textarea {
-    @apply block min-h-9 w-full resize-y rounded-md border border-stuypulse-border bg-stuypulse-bg px-2 py-1.5 text-xs text-stuypulse-text outline-none placeholder:text-stuypulse-textMuted focus:border-stuypulse-red;
-  }
-  .picklist-read-tier {
-    @apply rounded-full px-2 py-1 text-xs font-bold;
-    background-color: color-mix(in srgb, var(--tier) 14%, transparent);
-    color: var(--tier);
-  }
-  .picklist-read-note {
-    @apply min-w-0 whitespace-pre-wrap text-xs text-stuypulse-textMuted;
-  }
-  .picklist-empty-tier {
-    @apply m-0 p-4 text-xs;
-  }
-  .summary-card {
-    @apply p-6;
-  }
-  .summary-tabs {
-    @apply mb-5 flex flex-wrap gap-2 border-b border-stuypulse-border pb-4;
-  }
-  .summary-tabs button {
-    @apply min-h-10 rounded-lg border border-stuypulse-border bg-stuypulse-bg px-3.5 text-xs font-extrabold text-stuypulse-textMuted transition hover:bg-stuypulse-elevated hover:text-stuypulse-text;
-  }
-  .summary-tabs button.active {
-    @apply border-stuypulse-red bg-stuypulse-red text-stuypulse-onRed;
-  }
-  .summary-controls {
-    @apply mb-4 flex flex-wrap items-end gap-3 rounded-lg border border-stuypulse-border bg-stuypulse-bg/50 p-3;
-  }
-  .summary-controls label {
-    @apply grid min-w-[220px] flex-1 gap-1 text-[0.625rem] font-bold tracking-normal text-stuypulse-textMuted;
-    font-variant-numeric: tabular-nums;
-  }
-  .summary-controls input,
-  .summary-controls select {
-    @apply min-h-11 rounded-lg border border-stuypulse-border bg-stuypulse-surface px-3 text-sm normal-case tracking-normal text-stuypulse-text outline-none placeholder:text-stuypulse-textMuted;
-    font-family: var(--font-manrope), sans-serif;
-  }
-  .summary-direction {
-    @apply flex min-h-11 items-center gap-2 rounded-lg border border-stuypulse-border bg-stuypulse-surface px-3 text-xs text-stuypulse-text hover:bg-stuypulse-elevated;
-  }
-  .summary-direction span {
-    @apply text-base text-stuypulse-redHover;
-  }
-  .summary-sort-active {
-    @apply text-stuypulse-redHover underline decoration-2 underline-offset-4;
-  }
-  .summary-empty {
-    @apply mt-4;
-  }
-  .summary-table-shell {
-    @apply relative;
-  }
-  .summary-table-sticky-header {
-    @apply sticky top-0 z-40 overflow-hidden;
-    @apply bg-stuypulse-elevated;
-  }
-  .summary-table-sticky-header table,
   .summary-table table {
     @apply min-w-[720px];
     border-collapse: separate;
@@ -2649,33 +1514,11 @@
     overflow-y: visible;
     scrollbar-gutter: stable both-edges;
   }
-  .pre-scout-table-shell {
-    @apply relative;
-  }
-  .pre-scout-table-sticky-header {
-    @apply sticky top-0 z-40 overflow-hidden;
-    @apply bg-stuypulse-elevated;
-  }
-  .pre-scout-table-sticky-header table,
   .pre-scout-table {
     @apply min-w-[2060px];
     border-collapse: separate;
     border-spacing: 0;
     table-layout: fixed;
-  }
-  .pre-scout-table-sticky-header th {
-    @apply whitespace-nowrap bg-stuypulse-elevated px-3 py-3 text-left text-xs font-extrabold tracking-normal text-stuypulse-textMuted;
-    font-variant-numeric: tabular-nums;
-  }
-  .pre-scout-team-header {
-    @apply absolute left-0 top-0 z-50 flex h-full w-[180px] items-center border-r border-stuypulse-border bg-stuypulse-elevated px-3 text-left text-xs font-extrabold tracking-normal text-stuypulse-textMuted;
-    font-variant-numeric: tabular-nums;
-    box-shadow: 4px 0 8px rgb(0 0 0 / 0.15);
-  }
-  .pre-scout-table-scroll {
-    @apply overflow-x-auto;
-    overflow-y: visible;
-    scrollbar-gutter: stable both-edges;
   }
   .pre-scout-table td {
     @apply whitespace-pre-wrap break-words align-top px-3 py-3 text-xs leading-relaxed text-stuypulse-textMuted;
@@ -2683,197 +1526,14 @@
   .pre-scout-table tbody tr + tr td {
     @apply border-t border-stuypulse-border;
   }
-  .pre-scout-table td.pre-scout-team {
-    @apply sticky left-0 z-20 border-r border-stuypulse-border bg-stuypulse-surface text-stuypulse-text;
-    box-shadow: 4px 0 8px rgb(0 0 0 / 0.15);
-  }
-  .pre-scout-team strong,
-  .pre-scout-team span {
-    @apply block;
-  }
-  .pre-scout-team strong {
-    @apply text-base font-extrabold;
-  }
-  .pre-scout-team span {
-    @apply mt-0.5 text-[0.6875rem] text-stuypulse-textMuted;
-  }
-  .summary-table-sticky-header th {
-    @apply whitespace-nowrap bg-stuypulse-elevated px-2.5 py-3;
-  }
-  .summary-table-sticky-header th button {
-    @apply text-left font-bold text-stuypulse-textMuted hover:text-stuypulse-text;
-  }
   .summary-table td {
     @apply whitespace-nowrap px-2.5 py-3 font-medium;
   }
-  .summary-table-sticky-header th.summary-team,
-  .summary-table td.summary-team {
-    @apply sticky left-0 z-10 min-w-[88px] bg-stuypulse-surface;
-  }
-  .summary-table-sticky-header th.summary-team {
-    @apply z-30 bg-stuypulse-elevated;
-  }
-  .summary-table td.summary-team {
-    @apply font-extrabold;
-    box-shadow: inset -1px 0 0 theme("colors.stuypulse.border");
-  }
-  .summary-table-sticky-header .summary-section-heading {
-    @apply border-b-2 px-2.5 py-2 text-left text-xs font-extrabold tracking-normal;
-    font-variant-numeric: tabular-nums;
-  }
-  .summary-table-sticky-header .summary-section-tba {
-    color: rgb(var(--sp-blueText));
-    border-color: rgb(var(--sp-allianceBlue));
-    background: rgb(var(--sp-allianceBlue) / 0.1);
-  }
-  .summary-table-sticky-header .summary-section-auto {
-    color: rgb(var(--sp-warning));
-    border-color: rgb(var(--sp-warning));
-    background: rgb(var(--sp-warning) / 0.1);
-  }
-  .summary-table-sticky-header .summary-section-teleop {
-    color: rgb(var(--sp-success));
-    border-color: rgb(var(--sp-success));
-    background: rgb(var(--sp-success) / 0.1);
-  }
-  .summary-team-link {
-    @apply text-stuypulse-text underline decoration-stuypulse-red/60 underline-offset-4 hover:text-stuypulse-redHover;
-  }
-  .summary-table .summary-stat-cell {
-    background-color: rgb(var(--summary-stat-color) / 0.18);
-  }
-  .summary-table tr:hover .summary-stat-cell {
-    background-color: rgb(var(--summary-stat-color) / 0.28);
-  }
-  .summary-table .summary-rank-cell {
-    font-family: var(--font-dm-mono), monospace;
-  }
-  .summary-mobile-list {
-    display: none;
-  }
-  .summary-mobile-view-toggle,
   .summary-table-scroll-help {
     display: none;
   }
-  .strategy-card {
-    @apply max-w-none;
-  }
-  .strategy-controls {
-    @apply mb-4 grid gap-4 rounded-lg border border-stuypulse-border bg-stuypulse-bg/50 p-3;
-    grid-template-columns: minmax(260px, 0.8fr) minmax(0, 2.2fr);
-  }
-  .strategy-controls label {
-    @apply grid min-w-0 gap-1 text-[0.625rem] font-bold tracking-normal text-stuypulse-textMuted;
-    font-variant-numeric: tabular-nums;
-  }
-  .strategy-controls select,
-  .strategy-controls input,
-  .strategy-slot select {
-    @apply min-h-10 w-full rounded-md border border-stuypulse-border bg-stuypulse-surface px-2 text-sm font-semibold normal-case tracking-normal text-stuypulse-text outline-none focus:border-stuypulse-redHover focus:ring-1 focus:ring-stuypulse-redHover;
-    font-family: var(--font-manrope), sans-serif;
-  }
   .strategy-match-select {
     @apply min-w-[260px];
-  }
-  .strategy-manual-lineup {
-    @apply grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto_auto] items-end gap-2;
-  }
-  .strategy-manual-label {
-    @apply col-span-full text-[0.625rem] font-bold tracking-normal text-stuypulse-textMuted;
-    font-variant-numeric: tabular-nums;
-  }
-  .strategy-manual-alliance {
-    @apply grid min-w-0 grid-cols-[auto_repeat(3,minmax(0,1fr))] items-center gap-1.5;
-  }
-  .strategy-manual-alliance > span {
-    @apply text-[0.625rem] font-extrabold tracking-normal;
-    font-variant-numeric: tabular-nums;
-  }
-  .strategy-manual-alliance input {
-    @apply min-w-0 text-center;
-  }
-  .strategy-manual-alliance.red > span {
-    @apply text-stuypulse-redHover;
-  }
-  .strategy-manual-alliance.red input {
-    @apply border-stuypulse-red/60;
-  }
-  .strategy-manual-alliance.blue > span {
-    @apply text-stuypulse-blueText;
-  }
-  .strategy-manual-alliance.blue input {
-    @apply border-stuypulse-allianceBlue/60;
-  }
-  .strategy-manual-versus {
-    @apply self-end pb-3 text-xs font-extrabold text-stuypulse-textMuted;
-    font-variant-numeric: tabular-nums;
-  }
-  .strategy-clear-lineup {
-    @apply min-h-10 whitespace-nowrap text-xs font-bold text-stuypulse-textMuted transition hover:text-stuypulse-text;
-  }
-  .strategy-lineup-error {
-    @apply col-span-full text-xs font-semibold text-red-400;
-  }
-  .strategy-alliance-overviews {
-    @apply mb-4 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-3;
-  }
-  .strategy-alliance-overviews > span {
-    @apply self-center text-sm font-extrabold text-stuypulse-textMuted;
-    font-variant-numeric: tabular-nums;
-  }
-  .strategy-alliance-overview {
-    @apply rounded-lg border bg-stuypulse-bg/50 p-3;
-  }
-  .strategy-alliance-overview.red {
-    @apply border-stuypulse-red/50;
-  }
-  .strategy-alliance-overview.blue {
-    @apply border-stuypulse-allianceBlue/50;
-  }
-  .strategy-alliance-overview-head {
-    @apply mb-2 flex items-center justify-between gap-2 text-[0.625rem] font-bold tracking-normal text-stuypulse-textMuted;
-    font-variant-numeric: tabular-nums;
-  }
-  .strategy-alliance-overview.red .strategy-alliance-overview-head strong {
-    @apply text-stuypulse-redHover;
-  }
-  .strategy-alliance-overview.blue .strategy-alliance-overview-head strong {
-    @apply text-stuypulse-blueText;
-  }
-  .strategy-alliance-teams {
-    @apply grid grid-cols-3 gap-1.5;
-  }
-  .strategy-alliance-teams > * {
-    @apply min-w-0 rounded-md border border-stuypulse-border bg-stuypulse-surface px-2 py-1.5;
-  }
-  .strategy-alliance-teams a {
-    @apply outline-none transition hover:bg-stuypulse-elevated focus-visible:ring-2 focus-visible:ring-stuypulse-redHover;
-  }
-  .strategy-alliance-teams strong {
-    @apply block text-sm font-extrabold;
-    font-family: var(--font-dm-mono), monospace;
-  }
-  .strategy-alliance-teams span {
-    @apply block truncate text-[0.5625rem] text-stuypulse-textMuted;
-  }
-  .strategy-alliance-teams small {
-    @apply mt-1 block break-words text-[0.5625rem] font-medium leading-relaxed text-stuypulse-textMuted;
-    font-family: var(--font-dm-mono), monospace;
-  }
-  .strategy-alliance-totals {
-    @apply mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[0.625rem] text-stuypulse-textMuted;
-    font-family: var(--font-dm-mono), monospace;
-  }
-  .strategy-alliance-totals strong {
-    @apply text-stuypulse-text;
-  }
-  @media (max-width: 900px) {
-    .strategy-alliance-overviews {
-      @apply grid-cols-1 gap-2;
-    }
-    .strategy-alliance-overviews > span {
-      @apply justify-self-center;
-    }
   }
   .strategy-field {
     @apply relative isolate overflow-hidden rounded-panel border border-stuypulse-border bg-white;
@@ -2890,139 +1550,9 @@
   .strategy-drawing-canvas {
     @apply z-[1] cursor-crosshair touch-none;
   }
-  .strategy-slot {
-    @apply absolute z-10 w-[clamp(154px,15vw,216px)] rounded-lg border-2 bg-stuypulse-surface/95 p-2.5 text-stuypulse-text shadow-elevated;
-    backdrop-filter: blur(8px);
-  }
-  .strategy-slot.red {
-    @apply border-stuypulse-red;
-  }
-  .strategy-slot.blue {
-    @apply border-stuypulse-allianceBlue;
-  }
-  .strategy-slot.red.strategy-slot-1,
-  .strategy-slot.red.strategy-slot-2,
-  .strategy-slot.red.strategy-slot-3 {
-    left: 8%;
-  }
-  .strategy-slot.blue.strategy-slot-1,
-  .strategy-slot.blue.strategy-slot-2,
-  .strategy-slot.blue.strategy-slot-3 {
-    right: 8%;
-  }
-  .strategy-slot-1 {
-    top: 10%;
-  }
-  .strategy-slot-2 {
-    top: 36%;
-  }
-  .strategy-slot-3 {
-    top: 62%;
-  }
-  .strategy-slot-head {
-    @apply mb-1 flex items-center justify-between gap-2;
-  }
-  .strategy-slot-head span {
-    @apply text-[0.5625rem] font-bold tracking-normal text-stuypulse-textMuted;
-    font-variant-numeric: tabular-nums;
-  }
-  .strategy-team-link {
-    @apply mt-2 block rounded-sm outline-none transition hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-stuypulse-redHover;
-  }
-  .strategy-team-link > strong {
-    @apply block text-lg font-extrabold;
-    font-family: var(--font-dm-mono), monospace;
-  }
-  .strategy-slot.red .strategy-team-link > strong {
-    @apply text-stuypulse-redHover;
-  }
-  .strategy-slot.blue .strategy-team-link > strong {
-    @apply text-stuypulse-blueText;
-  }
-  .strategy-team-link > span {
-    @apply block truncate text-xs font-bold text-stuypulse-text;
-  }
-  .strategy-metrics {
-    @apply mt-2 grid grid-cols-2 gap-x-2 gap-y-1.5 border-y border-stuypulse-border py-2;
-  }
-  .strategy-metrics div {
-    @apply min-w-0;
-  }
-  .strategy-metrics span {
-    @apply block truncate text-[0.5rem] font-medium tracking-normal text-stuypulse-textMuted;
-    font-variant-numeric: tabular-nums;
-  }
-  .strategy-metrics strong {
-    @apply block text-xs font-extrabold;
-    font-family: var(--font-dm-mono), monospace;
-  }
-  .strategy-tendencies {
-    @apply mt-2 flex flex-wrap gap-x-2 gap-y-1 text-[0.5625rem] font-medium text-stuypulse-textMuted;
-    font-family: var(--font-dm-mono), monospace;
-  }
-  .strategy-open-slot {
-    @apply mb-0 mt-3 text-xs;
-  }
-  .strategy-drawing-toolbar {
-    @apply mb-3 flex flex-wrap items-center gap-1.5 rounded-lg border border-stuypulse-border bg-stuypulse-bg/50 p-1.5;
-  }
-  .strategy-color-picker {
-    @apply flex items-center gap-1 border-r border-stuypulse-border pr-1.5;
-  }
-  .strategy-color-picker button {
-    @apply h-6 w-6 rounded-full border-2 border-transparent transition hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white;
-  }
-  .strategy-color-picker button.selected {
-    @apply border-white ring-1 ring-stuypulse-text;
-  }
-  .strategy-tool-button {
-    @apply min-h-8 px-2 text-[0.6875rem];
-  }
-  .strategy-save-state {
-    @apply px-1 text-[0.625rem] font-semibold text-stuypulse-textMuted;
-  }
-  .strategy-flip-button {
-    @apply ml-auto min-h-8 px-2 text-[0.6875rem];
-  }
   .strategy-field.flip-alliance-view .strategy-field-art,
   .strategy-field.flip-alliance-view .strategy-drawing-canvas {
     transform: rotate(180deg);
-  }
-  .strategy-field.flip-alliance-view .strategy-slot.red.strategy-slot-1 {
-    left: auto;
-    right: 8%;
-    top: 62%;
-  }
-  .strategy-field.flip-alliance-view .strategy-slot.red.strategy-slot-2 {
-    left: auto;
-    right: 8%;
-    top: 36%;
-  }
-  .strategy-field.flip-alliance-view .strategy-slot.red.strategy-slot-3 {
-    left: auto;
-    right: 8%;
-    top: 10%;
-  }
-  .strategy-field.flip-alliance-view .strategy-slot.blue.strategy-slot-1 {
-    left: 8%;
-    right: auto;
-    top: 62%;
-  }
-  .strategy-field.flip-alliance-view .strategy-slot.blue.strategy-slot-2 {
-    left: 8%;
-    right: auto;
-    top: 36%;
-  }
-  .strategy-field.flip-alliance-view .strategy-slot.blue.strategy-slot-3 {
-    left: 8%;
-    right: auto;
-    top: 10%;
-  }
-  .compare-picker {
-    @apply grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-4;
-  }
-  .compare-card {
-    @apply max-w-5xl;
   }
   .compare-team-heading {
     @apply mb-6 grid grid-cols-[1fr_auto_1fr] items-center gap-4;
@@ -3048,113 +1578,6 @@
   .compare-team-heading > span {
     @apply rounded-full border border-stuypulse-border px-2 py-1 text-[0.625rem] font-bold tracking-normal text-stuypulse-textMuted;
     font-variant-numeric: tabular-nums;
-  }
-  .compare-dot {
-    @apply inline-block h-3 w-3 rounded-full;
-  }
-  .compare-dot.red {
-    @apply bg-stuypulse-red;
-  }
-  .compare-dot.blue {
-    @apply bg-stuypulse-allianceBlue;
-  }
-  .category-order {
-    @apply inline-flex items-center gap-1.5;
-  }
-  .category-order-buttons {
-    @apply inline-flex overflow-hidden rounded border;
-    border-color: color-mix(in srgb, currentColor 30%, transparent);
-  }
-  .category-order-buttons button {
-    @apply grid h-5 w-5 place-items-center bg-transparent p-0 text-xs disabled:opacity-30;
-  }
-  .category-order-buttons button:hover {
-    background-color: color-mix(in srgb, currentColor 10%, transparent);
-  }
-  .pick-row-editable {
-    @apply cursor-grab;
-  }
-  .pick-row.dragging {
-    @apply border-stuypulse-red bg-stuypulse-red/10 opacity-70;
-  }
-  .pick-team {
-    @apply flex items-center gap-2 pb-1;
-  }
-  .pick-team svg {
-    @apply shrink-0 text-stuypulse-textMuted;
-  }
-  .pick-team span {
-    @apply flex min-w-0 flex-col;
-  }
-  .pick-team span strong {
-    @apply text-base;
-  }
-  .pick-team span small {
-    @apply truncate text-xs text-stuypulse-textMuted;
-  }
-  .consensus-rank {
-    @apply rounded-lg border border-stuypulse-border bg-stuypulse-bg px-3 py-2;
-  }
-  .consensus-rank span {
-    @apply block text-[0.625rem] font-bold tracking-normal text-stuypulse-textMuted;
-    font-variant-numeric: tabular-nums;
-  }
-  .consensus-rank strong {
-    @apply mt-1 block text-sm;
-  }
-  .leaderboard-card {
-    @apply rounded-panel border border-stuypulse-border bg-stuypulse-surface p-5 shadow-panel;
-  }
-  .leaderboard-tabs {
-    @apply mb-4 flex flex-wrap gap-2 border-b border-stuypulse-border pb-4;
-  }
-  .leaderboard-tab {
-    @apply min-h-9 rounded-lg border border-stuypulse-border bg-stuypulse-bg px-3 text-xs font-bold text-stuypulse-textMuted transition hover:bg-stuypulse-elevated hover:text-stuypulse-text;
-  }
-  .leaderboard-tab[aria-selected="true"] {
-    @apply border-stuypulse-red/50 bg-stuypulse-red/15 text-stuypulse-text;
-  }
-  .leaderboard-rounds {
-    @apply mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-stuypulse-border bg-stuypulse-bg/60 p-3;
-  }
-  .leaderboard-rounds > span {
-    @apply mr-1 text-[0.625rem] font-bold tracking-normal text-stuypulse-textMuted;
-    font-variant-numeric: tabular-nums;
-  }
-  .leaderboard-round {
-    @apply min-h-8 rounded-md border border-stuypulse-border px-2.5 text-xs font-bold text-stuypulse-textMuted transition hover:bg-stuypulse-elevated hover:text-stuypulse-text;
-  }
-  .leaderboard-round[aria-pressed="true"] {
-    @apply border-stuypulse-success/50 bg-stuypulse-success/10 text-stuypulse-success;
-  }
-  .leaderboard-rounds small {
-    @apply basis-full text-[0.6875rem] text-stuypulse-textMuted;
-  }
-  .leaderboard-list {
-    @apply m-0 grid list-none overflow-hidden rounded-lg border border-stuypulse-border p-0;
-  }
-  .leaderboard-row {
-    @apply grid grid-cols-[2.5rem_minmax(11rem,1fr)_minmax(15rem,1.2fr)] items-center gap-4 border-b border-stuypulse-border bg-stuypulse-bg px-4 py-3.5 last:border-b-0;
-  }
-  .leaderboard-rank {
-    @apply grid h-8 w-8 place-items-center rounded-full bg-stuypulse-elevated text-xs font-extrabold text-stuypulse-textMuted;
-    font-family: var(--font-dm-mono), monospace;
-  }
-  .leaderboard-scout {
-    @apply min-w-0 truncate text-sm;
-  }
-  .leaderboard-breakdown {
-    @apply flex flex-wrap gap-x-3 gap-y-1 text-xs text-stuypulse-textMuted;
-    font-family: var(--font-dm-mono), monospace;
-  }
-  .leaderboard-breakdown b {
-    @apply text-stuypulse-text;
-  }
-  .leaderboard-empty {
-    @apply rounded-lg border border-dashed border-stuypulse-border bg-stuypulse-bg/50 p-8 text-center;
-  }
-  .leaderboard-empty p {
-    @apply mb-0 mt-2;
   }
 }
 
@@ -3185,31 +1608,12 @@
   .stats {
     @apply grid-cols-2;
   }
-  .dashboard-grid,
-  .page-grid,
   .assignment-alliance-grid,
-  .form-launcher,
-  .schedule-filters,
   .match-scout-grid {
     @apply grid-cols-1;
   }
-  .pick-row {
-    @apply grid-cols-[minmax(130px,1fr)_86px_150px];
-  }
-  .pick-row .pick-note {
-    @apply col-span-3;
-  }
-  .compare-picker {
-    @apply grid-cols-[1fr_1fr];
-  }
-  .compare-picker .button {
-    @apply col-span-2;
-  }
   .auth {
     @apply grid-cols-1;
-  }
-  .auth-aside {
-    @apply hidden;
   }
   .manual-match-form {
     @apply grid-cols-2;
@@ -3236,26 +1640,6 @@
   .manual-match-form > .button {
     grid-column: auto;
   }
-  .scoring-head {
-    @apply hidden;
-  }
-  .scoring-row {
-    @apply grid-cols-1 gap-3 px-3 py-3;
-  }
-  .scoring-row strong {
-    @apply col-auto;
-  }
-  .scoring-row .counter {
-    @apply relative w-full justify-between pt-5;
-  }
-  .scoring-row .counter::before {
-    @apply absolute left-0 top-0 text-[0.625rem] font-medium tracking-normal text-stuypulse-textMuted;
-    font-variant-numeric: tabular-nums;
-    content: attr(data-label);
-  }
-  .leaderboard-row {
-    @apply grid-cols-[2.5rem_minmax(0,1fr)_minmax(10rem,1fr)];
-  }
 }
 
 @media (max-width: 1280px) {
@@ -3268,9 +1652,6 @@
   }
   .topbar-actions .global-search {
     width: min(22rem, 100%);
-  }
-  .strategy-controls {
-    @apply grid-cols-1 items-stretch;
   }
 
   .match-row {
@@ -3287,77 +1668,10 @@
 /* The compact desktop shell still leaves less horizontal room than a full
    viewport. Keep picklist actions visible by moving notes to their own row
    before the row can create a horizontal page overflow. */
-@media (max-width: 1500px) {
-  .picklist-team-row {
-    @apply grid-cols-[minmax(180px,.8fr)_minmax(360px,1.2fr)_auto_auto] items-start;
-  }
-  .picklist-scouting-metrics {
-    @apply grid-cols-2 gap-y-1;
-  }
-  .picklist-scouting-breakage {
-    @apply col-span-2 flex items-center gap-2 border-l-0 border-t border-stuypulse-border pt-1 pl-0;
-  }
-  .picklist-note,
-  .picklist-read-note {
-    grid-column: 1 / 3;
-    grid-row: 2;
-  }
-  .picklist-selected {
-    grid-column: 3;
-    grid-row: 1;
-  }
-  .picklist-order-buttons,
-  .picklist-read-tier {
-    grid-column: 4;
-    grid-row: 1;
-  }
-}
 
 /* A tablet has room for the two scoring phases, but not for the desktop
    controls alongside them. Give the metrics their own full row before the
    fixed-width controls could force horizontal overflow. */
-@media (max-width: 900px) {
-  .picklist-team-row {
-    @apply grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-3 p-3.5;
-  }
-  .picklist-scouting-metrics,
-  .picklist-scouting-empty {
-    @apply col-span-2 order-2;
-  }
-  .picklist-scouting-metrics {
-    @apply grid-cols-2 gap-x-3;
-  }
-  .picklist-scouting-breakage {
-    @apply col-span-2;
-  }
-  .picklist-selected {
-    @apply order-1 justify-self-end;
-    grid-column: 2;
-    grid-row: auto;
-  }
-  .picklist-row-controls,
-  .picklist-team-tags,
-  .picklist-read-note {
-    @apply col-span-2 order-4;
-  }
-  .picklist-order-buttons {
-    @apply col-span-2 order-5 grid grid-cols-2;
-  }
-  .picklist-order-buttons button {
-    @apply min-h-11;
-  }
-  .picklist-read-tier {
-    grid-column: 2;
-    grid-row: auto;
-  }
-  .picklist-note {
-    @apply col-span-2 order-4;
-    grid-row: auto;
-  }
-  .picklist-note textarea {
-    @apply min-h-20 w-full text-sm;
-  }
-}
 
 @media (max-width: 560px) {
   .sidebar {
@@ -3365,8 +1679,7 @@
     padding-bottom: max(0.25rem, env(safe-area-inset-bottom));
   }
   .sidebar .sidebar-top,
-  .desktop-nav,
-  .desktop-signout {
+  .desktop-nav {
     @apply hidden;
   }
   .sidebar.collapsed {
@@ -3418,27 +1731,7 @@
     @apply ml-0 w-full px-3.5 pt-4;
     padding-bottom: max(108px, calc(92px + env(safe-area-inset-bottom)));
   }
-  .leaderboard-card {
-    @apply p-3.5;
-  }
-  .leaderboard-tabs {
-    @apply flex-nowrap overflow-x-auto pb-4;
-    -webkit-overflow-scrolling: touch;
-  }
-  .leaderboard-tab {
-    @apply shrink-0;
-  }
-  .leaderboard-row {
-    @apply grid-cols-[2.25rem_minmax(0,1fr)] gap-x-2.5 gap-y-2 px-3 py-3;
-  }
-  .leaderboard-breakdown {
-    @apply col-start-2 text-left;
-  }
-  .leaderboard-breakdown {
-    @apply gap-x-2.5;
-  }
   .topbar,
-  .assignment-toolbar,
   .card-head {
     @apply flex-col items-stretch gap-3;
   }
@@ -3463,9 +1756,6 @@
   .card-head > .link {
     @apply inline-flex min-h-11 items-center;
   }
-  .submission-top-controls {
-    @apply w-full items-stretch;
-  }
   .submission-event-filter {
     @apply w-full;
   }
@@ -3483,8 +1773,7 @@
   .card > table td {
     @apply whitespace-nowrap;
   }
-  .stats,
-  .form-grid {
+  .stats {
     @apply grid-cols-1;
   }
   .event-chip {
@@ -3505,19 +1794,12 @@
   .assignment-editor .button {
     @apply w-full;
   }
-  .list-row,
   .match-row {
     @apply flex-wrap items-start gap-3;
   }
-  .list-row > :first-child,
   .match-row .alliances {
     @apply min-w-0 flex-1;
   }
-  .list-row .row-actions,
-  .list-row > div:last-child:not(:first-child) {
-    @apply w-full;
-  }
-  .list-row .button,
   .row-actions .button {
     @apply flex-1;
   }
@@ -3574,23 +1856,8 @@
   .match-row .row-actions {
     @apply col-span-2 order-none w-full;
   }
-  .form-launcher {
-    @apply grid-cols-1 gap-3;
-  }
-  .form-launch {
-    @apply min-h-32 p-4;
-  }
-  .scouting-card {
-    @apply gap-4 rounded-none border-x-0 p-4 shadow-none;
-  }
   .match-page-header {
     @apply -mx-3 mb-4 px-3 pt-2;
-  }
-  .form-intro {
-    @apply pb-4;
-  }
-  .form-intro h2 {
-    @apply text-xl;
   }
   .form-section {
     @apply p-4;
@@ -3616,331 +1883,29 @@
   .field-map {
     @apply min-h-0;
   }
-  .robot-alliance {
-    @apply grid-cols-3;
-  }
-  .robot-alliance-label {
-    @apply col-span-3 px-0;
-  }
-  .robot-pick {
-    @apply min-h-14 px-2 text-center text-xs;
-  }
-  .team-picker {
-    @apply grid grid-cols-3;
-  }
-  .team-pick {
-    @apply min-w-0 px-2;
-  }
-  .form-field-actions {
-    @apply grid grid-cols-1;
-  }
-  .form-actions {
-    @apply static mx-0 flex-col border-0 bg-transparent p-0;
-    backdrop-filter: none;
-  }
-  .form-actions .button {
-    @apply w-full whitespace-normal px-3;
-  }
-  .mobile-full {
-    @apply w-full;
-  }
   .row-actions {
     @apply w-full;
   }
-  .comparison-bar {
-    @apply min-w-[3rem];
-  }
-  .dashboard-stats {
-    @apply grid-cols-1;
-  }
-  .team-stat-grid {
-    @apply grid-cols-2;
-  }
-  .team-hero {
-    @apply grid-cols-1 min-h-0 p-0;
-    height: auto;
-  }
-  .team-hero-photo {
-    @apply h-60 min-h-0 border-b border-r-0 border-stuypulse-border;
-  }
   .team-photo-carousel,
-  .team-photo-empty,
   .team-photo-carousel > img {
     @apply min-h-0;
   }
-  .team-hero-summary {
-    @apply gap-4 p-4;
-  }
-  .team-overview-metrics {
-    @apply grid-cols-2 gap-y-4 divide-x-0;
-  }
-  .team-overview-metrics > div {
-    @apply border-l-0 px-0 odd:border-r odd:border-stuypulse-border odd:pr-3 even:pl-3;
-  }
-  .team-overview-metrics > div:nth-child(3) {
-    @apply border-t border-stuypulse-border pt-4;
-  }
-  .team-overview-metrics > div:nth-child(4) {
-    @apply border-t border-stuypulse-border pt-4;
-  }
-  .team-timeline-chart {
-    @apply h-[260px] p-2;
-  }
-  .team-timeline-row {
-    @apply grid-cols-2 gap-x-3 gap-y-2 px-3 py-3;
-  }
-  .submission-filter-row {
-    @apply grid-cols-1;
-  }
-  .team-timeline-head-actions {
-    @apply w-full justify-between;
-  }
-  .team-timeline-head-actions .app-select {
-    @apply min-w-0;
-  }
-  .team-timeline-actions {
-    @apply col-span-2 justify-start border-t border-stuypulse-border pt-2;
-  }
-  .graph-row {
-    @apply grid-cols-1 gap-2;
-  }
-  .graph-row > strong {
-    @apply pt-0;
-  }
-  .graph-bar-wrap {
-    @apply grid-cols-[minmax(48px,1fr)_56px];
-  }
-  .comparison-head,
-  .comparison-metric {
-    @apply grid-cols-[minmax(110px,1fr)_minmax(65px,.45fr)_minmax(65px,.45fr)] px-3;
-  }
-  .comparison-head {
-    @apply hidden;
-  }
-  .comparison-metric {
-    @apply grid-cols-2 gap-x-4 gap-y-2 px-3.5 py-3.5;
-  }
-  .comparison-metric > span {
-    @apply col-span-2 text-[0.6875rem] font-bold tracking-normal text-stuypulse-textMuted;
-    font-variant-numeric: tabular-nums;
-  }
-  .comparison-metric strong {
-    @apply flex items-center justify-between rounded-md bg-stuypulse-bg px-2.5 py-2 text-sm;
-  }
-  .comparison-metric strong::before {
-    @apply text-[0.625rem] font-medium text-stuypulse-textMuted;
-    font-family: var(--font-dm-mono), monospace;
-    content: attr(data-team);
-  }
-  .summary-card {
-    @apply p-4;
-  }
-  .strategy-controls {
-    @apply grid-cols-1 items-stretch;
-  }
-  .strategy-controls label {
-    @apply min-w-0;
-  }
   .strategy-match-select {
     @apply min-w-0;
-  }
-  .strategy-manual-lineup {
-    @apply grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end;
-  }
-  .strategy-manual-alliance {
-    @apply grid-cols-[auto_repeat(3,minmax(0,1fr))] gap-1;
-  }
-  .strategy-manual-alliance > span {
-    @apply text-left;
-  }
-  .strategy-manual-alliance input {
-    @apply w-full;
-  }
-  .strategy-manual-versus {
-    @apply pb-3;
-  }
-  .strategy-manual-lineup > .button {
-    @apply col-span-3;
-  }
-  .strategy-clear-lineup {
-    @apply col-span-3;
-  }
-  .strategy-lineup-error {
-    @apply col-span-3;
   }
   .strategy-field {
     @apply min-h-0;
     aspect-ratio: 1380 / 674;
   }
-  .strategy-slot {
-    @apply w-[clamp(124px,37vw,154px)] p-2;
-  }
-  .strategy-slot.red.strategy-slot-1,
-  .strategy-slot.red.strategy-slot-2,
-  .strategy-slot.red.strategy-slot-3 {
-    left: 3%;
-  }
-  .strategy-slot.blue.strategy-slot-1,
-  .strategy-slot.blue.strategy-slot-2,
-  .strategy-slot.blue.strategy-slot-3 {
-    right: 3%;
-  }
-  .strategy-slot-1 {
-    top: 6%;
-  }
-  .strategy-slot-2 {
-    top: 37%;
-  }
-  .strategy-slot-3 {
-    top: 68%;
-  }
-  .strategy-slot select {
-    @apply min-h-9 text-[0.6875rem];
-  }
-  .strategy-metrics {
-    @apply gap-x-1.5 gap-y-1 py-1.5;
-  }
-  .strategy-metrics span {
-    @apply text-[0.4375rem];
-  }
-  .strategy-metrics strong {
-    @apply text-[0.625rem];
-  }
-  .strategy-tendencies {
-    @apply text-[0.4375rem];
-  }
-  .strategy-drawing-toolbar {
-    @apply gap-1 p-1;
-  }
-  .strategy-color-picker {
-    @apply pr-1;
-  }
-  .strategy-color-picker button {
-    @apply h-5 w-5;
-  }
-  .strategy-tool-button {
-    @apply min-h-8 px-1.5 text-[0.625rem];
-  }
-  .strategy-save-state {
-    @apply hidden;
-  }
-  .strategy-flip-button {
-    @apply text-[0.625rem];
-  }
-  .strategy-field.flip-alliance-view .strategy-slot.red.strategy-slot-1 {
-    right: 3%;
-  }
-  .strategy-field.flip-alliance-view .strategy-slot.red.strategy-slot-2 {
-    right: 3%;
-  }
-  .strategy-field.flip-alliance-view .strategy-slot.red.strategy-slot-3 {
-    right: 3%;
-  }
-  .strategy-field.flip-alliance-view .strategy-slot.blue.strategy-slot-1 {
-    left: 3%;
-  }
-  .strategy-field.flip-alliance-view .strategy-slot.blue.strategy-slot-2 {
-    left: 3%;
-  }
-  .strategy-field.flip-alliance-view .strategy-slot.blue.strategy-slot-3 {
-    left: 3%;
-  }
-  .summary-table-shell {
-    display: none;
-  }
-  .summary-table-shell.summary-mobile-table-visible {
-    display: block;
-  }
-  .summary-mobile-list {
-    @apply grid gap-3;
-    display: grid;
-  }
-  .summary-mobile-list.summary-mobile-cards-hidden {
-    display: none;
-  }
-  .summary-mobile-view-toggle {
-    @apply mb-3 grid grid-cols-2 overflow-hidden rounded-lg border border-stuypulse-border bg-stuypulse-bg;
-    display: grid;
-  }
-  .summary-mobile-view-toggle button {
-    @apply min-h-11 text-xs font-bold text-stuypulse-textMuted;
-  }
-  .summary-mobile-view-toggle button + button {
-    @apply border-l border-stuypulse-border;
-  }
-  .summary-mobile-view-toggle button.active {
-    @apply bg-stuypulse-red text-stuypulse-onRed;
-  }
   .summary-table-scroll-help {
     @apply mb-2 text-xs text-stuypulse-textMuted;
     display: block;
   }
-  .summary-controls {
-    @apply grid grid-cols-1 items-stretch gap-2;
-  }
-  .summary-controls label {
-    @apply min-w-0;
-  }
-  .summary-controls > .muted {
-    @apply text-center;
-  }
-  .summary-direction {
-    @apply justify-center;
-  }
-  .summary-table-shell.summary-mobile-table-visible table {
-    @apply min-w-[640px];
-  }
-  .summary-table-shell.summary-mobile-table-visible td:first-child {
-    @apply sticky left-0 z-10 bg-stuypulse-surface;
-  }
-  .summary-mobile-card {
-    @apply block rounded-lg border border-stuypulse-border bg-stuypulse-bg p-3.5 transition-colors active:bg-stuypulse-elevated;
-  }
-  .summary-mobile-heading {
-    @apply mb-3 flex items-start justify-between gap-3;
-  }
-  .summary-mobile-heading > div {
-    @apply flex min-w-0 items-baseline gap-2;
-  }
-  .summary-mobile-heading strong {
-    @apply text-xl font-extrabold tracking-[-0.06em];
-  }
-  .summary-mobile-heading span:not(.rank) {
-    @apply min-w-0 truncate text-xs font-semibold text-stuypulse-textMuted;
-  }
-  .summary-mobile-metrics {
-    @apply grid grid-cols-2 gap-x-4 gap-y-2.5;
-  }
-  .summary-mobile-metrics div {
-    @apply flex min-w-0 flex-col gap-0.5;
-  }
-  .summary-mobile-metrics span {
-    @apply truncate text-[0.625rem] font-medium tracking-normal text-stuypulse-textMuted;
-    font-variant-numeric: tabular-nums;
-  }
-  .summary-mobile-metrics strong {
-    @apply text-sm;
-    font-family: var(--font-dm-mono), monospace;
-  }
-  .summary-mobile-stat-cell {
-    @apply -mx-1 rounded-md px-1.5 py-1;
-    background-color: rgb(var(--summary-stat-color) / 0.16);
-  }
-  .summary-open {
-    @apply mt-3 block text-xs font-bold text-stuypulse-redHover;
-  }
   .summary-table table {
     @apply min-w-[720px];
   }
-  .pre-scout-table-sticky-header table,
   .pre-scout-table {
     @apply min-w-[2060px];
-  }
-  .compare-picker {
-    @apply grid-cols-1;
-  }
-  .compare-picker .button {
-    @apply col-auto;
   }
   .compare-team-heading {
     @apply grid-cols-[1fr_auto_1fr] gap-2;
@@ -3960,123 +1925,17 @@
   .compare-team-card small {
     @apply max-w-[90px] text-[0.625rem];
   }
-  .pick-row {
-    @apply grid-cols-1 gap-2 p-3.5;
-  }
-  .pick-row .button {
-    @apply w-full;
-  }
-  .pick-row label {
-    @apply text-[0.6875rem];
-  }
-  .pick-row input,
-  .pick-row select,
-  .pick-row textarea {
-    @apply min-h-11 px-3 py-2;
-  }
-  .pick-mobile-order {
-    @apply grid grid-cols-2 gap-2;
-    display: grid;
-  }
-  .pick-mobile-order button {
-    @apply min-h-11 rounded-lg border border-stuypulse-border bg-stuypulse-elevated px-3 text-xs font-bold text-stuypulse-text disabled:opacity-30;
-  }
-  .category-order-buttons button {
-    @apply h-8 w-8 text-sm;
-  }
-  .pick-row .pick-note {
-    @apply col-auto;
-  }
-  .picklist-activity-row {
-    @apply flex-col gap-1;
-  }
-  .picklist-activity-row small {
-    @apply text-left;
-  }
-  .picklist-activity-actions {
-    @apply w-full justify-between;
-  }
-  .picklist-workspace {
-    @apply top-2;
-  }
-  .picklist-workspace {
-    position: static;
-  }
   .picklist-tier-manager {
     @apply gap-x-3 px-3.5;
   }
-  .picklist-toolbar-group {
-    @apply gap-1.5;
-  }
-  .picklist-tier-controls,
-  .picklist-tag-controls {
+  .picklist-tier-controls {
     @apply items-stretch;
   }
-  .picklist-manager-popover {
-    @apply left-0 min-w-0;
-    width: min(24rem, calc(100vw - 1.5rem));
-  }
-  .picklist-tier-form,
-  .picklist-tag-form {
+  .picklist-tier-form {
     @apply flex-wrap;
   }
-  .picklist-tier-form input:first-of-type,
-  .picklist-tag-form input:first-of-type {
+  .picklist-tier-form input:first-of-type {
     @apply min-w-[150px];
-  }
-  .picklist-team-row {
-    @apply grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-3 p-3.5;
-  }
-  .picklist-scouting-metrics,
-  .picklist-scouting-empty {
-    @apply col-span-2 order-2;
-  }
-  .picklist-scouting-metrics {
-    @apply grid-cols-1 gap-x-0 gap-y-2;
-  }
-  .picklist-scouting-metrics > div {
-    @apply pl-2;
-  }
-  .picklist-scouting-breakage {
-    @apply col-span-1;
-  }
-  .picklist-selected {
-    @apply order-1 justify-self-end;
-    grid-column: 2;
-    grid-row: auto;
-  }
-  .picklist-row-controls,
-  .picklist-team-tags,
-  .picklist-read-note {
-    @apply col-span-2 order-4;
-  }
-  .picklist-order-buttons {
-    @apply col-span-2 order-5 grid grid-cols-2;
-  }
-  .picklist-order-buttons button {
-    @apply min-h-11;
-  }
-  .picklist-read-tier {
-    grid-column: 2;
-    grid-row: auto;
-  }
-  .picklist-note {
-    @apply col-span-2 order-4;
-  }
-  .picklist-note textarea {
-    @apply min-h-24 w-full text-sm;
-  }
-  .photo-coverage {
-    @apply grid-cols-1;
-  }
-  .global-document-editor {
-    @apply grid-cols-1;
-  }
-  .global-document-editor .button {
-    @apply w-full;
-  }
-  .global-document-frame {
-    @apply h-[58dvh];
   }
   .practice-match-form {
     @apply grid-cols-1;
@@ -4107,9 +1966,6 @@
   .auto-path-preview {
     @apply aspect-[1380/674];
   }
-  .submission-meta {
-    @apply gap-x-3 gap-y-1.5 text-[0.5625rem];
-  }
   .auto-path-drawer {
     @apply -mx-1 p-2;
   }
@@ -4119,35 +1975,19 @@
   .auto-path-tools > button:not(.button) {
     @apply h-9 w-9;
   }
-  .event-selector-links a,
-  .filter-tabs a {
+  .event-selector-links a {
     @apply flex min-h-11 flex-1 items-center justify-center text-center;
   }
-  .filter-tabs,
-  .event-selector-links,
-  .summary-tabs,
-  .team-timeline-metrics {
+  .event-selector-links {
     @apply flex-nowrap overflow-x-auto pb-1;
     -webkit-overflow-scrolling: touch;
   }
-  .filter-tabs a,
-  .event-selector-links a,
-  .summary-tabs button,
-  .team-timeline-metrics button {
+  .event-selector-links a {
     @apply shrink-0;
   }
   .searchable-team-results,
   .app-select-menu {
     max-height: min(50dvh, 22rem);
-  }
-  .category-create {
-    @apply grid grid-cols-[minmax(0,1fr)_44px] gap-2;
-  }
-  .category-create .button {
-    @apply col-span-2 w-full;
-  }
-  .auth-panel {
-    @apply p-4;
   }
   .auth-form {
     @apply max-w-none;
@@ -4212,9 +2052,6 @@
   .sidebar .nav-item {
     @apply min-w-[60px] text-[0.5rem];
   }
-  .form-actions .button {
-    @apply text-xs;
-  }
   .main {
     @apply px-3;
   }
@@ -4223,28 +2060,6 @@
   }
   .event-chip {
     @apply px-2 text-[0.5625rem];
-  }
-  .team-stat-grid {
-    @apply grid-cols-1;
-  }
-  .team-overview-metrics {
-    @apply grid-cols-1 divide-y divide-stuypulse-border gap-y-0;
-  }
-  .team-overview-metrics > div {
-    @apply border-r-0 px-0 py-3 first:pt-0 last:pb-0;
-  }
-  .coverage-list > div {
-    @apply items-start flex-col gap-1;
-  }
-  .coverage-list span {
-    @apply text-left;
-  }
-  .team-pit-details summary,
-  .team-research-details summary {
-    @apply items-start flex-col gap-1;
-  }
-  .team-pit-report-head {
-    @apply items-start flex-col gap-1;
   }
 }
 
@@ -4263,37 +2078,14 @@
   @media (max-width: 560px) {
     .back-button,
     .event-chip,
-    .icon-button,
-    .leaderboard-round,
     .offline-banner button,
     .offline-banner a,
-    .team-timeline-metrics button,
-    .timeline-action-button,
-    .picklist-tag-picker-trigger,
-    .picklist-manage-button,
-    .submission-row-action,
     .assignment-editor .button,
     .member-role-editor .button,
-    .assignment-editor-assignee,
-    .strategy-tool-button {
+    .assignment-editor-assignee {
       min-height: 44px;
     }
     /* Small dots stay small to look at, with a fingertip-sized area around them. */
-    .strategy-color-picker button,
-    .picklist-managed-tag button,
-    .category-order-buttons button {
-      position: relative;
-    }
-    .strategy-color-picker button::after,
-    .picklist-managed-tag button::after,
-    .category-order-buttons button::after {
-      content: "";
-      position: absolute;
-      inset: -10px;
-    }
-    .icon-button {
-      min-width: 44px;
-    }
     .event-chip {
       @apply text-xs;
     }
@@ -4348,51 +2140,6 @@
 }
 
 /* Dashboard: the next assignment as a bumper-coloured card, like the phone app's home screen. */
-@layer components {
-  .next-up {
-    @apply mb-[18px] grid max-w-[560px] gap-1 rounded-[22px] p-5 text-white;
-    background: #2b3038;
-    border-top: 2px solid rgb(255 255 255 / 0.25);
-    border-bottom: 6px solid rgb(0 0 0 / 0.25);
-  }
-  .next-up.red {
-    background: rgb(var(--sp-allianceRed));
-  }
-  .next-up.blue {
-    background: rgb(var(--sp-allianceBlue));
-  }
-  .next-up-head {
-    @apply flex items-baseline justify-between gap-3 text-[0.9375rem] font-bold text-white/85;
-  }
-  .next-up-head span:first-child {
-    @apply text-[1.625rem] text-white;
-    font-family: var(--font-display), sans-serif;
-    font-weight: 800;
-  }
-  .next-up-team {
-    font-family: var(--font-display), sans-serif;
-    font-weight: 900;
-    font-size: clamp(88px, 26vw, 128px);
-    line-height: 0.95;
-    font-variant-numeric: tabular-nums;
-  }
-  .next-up-name {
-    @apply text-[1.0625rem] text-white/85;
-  }
-  .next-up-start {
-    @apply mt-3 grid min-h-14 place-items-center rounded-xl bg-white text-[1.0625rem] font-extrabold text-[#14171c] no-underline transition hover:bg-white/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2;
-  }
-  .assignment-row {
-    @apply flex items-center gap-3 text-stuypulse-text no-underline transition hover:bg-stuypulse-elevated/60;
-  }
-  .assignment-row-text {
-    @apply min-w-0 flex-1;
-  }
-  .list-row.assignment-row > .team-tag {
-    flex: 0 0 auto;
-    width: 4.4em;
-  }
-}
 
 /* Admin-only setup sits below the content scouts and strategists came for, folded away. */
 @layer components {
@@ -4459,55 +2206,10 @@
 
 /* Match form: counts read like a scoreboard, and adding uses the robot's alliance colour. */
 @layer components {
-  .scoring-table .counter input,
   .field .counter input {
     font-family: var(--font-display), sans-serif;
     font-weight: 900;
     font-size: 1.875rem;
     font-variant-numeric: tabular-nums;
-  }
-  .scoring-table.red .counter button:last-child {
-    @apply border-stuypulse-allianceRed bg-stuypulse-allianceRed text-white;
-  }
-  .scoring-table.blue .counter button:last-child {
-    @apply border-stuypulse-allianceBlue bg-stuypulse-allianceBlue text-white;
-  }
-  .scoring-table.red .scoring-row > strong,
-  .scoring-table.blue .scoring-row > strong {
-    font-family: var(--font-display), sans-serif;
-    font-size: 1.375rem;
-  }
-  .scoring-table.red .auto-row {
-    box-shadow: inset 4px 0 0 rgb(var(--sp-allianceRed));
-  }
-  .scoring-table.blue .auto-row {
-    box-shadow: inset 4px 0 0 rgb(var(--sp-allianceBlue));
-  }
-}
-
-@layer components {
-  .picklist-team-summary-link > strong {
-    font-family: var(--font-display), sans-serif;
-    font-weight: 800;
-    font-size: 1.375rem;
-    font-variant-numeric: tabular-nums;
-  }
-}
-
-@layer components {
-  /* The picker is opened by its label button; the input itself must take no space. */
-  .photo-input-actions {
-    position: relative;
-  }
-  .photo-input-actions input[type="file"] {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-    border: 0;
-    opacity: 0;
   }
 }

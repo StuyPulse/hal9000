@@ -7,7 +7,6 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { StatusBar } from "expo-status-bar";
 import { AppProvider, useApp } from "../src/core/context";
-import { useFonts, BigShoulders_800ExtraBold, BigShoulders_900Black } from "@expo-google-fonts/big-shoulders";
 function BackButton({ canGoBack, tint }: { canGoBack?: boolean; tint: string }) {
   const router = useRouter();
   const { fontScale } = useWindowDimensions();
@@ -83,10 +82,7 @@ function Navigation() {
     </>
   );
 }
-// The display face ships inside the app, so it loads offline; a failure falls back to the system font.
 export default function Root() {
-  const [fontsLoaded, fontError] = useFonts({ BigShoulders_800ExtraBold, BigShoulders_900Black });
-  if (!fontsLoaded && !fontError) return null;
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>

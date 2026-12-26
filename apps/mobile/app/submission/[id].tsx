@@ -9,7 +9,8 @@ import * as Crypto from "expo-crypto";
 import { useApp } from "../../src/core/context";
 import { useLayout } from "../../src/components/layout";
 import { Screen } from "../../src/components/Screen";
-import { Button, Card, DISPLAY_BOLD, Label, Section, Status, TeamTag } from "../../src/components/ui";
+import type { Palette } from "../../src/core/types";
+import { Button, Card, Fold, Label, Section, Status, TeamTag } from "../../src/components/ui";
 import { seasonForForm } from "@wildcard/shared/src/seasons";
 import { reportGroups, qrSize } from "../../src/features/reportDetail";
 import { makePackets } from "../../src/core/relay-model";
@@ -19,6 +20,45 @@ import { SvgXml } from "react-native-svg";
 import { matchLabel, manualMatchLabel } from "../../src/features/stats";
 import { openAssignments } from "../../src/core/assignments";
 import { staleAcknowledgedCopy } from "../../src/core/sync-model";
+/** A group of counts as big numbers, two or three to a row. */
+function NumberTiles({ rows, theme }: { rows: { label: string; value: string }[]; theme: Palette }) {
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+      {rows.map((row) => (
+        <View
+          key={row.label}
+          accessible
+          accessibilityLabel={`${row.label} ${row.value}`}
+          style={{
+            flexGrow: 1,
+            flexBasis: 140,
+            padding: 14,
+            gap: 2,
+            borderRadius: 18,
+            borderCurve: "continuous",
+            backgroundColor: theme.surface,
+          }}
+        >
+          <Text style={{ color: theme.muted, fontSize: 14, fontWeight: "500" }}>{row.label}</Text>
+          <Text
+            selectable
+            maxFontSizeMultiplier={1.4}
+            style={{
+              color: theme.text,
+              fontSize: 28,
+              fontWeight: "700",
+              letterSpacing: -0.6,
+              fontVariant: ["tabular-nums"],
+            }}
+          >
+            {row.value}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 export default function Submission() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { largeText } = useLayout();
@@ -79,7 +119,7 @@ export default function Submission() {
   if (!entry)
     return (
       <Screen>
-        <Label theme={theme}>This report isn't on this phone. Refresh the event and try again.</Label>
+        <Label theme={theme}>This report isn't on this device. Refresh the event and try again.</Label>
       </Screen>
     );
   const edit = async () => {
@@ -130,7 +170,7 @@ export default function Submission() {
           ? { label: "Uploaded", tone: "ok" as const }
           : local.status === "failed"
             ? { label: "Needs attention", tone: "bad" as const }
-            : { label: "Saved on this phone", tone: "quiet" as const };
+            : { label: "Saved on this device", tone: "quiet" as const };
   // After submitting, the next assignment is one tap away.
   const upcoming =
     entry.status === "submitted" && viewer && entry.scout_user_id === viewer.userId && bundle
@@ -166,7 +206,11 @@ export default function Submission() {
           theme={theme}
         />
         <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-          <Text numberOfLines={2} style={{ color: theme.text, fontSize: 28, fontFamily: DISPLAY_BOLD }}>
+          <Text
+            numberOfLines={2}
+            maxFontSizeMultiplier={1.2}
+            style={{ color: theme.text, fontSize: 24, fontWeight: "700" }}
+          >
             {title}
           </Text>
           <Status label={state.label} tone={state.tone} theme={theme} />
@@ -179,7 +223,7 @@ export default function Submission() {
       )}
       {local?.status === "failed" && local.error ? (
         <Text selectable accessibilityRole="alert" style={{ color: theme.danger }}>
-          {local.error}
+          {friendlyError(local.error)}
         </Text>
       ) : null}
       {local && local.status !== "failed" && (local.note ?? local.error) ? (
@@ -241,33 +285,37 @@ export default function Submission() {
         seasonForForm(entry.entry_type, entry.form_version),
       ).map((group) => (
         <Section key={group.title} title={group.title} theme={theme}>
-          <Card theme={theme}>
-            {group.rows.map((row) => (
-              <View
-                key={row.label}
-                style={{
-                  flexDirection: largeText ? "column" : "row",
-                  justifyContent: "space-between",
-                  gap: largeText ? 2 : 12,
-                }}
-              >
-                <Text style={{ color: theme.muted, fontSize: 15, flexShrink: 1 }}>{row.label}</Text>
-                <Text
-                  selectable
+          {group.rows.length > 1 && group.rows.every((row) => /^\d+$/.test(row.value)) ? (
+            <NumberTiles rows={group.rows} theme={theme} />
+          ) : (
+            <Card theme={theme}>
+              {group.rows.map((row) => (
+                <View
+                  key={row.label}
                   style={{
-                    color: theme.text,
-                    fontSize: 15,
-                    fontWeight: "700",
-                    flex: largeText ? 0 : 1,
-                    textAlign: largeText ? "left" : "right",
-                    fontVariant: ["tabular-nums"],
+                    flexDirection: largeText ? "column" : "row",
+                    justifyContent: "space-between",
+                    gap: largeText ? 2 : 12,
                   }}
                 >
-                  {row.value}
-                </Text>
-              </View>
-            ))}
-          </Card>
+                  <Text style={{ color: theme.muted, fontSize: 15, flexShrink: 1 }}>{row.label}</Text>
+                  <Text
+                    selectable
+                    style={{
+                      color: theme.text,
+                      fontSize: 15,
+                      fontWeight: "700",
+                      flex: largeText ? 0 : 1,
+                      textAlign: largeText ? "left" : "right",
+                      fontVariant: ["tabular-nums"],
+                    }}
+                  >
+                    {row.value}
+                  </Text>
+                </View>
+              ))}
+            </Card>
+          )}
         </Section>
       ))}
       {entry.entry_type === "pit" &&
@@ -333,8 +381,8 @@ export default function Submission() {
           )}
         </Section>
       )}
-      <Section title="Details" theme={theme}>
-        <Card theme={theme}>
+      <Fold title="Details" theme={theme} summary={bundle?.profiles?.[entry.scout_user_id] ?? "Scout"}>
+        <View style={{ gap: 10 }}>
           {[
             ["By", bundle?.profiles?.[entry.scout_user_id] ?? "Scout"],
             ["Submitted", entry.submitted_at ? shortDateTime(entry.submitted_at) : "Not yet"],
@@ -379,7 +427,7 @@ export default function Submission() {
                 </Text>
               </View>
             ))}
-        </Card>
+        </View>
         <Button
           title={showRaw ? "Hide raw data" : "Show raw data"}
           secondary
@@ -431,7 +479,7 @@ export default function Submission() {
                 "Delete this draft?",
                 local.baseUpdatedAt
                   ? "Its cloud backup is deleted too. You need to be online."
-                  : "It is removed from this phone.",
+                  : "It is removed from this device.",
                 [
                   { text: "Keep", style: "cancel" },
                   {
@@ -476,7 +524,7 @@ export default function Submission() {
               }
             />
           )}
-      </Section>
+      </Fold>
     </Screen>
   );
 }

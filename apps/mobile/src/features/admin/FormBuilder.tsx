@@ -9,7 +9,7 @@ import {
   type EntryKind,
   type ExtraQuestion,
 } from "@wildcard/shared/src/seasons";
-import { Button, Choice, Input, Label, Section } from "../../components/ui";
+import { Button, Dropdown, Input, Label, Section, Segments } from "../../components/ui";
 import { extraFormFor } from "../../core/setup-model";
 import { friendlyError } from "../../core/friendly-error";
 import type { EventBundle, Palette } from "../../core/types";
@@ -69,21 +69,16 @@ export function FormBuilder({
         Add your own questions to the end of a scouting form. Phones get them the next time they refresh the
         event.
       </Label>
-      <View style={{ flexDirection: "row", gap: 8 }}>
-        {KINDS.map((item) => (
-          <View key={item.id} style={{ flex: 1 }}>
-            <Choice
-              theme={theme}
-              label={item.label}
-              selected={kind === item.id}
-              onPress={() => {
-                setKind(item.id);
-                setError("");
-              }}
-            />
-          </View>
-        ))}
-      </View>
+      <Segments
+        theme={theme}
+        label="Form"
+        options={KINDS.map((item) => [item.id, item.label] as const)}
+        value={kind}
+        onChange={(next) => {
+          setKind(next);
+          setError("");
+        }}
+      />
       {questions.map((question, index) => (
         <View
           key={question.id}
@@ -97,25 +92,22 @@ export function FormBuilder({
             placeholder="Did it tip over?"
             onChangeText={(label) => patch(index, { label })}
           />
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-            {TYPES.map(([type, label]) => (
-              <Choice
-                key={type}
-                theme={theme}
-                label={label}
-                selected={question.type === type}
-                onPress={() => {
-                  if (type === question.type) return;
-                  patch(index, {
-                    type,
-                    // A different kind of answer is a different question to the statistics.
-                    id: published.some((item) => item.id === question.id) ? newId() : question.id,
-                    options: type === "select" ? (question.options ?? []) : undefined,
-                  });
-                }}
-              />
-            ))}
-          </View>
+          <Dropdown
+            theme={theme}
+            label={`Kind of answer for question ${index + 1}`}
+            style={{ backgroundColor: theme.panel }}
+            options={TYPES}
+            value={question.type}
+            onChange={(type) => {
+              if (type === question.type) return;
+              patch(index, {
+                type,
+                // A different kind of answer is a different question to the statistics.
+                id: published.some((item) => item.id === question.id) ? newId() : question.id,
+                options: type === "select" ? (question.options ?? []) : undefined,
+              });
+            }}
+          />
           {question.type === "select" ? (
             <Input
               label="Choices, one per line"

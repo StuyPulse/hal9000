@@ -153,11 +153,11 @@ test("a stale schedule warns instead of losing the report", () => {
   assert.equal(scheduleWarning(entry({ match_id: match }), teams, schedule), null);
   assert.match(
     String(scheduleWarning(entry({ team_id: randomUUID() }), teams, schedule)),
-    /not in this phone/,
+    /not in this device/,
   );
   assert.match(
     String(scheduleWarning(entry({ match_id: randomUUID() }), teams, schedule)),
-    /not in this phone/,
+    /not in this device/,
   );
 });
 test("strategists can hold reports but only relay roles upload", () => {

@@ -1,6 +1,6 @@
+import { teamOptions } from "../../common";
 import React from "react";
-import { View } from "react-native";
-import { Button, Choice, Input, Label, Section } from "../../../components/ui";
+import { Button, Dropdown, Input, Label, Section } from "../../../components/ui";
 import { updateTeamAlias, removeEventTeam } from "../../../core/setup";
 import { aliasInput } from "../../../core/setup-model";
 import type { AdminToolsState } from "../useAdminTools";
@@ -24,20 +24,16 @@ export function TeamsPanel({ tools }: { tools: AdminToolsState }) {
   return (
     <>
       <Section title="Event display aliases" theme={theme}>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          {bundle.teams.map((t) => (
-            <Choice
-              key={t.id}
-              theme={theme}
-              label={t.displayNumber}
-              selected={teamId === t.id}
-              onPress={() => {
-                setTeamId(t.id);
-                setAlias(t.displayNumber);
-              }}
-            />
-          ))}
-        </View>
+        <Dropdown
+          theme={theme}
+          label="Team"
+          options={[["", "Choose a team"], ...teamOptions(bundle.teams)]}
+          value={teamId}
+          onChange={(id) => {
+            setTeamId(id);
+            setAlias(bundle.teams.find((t) => t.id === id)?.displayNumber ?? "");
+          }}
+        />
         <Input
           label="Display number or alias"
           theme={theme}

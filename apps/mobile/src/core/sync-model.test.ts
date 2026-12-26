@@ -261,7 +261,7 @@ test("a fully uploaded local copy yields to a newer server version, pending work
   assert.ok(!staleAcknowledgedCopy(acked, undefined));
   assert.ok(staleAcknowledgedCopy({ ...acked, baseUpdatedAt: null }, server));
 });
-test("a server row relayed from this phone's QR export becomes the upload base", () => {
+test("a server row relayed from this device's QR export becomes the upload base", () => {
   const exported = record.entry;
   const edited = {
     ...updateLocal(record, { auto: { shoot: 9, ferry: 10 } }),

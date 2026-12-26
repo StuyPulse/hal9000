@@ -8,7 +8,7 @@ import { configured } from "../src/core/client";
 import { signInWithGoogle } from "../src/core/auth-flows";
 import { normalizedEmail, signupProfile, validatePassword } from "../src/core/auth-model";
 import { Screen } from "../src/components/Screen";
-import { Button, DISPLAY, Input, Label } from "../src/components/ui";
+import { Button, Input, Label } from "../src/components/ui";
 import { useLayout } from "../src/components/layout";
 export default function Login() {
   const {
@@ -67,7 +67,7 @@ export default function Login() {
     return (
       <Screen narrow topInset>
         <View style={{ paddingTop: top, gap: 14 }}>
-          <Text accessibilityRole="header" style={{ color: theme.text, fontSize: 34, fontFamily: DISPLAY }}>
+          <Text accessibilityRole="header" style={{ color: theme.text, fontSize: 30, fontWeight: "800" }}>
             Waiting for access
           </Text>
           <Label theme={theme}>You're signed in, but an admin still needs to add you.</Label>
@@ -120,7 +120,7 @@ export default function Login() {
         />
         <Text
           accessibilityRole="header"
-          style={{ color: theme.text, fontSize: 36, fontFamily: DISPLAY, flexShrink: 1 }}
+          style={{ color: theme.text, fontSize: 32, fontWeight: "800", flexShrink: 1 }}
         >
           {register ? "Create account" : "HAL9000"}
         </Text>

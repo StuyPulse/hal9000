@@ -11,10 +11,7 @@ export const organizationRoleSchema = z.enum([
 ]);
 export type OrganizationRole = z.infer<typeof organizationRoleSchema>;
 
-export const matchTypeSchema = z.enum(["qualification", "playoff", "practice"]);
 export const submissionStatusSchema = z.enum(["draft", "submitted", "corrected", "invalid"]);
-export const assignmentTypeSchema = z.enum(["objective", "subjective", "pit", "strategist"]);
-export const assignmentStatusSchema = z.enum(["pending", "in_progress", "complete", "skipped"]);
 
 export const formFieldSchema = z.object({
   id: z.string().min(1).max(100),
@@ -75,6 +72,5 @@ export const matchSubmissionSchema = z.object({
   status: submissionStatusSchema,
   revision: z.number().int().nonnegative(),
 });
-export type MatchSubmission = z.infer<typeof matchSubmissionSchema>;
 
 export * from "./seasons";

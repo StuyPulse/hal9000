@@ -1,6 +1,7 @@
 import { formDefinitionSchema } from "@wildcard/shared";
 import { seasonForEvent } from "@wildcard/shared/src/seasons";
 import { requireClient } from "./client";
+import { isSessionTooNew } from "./friendly-error";
 import {
   scopedIdentity,
   sameReport,
@@ -9,7 +10,7 @@ import {
   uploadBase,
 } from "./sync-model";
 import { validateNativeEntry } from "@wildcard/shared/src/native-contracts";
-import { apiRequest, MobileApiError } from "./mobile-api";
+import { apiRequest } from "./mobile-api";
 import type {
   Event,
   EventBundle,
@@ -33,13 +34,22 @@ export async function loadViewer(organizationId?: string): Promise<Viewer> {
   } = await c.auth.getUser();
   if (error) throw error;
   if (!user) throw Error("Sign in to load your organization.");
-  let membership = c.from("organization_members").select("organization_id,role").eq("user_id", user.id);
-  if (organizationId) membership = membership.eq("organization_id", organizationId);
-  const [{ data: member, error: memberError }, { data: profile }, { data: emailAccess }] = await Promise.all([
-    membership.limit(1).maybeSingle(),
-    c.from("profiles").select("display_name").eq("id", user.id).maybeSingle(),
-    c.rpc("can_manage_email_access"),
-  ]);
+  const loadMembership = () => {
+    let membership = c.from("organization_members").select("organization_id,role").eq("user_id", user.id);
+    if (organizationId) membership = membership.eq("organization_id", organizationId);
+    return Promise.all([
+      membership.limit(1).maybeSingle(),
+      c.from("profiles").select("display_name").eq("id", user.id).maybeSingle(),
+      c.rpc("can_manage_email_access"),
+    ]);
+  };
+  let loaded = await loadMembership();
+  // The database clock can run a moment behind the sign-in server and refuse a brand-new session.
+  if (isSessionTooNew(loaded[0].error)) {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    loaded = await loadMembership();
+  }
+  const [{ data: member, error: memberError }, { data: profile }, { data: emailAccess }] = loaded;
   if (memberError) throw memberError;
   if (!member) throw new MembershipPendingError();
   return {
@@ -304,7 +314,7 @@ export async function uploadSnapshot(
   // The server once held this report. If it is gone now, it was deleted there: never resurrect it.
   if (record.baseUpdatedAt)
     throw Error(
-      "This report was deleted on the server, so it was not uploaded again. Your local copy is retained on this phone.",
+      "This report was deleted on the server, so it was not uploaded again. Your local copy is retained on this device.",
     );
   const { error } = await c.from("scouting_entries").insert(entry).select("updated_at").single();
   if (error) {

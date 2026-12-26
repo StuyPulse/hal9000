@@ -124,59 +124,69 @@ export default function SafetyAccess() {
             disabled={busy || !online || viewer?.demo}
             onPress={() => void run(load)}
           />
-          <Section title="Active members" theme={theme}>
-            {members
-              .filter((member) => member.id !== viewer?.userId)
-              .map((member) => (
-                <Row
-                  key={member.id}
-                  title={member.name}
-                  subtitle={member.role}
-                  theme={theme}
-                  onPress={() => {
-                    if (!busy) {
-                      setTarget(member);
-                      setReason("");
-                    }
-                  }}
-                />
-              ))}
-            {target ? (
-              <>
-                <Label theme={theme}>Suspend {target.name}</Label>
-                <Input
-                  label="Reason for suspension"
-                  theme={theme}
-                  value={reason}
-                  maxLength={500}
-                  onChangeText={setReason}
-                  editable={!busy}
-                />
-                <Button
-                  title="Suspend this member"
-                  theme={theme}
-                  disabled={busy || !online || !reason.trim()}
-                  onPress={() => change(target.id, target.name, false)}
-                />
-              </>
-            ) : null}
-          </Section>
-          <Section title="Suspended members" theme={theme}>
-            {suspended.map((member) => (
-              <Section key={member.user_id} title={member.profiles?.display_name ?? "Member"} theme={theme}>
-                <Label theme={theme}>
-                  {member.reason} · prior role: {member.previous_role}
-                </Label>
-                <Button
-                  title="Restore prior team access"
-                  secondary
-                  theme={theme}
-                  disabled={busy || !online}
-                  onPress={() => change(member.user_id, member.profiles?.display_name ?? "This member", true)}
-                />
+          {members.length ? (
+            <>
+              <Section title="Active members" theme={theme}>
+                {members
+                  .filter((member) => member.id !== viewer?.userId)
+                  .map((member) => (
+                    <Row
+                      key={member.id}
+                      title={member.name}
+                      subtitle={member.role}
+                      theme={theme}
+                      onPress={() => {
+                        if (!busy) {
+                          setTarget(member);
+                          setReason("");
+                        }
+                      }}
+                    />
+                  ))}
+                {target ? (
+                  <>
+                    <Label theme={theme}>Suspend {target.name}</Label>
+                    <Input
+                      label="Reason for suspension"
+                      theme={theme}
+                      value={reason}
+                      maxLength={500}
+                      onChangeText={setReason}
+                      editable={!busy}
+                    />
+                    <Button
+                      title="Suspend this member"
+                      theme={theme}
+                      disabled={busy || !online || !reason.trim()}
+                      onPress={() => change(target.id, target.name, false)}
+                    />
+                  </>
+                ) : null}
               </Section>
-            ))}
-          </Section>
+              <Section title="Suspended members" theme={theme}>
+                {suspended.map((member) => (
+                  <Section
+                    key={member.user_id}
+                    title={member.profiles?.display_name ?? "Member"}
+                    theme={theme}
+                  >
+                    <Label theme={theme}>
+                      {member.reason} · prior role: {member.previous_role}
+                    </Label>
+                    <Button
+                      title="Restore prior team access"
+                      secondary
+                      theme={theme}
+                      disabled={busy || !online}
+                      onPress={() =>
+                        change(member.user_id, member.profiles?.display_name ?? "This member", true)
+                      }
+                    />
+                  </Section>
+                ))}
+              </Section>
+            </>
+          ) : null}
         </>
       )}
     </Screen>

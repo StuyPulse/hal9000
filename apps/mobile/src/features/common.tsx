@@ -2,9 +2,9 @@ import React, { createContext, useEffect, useMemo, useRef, useState } from "reac
 import { Platform, Pressable, StyleSheet, View } from "react-native";
 import { useLayout } from "../components/layout";
 import { Text, TextInput } from "../components/AppText";
-import type { EventBundle, FeatureContext, Match, Palette, PicklistRanking, Team } from "../core/types";
+import type { FeatureContext, Match, Palette, Team } from "../core/types";
 import { useApp } from "../core/context";
-import { Card } from "../components/ui";
+import { TeamTag } from "../components/ui";
 import { Screen as AppScreen } from "../components/Screen";
 
 export type PicklistHistoryRow = {
@@ -16,7 +16,6 @@ export type PicklistHistoryRow = {
   after_state: Record<string, unknown> | null;
   created_at: string;
 };
-export type MetaPatch = { id?: string; name: string; color: string; sort_order: number };
 /** Raw TBA-derived match fields that Codex is adding to core Match. Optional until then. */
 export type ScoredMatch = Match & {
   red_score?: number | null;
@@ -43,17 +42,30 @@ export function Screen({
   scrollEnabled = true,
   footer,
   fill = false,
+  title,
+  titleAction,
 }: {
   theme: Palette;
   children: React.ReactNode;
   scrollEnabled?: boolean;
   footer?: React.ReactNode;
   fill?: boolean;
+  /** Set on a tab, which has no navigation bar. */
+  title?: string;
+  titleAction?: React.ReactNode;
 }) {
   const scrollRef = useRef<unknown>(null);
   return (
     <ScrollRefContext.Provider value={scrollRef}>
-      <AppScreen scroll={!fill} scrollEnabled={scrollEnabled} scrollRef={scrollRef} footer={footer}>
+      <AppScreen
+        scroll={!fill}
+        scrollEnabled={scrollEnabled}
+        scrollRef={scrollRef}
+        footer={footer}
+        title={title}
+        titleAction={titleAction}
+        topInset={Boolean(title)}
+      >
         {children}
       </AppScreen>
     </ScrollRefContext.Provider>
@@ -176,6 +188,12 @@ export function Stepper({
 }
 
 /** Searchable team chooser; matches permanent number, event alias and name. */
+/** Event teams in number order, as dropdown options. */
+export const teamOptions = (teams: Team[]): (readonly [string, string])[] =>
+  [...teams]
+    .sort((a, b) => a.number - b.number)
+    .map((team) => [team.id, `${team.displayNumber}  ${team.name}`] as const);
+
 export function TeamPicker({
   theme,
   teams,
@@ -228,11 +246,10 @@ export function TeamPicker({
             minHeight: 56,
           }}
         >
-          <Text
-            style={{ color: theme.text, fontSize: 17, fontWeight: "700", flex: 1 }}
-            numberOfLines={1}
-            accessibilityLabel={`${selected.displayNumber}, ${selected.name}`}
-          >{`${selected.displayNumber} · ${selected.name}`}</Text>
+          <TeamTag label={selected.displayNumber} theme={theme} style={{ width: 76 }} />
+          <Text style={{ color: theme.text, fontSize: 17, fontWeight: "600", flex: 1 }} numberOfLines={1}>
+            {selected.name}
+          </Text>
           {marked.has(selected.id) && markedLabel ? (
             <Badge theme={theme} inline tone="success" text={markedLabel} />
           ) : null}
@@ -266,37 +283,47 @@ export function TeamPicker({
             ]}
           />
           {searchOnly && !query.trim() ? null : results.length ? (
-            <View style={{ flexDirection: "row", flexWrap: "wrap", margin: -4 }}>
-              {results.map((team) => (
-                <View key={team.id} style={{ width: cell, padding: 4 }}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: team.id === value }}
-                    accessibilityLabel={`Team ${team.displayNumber} ${team.name}${marked.has(team.id) && markedLabel ? `, ${markedLabel}` : ""}`}
-                    onPress={() => {
-                      onChange(team.id);
-                      setQuery("");
-                      setChanging(false);
-                    }}
-                    style={[
-                      local.result,
-                      {
-                        borderColor: team.id === value ? theme.tint : theme.line,
-                        backgroundColor: team.id === value ? theme.selection : theme.surface,
-                      },
-                    ]}
-                  >
-                    <Text style={{ color: theme.text, fontWeight: "700", fontSize: 16 }}>
-                      {team.displayNumber}
-                    </Text>
-                    <Text style={{ color: theme.muted, flex: 1, fontSize: 15 }} numberOfLines={1}>
-                      {team.name}
-                    </Text>
-                    {marked.has(team.id) && markedLabel ? (
-                      <Badge theme={theme} inline tone="success" text="Reported" />
-                    ) : null}
-                  </Pressable>
-                </View>
+            <View
+              style={{
+                flexDirection: "row",
+                flexWrap: "wrap",
+                borderRadius: 20,
+                borderCurve: "continuous",
+                overflow: "hidden",
+                backgroundColor: theme.surface,
+              }}
+            >
+              {results.map((team, index) => (
+                <Pressable
+                  key={team.id}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: team.id === value }}
+                  accessibilityLabel={`Team ${team.displayNumber} ${team.name}${marked.has(team.id) && markedLabel ? `, ${markedLabel}` : ""}`}
+                  onPress={() => {
+                    onChange(team.id);
+                    setQuery("");
+                    setChanging(false);
+                  }}
+                  style={({ pressed }) => ({
+                    width: cell,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 12,
+                    minHeight: 56,
+                    paddingHorizontal: 12,
+                    borderTopWidth: index < columns ? 0 : StyleSheet.hairlineWidth,
+                    borderColor: theme.line,
+                    backgroundColor: pressed || team.id === value ? theme.selection : "transparent",
+                  })}
+                >
+                  <TeamTag label={team.displayNumber} theme={theme} style={{ width: 76 }} />
+                  <Text style={{ color: theme.text, flex: 1, fontSize: 16 }} numberOfLines={1}>
+                    {team.name}
+                  </Text>
+                  {marked.has(team.id) && markedLabel ? (
+                    <Badge theme={theme} inline tone="success" text="Reported" />
+                  ) : null}
+                </Pressable>
               ))}
             </View>
           ) : (
@@ -339,13 +366,4 @@ const local = StyleSheet.create({
     textAlign: "center",
   },
   search: { minHeight: 52, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, fontSize: 16 },
-  result: {
-    minHeight: 52,
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
 });

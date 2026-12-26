@@ -1,12 +1,23 @@
 import { friendlyError } from "../src/core/friendly-error";
 import React, { useEffect, useState } from "react";
-import { Alert, ScrollView, View } from "react-native";
+import { Alert, View } from "react-native";
 import { Text } from "../src/components/AppText";
 import * as Crypto from "expo-crypto";
 import { useApp } from "../src/core/context";
 import { compareMatches, matchLabel } from "../src/features/stats";
 import { Screen } from "../src/components/Screen";
-import { Button, Choice, Input, Label, Row, Section } from "../src/components/ui";
+import {
+  Button,
+  Choice,
+  Dropdown,
+  Input,
+  Label,
+  List,
+  ListRow,
+  Section,
+  Segments,
+  TeamTag,
+} from "../src/components/ui";
 import {
   addEventTeam,
   assignScout,
@@ -26,10 +37,28 @@ import {
 import { AdminTools } from "../src/features/admin/AdminTools";
 import { EventBootstrap } from "../src/features/admin/EventBootstrap";
 
+const MATCH_TYPES = [
+  ["qualification", "Qualification"],
+  ["playoff", "Playoff"],
+  ["practice", "Practice"],
+] as const;
+const TASKS = [
+  ["Teams", "Teams"],
+  ["Matches", "Matches"],
+  ["Assignments", "Match assignments"],
+  ["Rosters", "Scout rosters"],
+  ["Prescout", "Pre-scout assignments"],
+  ["Events", "Events"],
+  ["Questions", "Extra questions"],
+  ["Users", "Members and roles"],
+  ["Email access", "Email access"],
+  ["TBA import", "The Blue Alliance import"],
+] as const;
+
 // Extends the established native Operate surface: grouped tasks and explicit online writes.
 export default function Admin() {
   const { viewer, bundle, theme, online, refresh, updatePractice } = useApp();
-  const [task, setTask] = useState("Teams"),
+  const [task, setTask] = useState<string>("Teams"),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState("");
   const [addingTeam, setAddingTeam] = useState(false);
@@ -221,36 +250,16 @@ export default function Admin() {
       }
       footerInset={false}
     >
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ gap: 8, paddingVertical: 8 }}
-        style={{ flexGrow: 0 }}
-      >
-        {[
-          "Teams",
-          "Matches",
-          "Assignments",
-          "Rosters",
-          "Prescout",
-          "Events",
-          "Questions",
-          "Users",
-          "Email access",
-          "TBA import",
-        ].map((v) => (
-          <Choice
-            key={v}
-            label={v}
-            selected={task === v}
-            theme={theme}
-            onPress={() => {
-              setTask(v);
-              setMessage("");
-            }}
-          />
-        ))}
-      </ScrollView>
+      <Dropdown
+        theme={theme}
+        label="Setup section"
+        options={TASKS}
+        value={task}
+        onChange={(next) => {
+          setTask(next);
+          setMessage("");
+        }}
+      />
       {message && (
         <Text accessibilityRole="alert" selectable style={{ color: theme.text, lineHeight: 22 }}>
           {message}
@@ -264,10 +273,11 @@ export default function Admin() {
             <Text style={{ color: theme.text, fontSize: 20, fontWeight: "800" }}>
               {bundle.teams.length} teams
             </Text>
-            <Choice
-              label={addingTeam ? "Close" : "Add team"}
-              selected={addingTeam}
+            <Button
+              title={addingTeam ? "Close" : "Add team"}
+              secondary
               theme={theme}
+              style={{ minHeight: 44 }}
               onPress={() => setAddingTeam((v) => !v)}
             />
           </View>
@@ -275,9 +285,7 @@ export default function Admin() {
             <View
               style={{
                 backgroundColor: theme.surface,
-                borderWidth: 1,
-                borderColor: theme.line,
-                borderRadius: 16,
+                borderRadius: 20,
                 padding: 14,
                 gap: 4,
               }}
@@ -298,39 +306,18 @@ export default function Admin() {
               />
             </View>
           )}
-          <View
-            style={{
-              backgroundColor: theme.surface,
-              borderWidth: 1,
-              borderColor: theme.line,
-              borderRadius: 16,
-              overflow: "hidden",
-            }}
-          >
+          <List theme={theme}>
             {[...bundle.teams]
               .sort((a, b) => a.number - b.number)
-              .map((t, i) => (
-                <View
+              .map((t) => (
+                <ListRow
                   key={t.id}
-                  style={{
-                    minHeight: 52,
-                    paddingHorizontal: 16,
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 14,
-                    borderTopWidth: i ? 1 : 0,
-                    borderTopColor: theme.line,
-                  }}
-                >
-                  <Text style={{ color: theme.tint, fontSize: 17, fontWeight: "800", width: 64 }}>
-                    {t.displayNumber}
-                  </Text>
-                  <Text style={{ color: theme.text, fontSize: 16, flex: 1 }} numberOfLines={1}>
-                    {t.name}
-                  </Text>
-                </View>
+                  theme={theme}
+                  title={t.name}
+                  lead={<TeamTag theme={theme} label={t.displayNumber} style={{ width: 76 }} />}
+                />
               ))}
-          </View>
+          </List>
         </View>
       )}
       {task === "Events" && (
@@ -377,17 +364,13 @@ export default function Admin() {
             keyboardType="number-pad"
             onChangeText={setMatchNumber}
           />
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-            {(["qualification", "playoff", "practice"] as const).map((v) => (
-              <Choice
-                key={v}
-                label={v}
-                selected={matchType === v}
-                onPress={() => setMatchType(v)}
-                theme={theme}
-              />
-            ))}
-          </View>
+          <Segments
+            theme={theme}
+            label="Kind of match"
+            options={MATCH_TYPES}
+            value={matchType}
+            onChange={setMatchType}
+          />
           <Input
             label="Red alliance team numbers"
             placeholder="694, 254, 1678"
@@ -412,53 +395,34 @@ export default function Admin() {
       )}
       {task === "Assignments" && (
         <Section title="Assign a match scout" theme={theme}>
-          {matchId ? (
-            <View
-              style={{
-                backgroundColor: theme.surface,
-                borderRadius: 14,
-                padding: 14,
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-              }}
-            >
-              <Text style={{ color: theme.text, fontSize: 18, fontWeight: "800" }}>
-                {(() => {
-                  const m = bundle.matches.find((x) => x.id === matchId);
-                  return m ? matchLabel(m) : "Match";
-                })()}
-              </Text>
-              <Button
-                title="Change"
-                secondary
-                theme={theme}
-                onPress={() => {
-                  setMatchId("");
-                  setTeamId("");
-                }}
-                style={{ minHeight: 44, paddingVertical: 8 }}
-              />
-            </View>
-          ) : (
-            bundle.matches
-              .slice()
-              .sort(compareMatches)
-              .map((m) => (
-                <Row
-                  key={m.id}
-                  title={matchLabel(m)}
-                  subtitle={[...m.red_teams, ...m.blue_teams]
-                    .map((id) => bundle.teams.find((t) => t.id === id)?.displayNumber ?? "?")
-                    .join(" · ")}
-                  theme={theme}
-                  onPress={() => {
-                    setMatchId(m.id);
-                    setTeamId("");
-                  }}
-                />
-              ))
-          )}
+          <Dropdown
+            theme={theme}
+            label="Match"
+            options={[
+              ["", "Choose a match"],
+              ...bundle.matches
+                .slice()
+                .sort(compareMatches)
+                .map(
+                  (m) =>
+                    [
+                      m.id,
+                      `${matchLabel(m)}   ${[...m.red_teams, ...m.blue_teams]
+                        .map((id) => bundle.teams.find((t) => t.id === id)?.displayNumber ?? "?")
+                        .join(" ")}`,
+                    ] as const,
+                ),
+            ]}
+            current={(() => {
+              const m = bundle.matches.find((x) => x.id === matchId);
+              return m ? matchLabel(m) : undefined;
+            })()}
+            value={matchId}
+            onChange={(id) => {
+              setMatchId(id);
+              setTeamId("");
+            }}
+          />
           {matchId ? (
             <>
               <Label theme={theme}>Robot</Label>
@@ -479,17 +443,13 @@ export default function Admin() {
                   ))}
               </View>
               <Label theme={theme}>Scout</Label>
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-                {scouts.map((s) => (
-                  <Choice
-                    key={s.id}
-                    label={s.name}
-                    selected={scoutId === s.id}
-                    onPress={() => setScoutId(s.id)}
-                    theme={theme}
-                  />
-                ))}
-              </View>
+              <Dropdown
+                theme={theme}
+                label="Scout"
+                options={[["", "Choose a scout"], ...scouts.map((s) => [s.id, s.name] as const)]}
+                value={scoutId}
+                onChange={setScoutId}
+              />
             </>
           ) : null}
         </Section>

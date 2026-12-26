@@ -30,6 +30,7 @@ async function getSubmittedEntries(eventId: string) {
       .eq("event_id", eventId)
       .eq("status", "submitted")
       .order("submitted_at", { ascending: false })
+      .order("id")
       .range(start, start + pageSize - 1);
 
     if (error) throw error;

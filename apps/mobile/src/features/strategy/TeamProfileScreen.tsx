@@ -7,15 +7,15 @@ import {
   summarizeExtraAnswers,
 } from "@wildcard/shared/src/seasons";
 import React, { useState } from "react";
-import { Linking, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
+import { Linking, Pressable, ScrollView, View } from "react-native";
 import { shortDateTime } from "../../core/format-date";
 import { Text } from "../../components/AppText";
 import { useRouter } from "expo-router";
-import type { NativeEntry } from "../../core/types";
+import type { NativeEntry, Palette } from "../../core/types";
 import { type ScoredMatch, Badge, Notice, Screen, useFeatureApp } from "../common";
 import { eventEntries } from "../../core/report-overlay";
-import { MetricChart } from "../MetricChart";
-import { Button, Card, Choice, DISPLAY_BOLD, Section, TeamTag, fitNumber } from "../../components/ui";
+import { MetricChart, TrendBars } from "../MetricChart";
+import { Button, Card, Choice, Fold, Section, TeamTag } from "../../components/ui";
 import { useLayout } from "../../components/layout";
 import {
   breakageIssues,
@@ -32,18 +32,36 @@ import {
   isCompetitiveEntry,
   selectedMatchReportEntries,
 } from "../stats";
-import { useAnalysis, teamStats, matchEntries } from "./analysis";
+import { useAnalysis, useStatsByTeam, matchEntries } from "./analysis";
 import { NoEvent, SourceNotice, Tabs } from "./shared";
 import { PhotoPager } from "./PhotoPager";
 import { PayloadList } from "./PayloadList";
 
+const ordinal = (n: number) => {
+  const tail = n % 100 > 10 && n % 100 < 14 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th");
+  return `${n}${tail}`;
+};
+
+/** Where a team places among every scouted team at the event. */
+function Place({ theme, place }: { theme: Palette; place: { place: number; of: number } | null }) {
+  if (!place) return null;
+  return (
+    <View style={{ alignItems: "flex-end" }}>
+      <Text style={{ color: theme.accent, fontSize: 24, fontWeight: "800", letterSpacing: -0.6 }}>
+        {ordinal(place.place)}
+      </Text>
+      <Text style={{ color: theme.muted, fontSize: 13 }}>of {place.of} teams</Text>
+    </View>
+  );
+}
+
 export function TeamProfileScreen({ teamId }: { teamId: string }) {
-  const { wide } = useLayout();
-  const { width, fontScale } = useWindowDimensions();
+  const { wide, largeText } = useLayout();
   const app = useFeatureApp();
   const { theme } = app;
   const router = useRouter();
   const analysis = useAnalysis();
+  const statsByTeam = useStatsByTeam(analysis, "competitive");
   const [scope, setScope] = useState<"competitive" | "practice" | "all">("competitive");
   const [openMatch, setOpenMatch] = useState<string | null>(null);
   const [photoIndex, setPhotoIndex] = useState(0);
@@ -65,7 +83,7 @@ export function TeamProfileScreen({ teamId }: { teamId: string }) {
       </Screen>
     );
 
-  const value = teamStats(analysis, teamId, "competitive");
+  const value = statsByTeam.get(teamId) ?? analysis.noStats;
   const mine = matchEntries(analysis).filter((entry) => entry.team_id === teamId);
   const sources = analysis.bundle.reportSources.filter((source) => source.team_id === teamId);
 
@@ -233,35 +251,83 @@ export function TeamProfileScreen({ teamId }: { teamId: string }) {
       sources,
     ).map((entry) => entry.payload),
   );
-  const headlines = cards.filter((card) => card.headline);
-  // Screen edges and card padding are 16 on each side.
-  const headlineRoom = (width - 32) / Math.max(headlines.length, 1) - 32;
-  const facts: { label: string; value: string; detail: string }[] = [
-    ...cards.filter((card) => !card.headline),
+  const scoutedTeams = [...statsByTeam.values()].filter((stats) => stats.matches);
+  /** Where this team places at the event for one stat, or null when nobody scouted it. */
+  const placeFor = (stat: string | undefined, better: "higher" | "lower" = "higher") => {
+    if (!stat || !value.matches || scoutedTeams.length < 2) return null;
+    const own = Number(value[stat]);
+    const all = scoutedTeams.map((stats) => Number(stats[stat]));
+    // Everyone level (no team fouled, no team defended) places nobody.
+    if (!Number.isFinite(own) || all.every((other) => other === own)) return null;
+    const place = 1 + all.filter((other) => (better === "lower" ? other < own : other > own)).length;
+    return { place, of: all.length, share: 1 - (place - 1) / all.length };
+  };
+  const main = cards.find((card) => card.headline) ?? cards[0];
+  const tiles = [
+    ...cards.filter((card) => card !== main),
     {
-      label: "Scouted matches",
+      label: "Scouted",
       value: String(value.matches),
-      detail: value.entries ? `${value.entries} report${value.entries === 1 ? "" : "s"}` : "",
+      detail: value.entries ? `${value.entries} report${value.entries === 1 ? "" : "s"}` : "No reports yet",
     },
+  ] as typeof cards;
+  const recordText = `${record.wins}-${record.losses}-${record.ties}`;
+  const official: { label: string; value: string; detail: string }[] = [
+    { label: "Record", value: recordText, detail: "Wins, losses, ties" },
     {
-      label: "TBA rank",
+      label: "Rank",
       value: tbaTeam.rank ? `#${tbaTeam.rank}` : "—",
-      detail: tbaTeam.record
-        ? `${tbaTeam.record} record${tbaTeam.opr !== null ? ` · OPR ${formatStat(tbaTeam.opr)}` : ""}`
+      detail: tbaTeam.rank
+        ? tbaTeam.opr !== null
+          ? `OPR ${formatStat(tbaTeam.opr)}`
+          : ""
         : analysis.bundle.official?.apiError
-          ? "Not available"
-          : "Not published",
-    },
-    {
-      label: "Official record",
-      value: `${record.wins}-${record.losses}-${record.ties}`,
-      detail: "Wins, losses, ties",
+          ? "Not available right now"
+          : "Not published yet",
     },
     ...season.stats.officialTiles(
       season.stats.officialStats({ matches: playedMatches, teamId, sort: tbaTeam.sort }),
     ),
-    ...extraAnswers,
   ];
+  const headlineSeries =
+    timelineMetrics.find((metric) => metric.id === season.stats.timeline.headline) ?? timelineMetrics[0];
+  const trend = slots
+    .filter((slot) => slot.type !== "practice")
+    .map((slot) => ({ label: slot.short, value: slotValues(slot)?.[headlineSeries.id] ?? null }))
+    .filter((point): point is { label: string; value: number } => point.value !== null);
+  const factRows = (rows: { label: string; value: string; detail: string }[]) =>
+    rows.map((fact, index) => (
+      <View
+        key={fact.label}
+        accessible
+        accessibilityLabel={`${fact.label}: ${fact.value}. ${fact.detail}`}
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 12,
+          paddingTop: index ? 12 : 0,
+          borderTopWidth: index ? 1 : 0,
+          borderColor: theme.line,
+        }}
+      >
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={{ color: theme.text, fontSize: 15, fontWeight: "500" }}>{fact.label}</Text>
+          {fact.detail ? <Text style={{ color: theme.muted, fontSize: 13 }}>{fact.detail}</Text> : null}
+        </View>
+        <Text
+          style={{
+            flexShrink: 1,
+            maxWidth: "50%",
+            color: theme.text,
+            fontSize: 17,
+            fontWeight: "700",
+            textAlign: "right",
+          }}
+        >
+          {fact.value}
+        </Text>
+      </View>
+    ));
 
   return (
     <Screen theme={theme}>
@@ -272,12 +338,25 @@ export function TeamProfileScreen({ teamId }: { teamId: string }) {
         style={{ flexDirection: "row", alignItems: "center", gap: 14 }}
       >
         <TeamTag theme={theme} label={team.displayNumber} size="lg" />
-        <Text
-          numberOfLines={2}
-          style={{ flex: 1, color: theme.text, fontSize: 28, lineHeight: 32, fontFamily: DISPLAY_BOLD }}
-        >
-          {team.name}
-        </Text>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text
+            numberOfLines={2}
+            maxFontSizeMultiplier={1.3}
+            style={{
+              color: theme.text,
+              fontSize: 24,
+              lineHeight: 29,
+              fontWeight: "800",
+              letterSpacing: -0.5,
+            }}
+          >
+            {team.name}
+          </Text>
+          <Text style={{ color: theme.muted, fontSize: 15, marginTop: 2 }}>
+            {tbaTeam.rank ? `Rank ${tbaTeam.rank}, ` : ""}
+            {recordText}
+          </Text>
+        </View>
       </View>
       {team.displayNumber !== String(team.number) ? (
         <Text style={{ color: theme.muted }}>Team {team.number}</Text>
@@ -298,151 +377,181 @@ export function TeamProfileScreen({ teamId }: { teamId: string }) {
 
       <SourceNotice theme={theme} analysis={analysis} />
 
-      {/* What it scores and whether it holds up come first; everything else is a list to look things up in. */}
-      <Card theme={theme} style={{ padding: 0, gap: 0 }}>
-        <View style={{ flexDirection: "row" }}>
-          {headlines.map((card, index) => (
+      <View style={{ flexDirection: wide ? "row" : "column", gap: 12 }}>
+        <Card theme={theme} style={{ flex: wide ? 1 : undefined }}>
+          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
             <View
-              key={card.label}
               accessible
-              accessibilityLabel={`${card.label}: ${card.value}. ${card.detail}`}
-              style={{
-                flex: 1,
-                minWidth: 0,
-                padding: 16,
-                gap: 2,
-                borderLeftWidth: index ? 1 : 0,
-                borderColor: theme.line,
-              }}
+              accessibilityLabel={`${main.label}: ${main.value}. ${main.detail}`}
+              style={{ flexShrink: 1 }}
             >
-              <Text style={{ color: theme.muted, fontSize: 14, fontWeight: "600" }}>{card.label}</Text>
+              <Text style={{ color: theme.muted, fontSize: 15, fontWeight: "500" }}>{main.label}</Text>
               <Text
                 numberOfLines={1}
+                maxFontSizeMultiplier={1.3}
                 style={{
-                  color: card.warn ? theme.warning : theme.text,
-                  fontSize: fitNumber(52, card.value, headlineRoom, fontScale),
-                  lineHeight: 58,
-                  fontFamily: DISPLAY_BOLD,
-                }}
-              >
-                {card.value}
-              </Text>
-              <Text style={{ color: theme.muted, fontSize: 13 }}>{card.detail}</Text>
-            </View>
-          ))}
-        </View>
-        <View style={{ flexDirection: wide ? "row" : "column", flexWrap: "wrap" }}>
-          {facts.map((fact) => (
-            <View
-              key={fact.label}
-              accessible
-              accessibilityLabel={`${fact.label}: ${fact.value}. ${fact.detail}`}
-              style={{
-                width: wide ? "50%" : "100%",
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 12,
-                minHeight: 52,
-                paddingHorizontal: 16,
-                paddingVertical: 8,
-                borderTopWidth: 1,
-                borderColor: theme.line,
-              }}
-            >
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={{ color: theme.text, fontSize: 15, fontWeight: "600" }}>{fact.label}</Text>
-                {fact.detail ? <Text style={{ color: theme.muted, fontSize: 13 }}>{fact.detail}</Text> : null}
-              </View>
-              <Text
-                style={{
-                  flexShrink: 1,
-                  maxWidth: "50%",
                   color: theme.text,
-                  fontSize: 24,
-                  lineHeight: 28,
-                  textAlign: "right",
-                  fontFamily: DISPLAY_BOLD,
+                  fontSize: 48,
+                  lineHeight: 56,
+                  fontWeight: "800",
+                  letterSpacing: -1.5,
                 }}
               >
-                {fact.value}
+                {main.value}
               </Text>
+              <Text style={{ color: theme.muted, fontSize: 14 }}>{main.detail}</Text>
             </View>
-          ))}
-        </View>
-      </Card>
-
-      <Section theme={theme} title="Robot">
-        <Card theme={theme}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-            {[
-              ["Drivetrain", drivetrain],
-              [season.robotMechanism.label, shooter],
-            ].map(([label, current]) => (
-              <View key={label} style={{ flex: 1, gap: 2 }}>
-                <Text style={{ color: theme.muted, fontSize: 12, fontWeight: "600" }}>{label}</Text>
-                <Text style={{ color: current ? theme.text : theme.muted, fontSize: 16, fontWeight: "600" }}>
-                  {current ?? "Unknown"}
-                </Text>
-              </View>
-            ))}
-            {canEditRobot ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={editRobot ? "Finish editing robot" : "Edit robot"}
-                accessibilityState={{ expanded: editRobot }}
-                onPress={() => setEditRobot((open) => !open)}
-                style={({ pressed }) => ({
-                  minHeight: 44,
-                  paddingHorizontal: 16,
-                  borderRadius: 12,
-                  justifyContent: "center",
-                  backgroundColor: theme.panel,
-                  opacity: pressed ? 0.8 : 1,
-                })}
-              >
-                <Text style={{ color: theme.text, fontWeight: "700", fontSize: 15 }}>
-                  {editRobot ? "Done" : "Edit"}
-                </Text>
-              </Pressable>
-            ) : null}
+            <Place theme={theme} place={placeFor(main.stat, main.better)} />
           </View>
-          {canEditRobot && editRobot ? (
-            <>
-              <Text style={{ color: theme.text, fontWeight: "600" }}>Drivetrain</Text>
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-                {["", ...DRIVETRAINS].map((option) => (
-                  <Choice
-                    key={option || "unknown"}
-                    theme={theme}
-                    label={option || "Unknown"}
-                    selected={(drivetrain ?? "") === option}
-                    onPress={() => void saveRobot({ drivetrain_type: option || null, shooter_type: shooter })}
-                  />
-                ))}
-              </View>
-              <Text style={{ color: theme.text, fontWeight: "600" }}>{season.robotMechanism.label}</Text>
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-                {["", ...season.robotMechanism.options].map((option) => (
-                  <Choice
-                    key={option || "unknown"}
-                    theme={theme}
-                    label={option || "Unknown"}
-                    selected={(shooter ?? "") === option}
-                    onPress={() =>
-                      void saveRobot({ drivetrain_type: drivetrain, shooter_type: option || null })
-                    }
-                  />
-                ))}
-              </View>
-              {robotNotice ? (
-                <Notice theme={theme} tone={robotNotice.error ? "danger" : "success"}>
-                  {robotNotice.text}
-                </Notice>
-              ) : null}
-            </>
+          {trend.length > 1 ? (
+            <TrendBars theme={theme} label={`${headlineSeries.label} by match`} points={trend} />
           ) : null}
         </Card>
-      </Section>
+        <View style={{ flex: wide ? 1 : undefined, flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+          {tiles.map((card) => {
+            const place = placeFor(card.stat, card.better);
+            return (
+              <View
+                key={card.label}
+                accessible
+                accessibilityLabel={`${card.label}: ${card.value}. ${card.detail}${place ? `. ${ordinal(place.place)} of ${place.of}` : ""}`}
+                style={{
+                  flexGrow: 1,
+                  flexBasis: largeText ? "100%" : "45%",
+                  padding: 14,
+                  gap: 2,
+                  borderRadius: 20,
+                  borderCurve: "continuous",
+                  backgroundColor: theme.surface,
+                }}
+              >
+                <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 6 }}>
+                  <Text style={{ color: theme.muted, fontSize: 14, fontWeight: "500", flexShrink: 1 }}>
+                    {card.label}
+                  </Text>
+                  {place ? (
+                    <Text style={{ color: theme.accent, fontSize: 13, fontWeight: "700" }}>
+                      {ordinal(place.place)}
+                    </Text>
+                  ) : null}
+                </View>
+                <Text
+                  maxFontSizeMultiplier={1.4}
+                  style={{
+                    color: card.warn ? theme.warning : theme.text,
+                    fontSize: 26,
+                    fontWeight: "700",
+                    letterSpacing: -0.6,
+                  }}
+                >
+                  {card.value}
+                </Text>
+                <Text style={{ color: theme.muted, fontSize: 13 }}>{card.detail}</Text>
+                {place ? (
+                  <View style={{ height: 4, borderRadius: 2, marginTop: 8, backgroundColor: theme.panel }}>
+                    <View
+                      style={{
+                        height: 4,
+                        borderRadius: 2,
+                        width: `${Math.round(place.share * 100)}%`,
+                        backgroundColor: theme.accent,
+                      }}
+                    />
+                  </View>
+                ) : null}
+              </View>
+            );
+          })}
+        </View>
+      </View>
+
+      <Fold
+        theme={theme}
+        title="Official results"
+        summary={tbaTeam.rank ? `Rank ${tbaTeam.rank}` : recordText}
+      >
+        {factRows(official)}
+      </Fold>
+      {extraAnswers.length ? (
+        <Fold theme={theme} title="Extra questions" summary={String(extraAnswers.length)}>
+          {factRows(extraAnswers)}
+        </Fold>
+      ) : null}
+
+      <Fold
+        theme={theme}
+        title="Robot"
+        summary={[drivetrain, shooter].filter(Boolean).join(", ") || "Not filled in"}
+      >
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          {[
+            ["Drivetrain", drivetrain],
+            [season.robotMechanism.label, shooter],
+          ].map(([label, current]) => (
+            <View key={label} style={{ flex: 1, gap: 2 }}>
+              <Text style={{ color: theme.muted, fontSize: 12, fontWeight: "600" }}>{label}</Text>
+              <Text style={{ color: current ? theme.text : theme.muted, fontSize: 16, fontWeight: "600" }}>
+                {current ?? "Unknown"}
+              </Text>
+            </View>
+          ))}
+          {canEditRobot ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={editRobot ? "Finish editing robot" : "Edit robot"}
+              accessibilityState={{ expanded: editRobot }}
+              onPress={() => setEditRobot((open) => !open)}
+              style={({ pressed }) => ({
+                minHeight: 44,
+                paddingHorizontal: 16,
+                borderRadius: 12,
+                justifyContent: "center",
+                backgroundColor: theme.panel,
+                opacity: pressed ? 0.8 : 1,
+              })}
+            >
+              <Text style={{ color: theme.text, fontWeight: "700", fontSize: 15 }}>
+                {editRobot ? "Done" : "Edit"}
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+        {canEditRobot && editRobot ? (
+          <>
+            <Text style={{ color: theme.text, fontWeight: "600" }}>Drivetrain</Text>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              {["", ...DRIVETRAINS].map((option) => (
+                <Choice
+                  key={option || "unknown"}
+                  theme={theme}
+                  label={option || "Unknown"}
+                  selected={(drivetrain ?? "") === option}
+                  onPress={() => void saveRobot({ drivetrain_type: option || null, shooter_type: shooter })}
+                />
+              ))}
+            </View>
+            <Text style={{ color: theme.text, fontWeight: "600" }}>{season.robotMechanism.label}</Text>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              {["", ...season.robotMechanism.options].map((option) => (
+                <Choice
+                  key={option || "unknown"}
+                  theme={theme}
+                  label={option || "Unknown"}
+                  selected={(shooter ?? "") === option}
+                  onPress={() =>
+                    void saveRobot({ drivetrain_type: drivetrain, shooter_type: option || null })
+                  }
+                />
+              ))}
+            </View>
+            {robotNotice ? (
+              <Notice theme={theme} tone={robotNotice.error ? "danger" : "success"}>
+                {robotNotice.text}
+              </Notice>
+            ) : null}
+          </>
+        ) : null}
+      </Fold>
 
       <Section theme={theme} title="Match timeline">
         <Tabs
@@ -453,7 +562,7 @@ export function TeamProfileScreen({ teamId }: { teamId: string }) {
             setOpenMatch(null);
           }}
           items={[
-            { id: "competitive", label: "Qualifications + playoffs" },
+            { id: "competitive", label: "Official" },
             { id: "practice", label: "Practice" },
             { id: "all", label: "All" },
           ]}
@@ -738,49 +847,55 @@ export function TeamProfileScreen({ teamId }: { teamId: string }) {
         )}
       </Section>
 
-      <Section theme={theme} title="Scouting research">
-        {[
-          { title: "Pit scouting", list: pit },
-          { title: "Pre-scouting", list: pre },
-        ].map((group) => (
-          <Card key={group.title} theme={theme}>
-            <Text style={{ color: theme.text, fontSize: 17, fontWeight: "700" }}>{group.title}</Text>
-            {group.list.length ? (
-              group.list.map((entry) => (
-                <View
-                  key={entry.id}
-                  style={{ gap: 8, paddingVertical: 6, borderTopWidth: 1, borderColor: theme.line }}
-                >
-                  <Text style={{ color: theme.muted, fontSize: 13 }}>
-                    {analysis.bundle.profiles?.[entry.scout_user_id]
-                      ? `${analysis.bundle.profiles[entry.scout_user_id]} · `
-                      : ""}
-                    {entry.status === "submitted"
-                      ? entry.submitted_at
-                        ? shortDateTime(entry.submitted_at)
-                        : "Submitted"
-                      : "Draft"}
-                  </Text>
-                  <PayloadList
-                    theme={theme}
-                    payload={entry.payload}
-                    kind={entry.entry_type === "pit" ? "pit" : "pre_scout"}
-                    season={seasonForForm(entry.entry_type, entry.form_version) ?? season}
-                  />
-                  <Button
-                    theme={theme}
-                    secondary
-                    title="Open report"
-                    onPress={() => router.push(`/submission/${entry.id}` as never)}
-                  />
-                </View>
-              ))
-            ) : (
-              <Text style={{ color: theme.muted }}>Not scouted yet.</Text>
-            )}
-          </Card>
-        ))}
-      </Section>
+      {[
+        { title: "Pit scouting", list: pit },
+        { title: "Pre-scouting", list: pre },
+      ].map((group) => (
+        <Fold
+          key={group.title}
+          theme={theme}
+          title={group.title}
+          summary={
+            group.list.length
+              ? `${group.list.length} report${group.list.length === 1 ? "" : "s"}`
+              : "Not scouted yet"
+          }
+        >
+          {group.list.length ? (
+            group.list.map((entry) => (
+              <View
+                key={entry.id}
+                style={{ gap: 8, paddingVertical: 6, borderTopWidth: 1, borderColor: theme.line }}
+              >
+                <Text style={{ color: theme.muted, fontSize: 13 }}>
+                  {analysis.bundle.profiles?.[entry.scout_user_id]
+                    ? `${analysis.bundle.profiles[entry.scout_user_id]} · `
+                    : ""}
+                  {entry.status === "submitted"
+                    ? entry.submitted_at
+                      ? shortDateTime(entry.submitted_at)
+                      : "Submitted"
+                    : "Draft"}
+                </Text>
+                <PayloadList
+                  theme={theme}
+                  payload={entry.payload}
+                  kind={entry.entry_type === "pit" ? "pit" : "pre_scout"}
+                  season={seasonForForm(entry.entry_type, entry.form_version) ?? season}
+                />
+                <Button
+                  theme={theme}
+                  secondary
+                  title="Open report"
+                  onPress={() => router.push(`/submission/${entry.id}` as never)}
+                />
+              </View>
+            ))
+          ) : (
+            <Text style={{ color: theme.muted }}>Not scouted yet.</Text>
+          )}
+        </Fold>
+      ))}
     </Screen>
   );
 }

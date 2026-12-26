@@ -1,10 +1,9 @@
 import React, { useDeferredValue, useMemo, useState } from "react";
-import { View } from "react-native";
-import { Text, TextInput } from "../src/components/AppText";
+import { TextInput } from "../src/components/AppText";
 import { useRouter } from "expo-router";
 import { useApp } from "../src/core/context";
 import { Screen } from "../src/components/Screen";
-import { Button, Choice, Label, List, ListRow, Section, TeamTag } from "../src/components/ui";
+import { Button, Segments, Label, List, ListRow, Section, TeamTag } from "../src/components/ui";
 import { compareMatches, matchLabel } from "../src/features/stats";
 
 export default function Search() {
@@ -116,20 +115,16 @@ export default function Search() {
           borderColor: theme.line,
         }}
       />
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-        {(["All", "Teams", "Matches", "Reports"] as const).map((item) => (
-          <Choice
-            key={item}
-            label={item}
-            theme={theme}
-            selected={filter === item}
-            onPress={() => {
-              setFilter(item);
-              setLimit(30);
-            }}
-          />
-        ))}
-      </View>
+      <Segments
+        theme={theme}
+        label="What to search"
+        options={(["All", "Teams", "Matches", "Reports"] as const).map((item) => [item, item] as const)}
+        value={filter}
+        onChange={(item) => {
+          setFilter(item);
+          setLimit(30);
+        }}
+      />
       {!value ? null : !count ? (
         <Label theme={theme}>No results.</Label>
       ) : (

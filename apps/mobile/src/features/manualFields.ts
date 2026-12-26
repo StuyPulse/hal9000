@@ -48,8 +48,6 @@ export const widthSpec = (field: ManualDimensionsField): NumericSpec => ({
   step: field.step,
 });
 export const clamp = clampNumber;
-/** Snap to the spec's step, then clamp. */
-export const snap = (spec: NumericSpec, value: number) => snapNumber(spec, value);
 export { perimeterOf };
 export const parseMulti = (value: string | undefined, field: ManualMultiChoiceField) =>
   parseMultiChoice(value, field.options);

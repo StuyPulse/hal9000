@@ -1,5 +1,13 @@
-export const rgba = (rgb: [number, number, number] | null) =>
-  rgb ? `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.32)` : undefined;
+import type { Palette } from "../../core/types";
+import type { statHeat } from "../stats";
+
+/** Background for a shaded number, or undefined to leave it plain. */
+export const heatWash = (theme: Palette, heat: ReturnType<typeof statHeat>) => {
+  if (!heat) return undefined;
+  if (heat.tone === "strong")
+    return `rgba(${theme.dark ? "160,139,255" : "107,78,255"},${(heat.strength * 0.26 + 0.05).toFixed(3)})`;
+  return `rgba(${theme.dark ? "240,180,90" : "200,120,0"},${(heat.strength * 0.17 + 0.05).toFixed(3)})`;
+};
 
 /** Colours for compared teams, the same as on the website. Never red or blue: those mean alliances. */
 /** Text on a filled team color: white only reads on the purple. */

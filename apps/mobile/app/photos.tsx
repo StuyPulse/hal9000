@@ -3,7 +3,7 @@ import { Image, Pressable, View } from "react-native";
 import { Text } from "../src/components/AppText";
 import { useApp } from "../src/core/context";
 import { Screen } from "../src/components/Screen";
-import { DISPLAY_BOLD, Label, Section } from "../src/components/ui";
+import { Label, Section } from "../src/components/ui";
 import { useLayout } from "../src/components/layout";
 import { PhotoSubmissionQueue } from "../src/components/PhotoSubmissionQueue";
 import { useRouter } from "expo-router";
@@ -42,7 +42,7 @@ export default function Photos() {
     <Screen>
       <View style={{ gap: 8 }}>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" }}>
-          <Text style={{ color: theme.text, fontSize: 24, fontFamily: DISPLAY_BOLD }}>
+          <Text style={{ color: theme.text, fontSize: 20, fontWeight: "700" }}>
             {done} of {total} teams
           </Text>
           <Text style={{ color: theme.muted, fontSize: 14 }}>have a photo</Text>
@@ -69,11 +69,16 @@ export default function Photos() {
               onPress={() => setTarget(t.id)}
               style={{
                 minHeight: 44,
-                paddingHorizontal: 14,
+                flexGrow: 1,
+                flexBasis: wide ? "9%" : "18%",
+                maxWidth: wide ? "9.4%" : "18.6%",
+                paddingHorizontal: 4,
                 borderRadius: 12,
-                borderWidth: picked ? 2 : 1,
-                borderColor: picked ? theme.tint : has ? theme.success : theme.line,
-                backgroundColor: has ? theme.surface : theme.panel,
+                borderCurve: "continuous",
+                borderWidth: 2,
+                borderColor: picked ? theme.tint : "transparent",
+                backgroundColor: theme.surface,
+                opacity: has && !picked ? 0.75 : 1,
                 alignItems: "center",
                 justifyContent: "center",
               }}

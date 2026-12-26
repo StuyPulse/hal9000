@@ -38,7 +38,7 @@ export default function RequestReset() {
         Back into your account.
       </Text>
       <Label theme={theme} muted>
-        Enter your email. Open the reset link on this phone.
+        Enter your email. Open the reset link on this device.
       </Label>
       <Input
         label="Email"

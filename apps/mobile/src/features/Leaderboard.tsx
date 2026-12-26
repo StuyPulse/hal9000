@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { View } from "react-native";
 import { Text } from "../components/AppText";
-import { Choice, DISPLAY_BOLD, List } from "../components/ui";
+import { Choice, Segments, List } from "../components/ui";
 import { Notice, Screen, useFeatureApp } from "./common";
 import { eventEntries, pendingSubmittedCount } from "../core/report-overlay";
 import {
@@ -103,17 +103,13 @@ export function LeaderboardScreen() {
           />
         </>
       ) : null}
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-        {SECTIONS.map((item) => (
-          <Choice
-            key={item.id}
-            theme={theme}
-            label={item.label}
-            selected={section === item.id}
-            onPress={() => setSection(item.id)}
-          />
-        ))}
-      </View>
+      <Segments
+        theme={theme}
+        label="Report type"
+        options={SECTIONS.map((item) => [item.id, item.label] as const)}
+        value={section}
+        onChange={setSection}
+      />
       {section === "match" ? (
         <View style={{ gap: 8 }}>
           <Text style={{ color: theme.muted, fontSize: 13, fontWeight: "600" }}>Include rounds</Text>
@@ -156,7 +152,7 @@ export function LeaderboardScreen() {
                 style={{
                   color: index < 3 ? theme.text : theme.muted,
                   fontSize: 22,
-                  fontFamily: DISPLAY_BOLD,
+                  fontWeight: "700",
                   minWidth: 30,
                 }}
               >
@@ -164,6 +160,16 @@ export function LeaderboardScreen() {
               </Text>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={{ color: theme.text, fontSize: 16, fontWeight: "600" }}>{row.name}</Text>
+                <View style={{ height: 5, borderRadius: 3, marginTop: 3, backgroundColor: theme.panel }}>
+                  <View
+                    style={{
+                      height: 5,
+                      borderRadius: 3,
+                      width: `${Math.round((row.reports / result.rows[0].reports) * 100)}%`,
+                      backgroundColor: theme.accent,
+                    }}
+                  />
+                </View>
                 {section === "match" ? (
                   <Text style={{ color: theme.muted, fontSize: 13 }}>
                     {row.teams} teams · {row.matches} matches
@@ -171,9 +177,7 @@ export function LeaderboardScreen() {
                 ) : null}
               </View>
               <View style={{ alignItems: "flex-end" }}>
-                <Text style={{ color: theme.text, fontSize: 24, fontFamily: DISPLAY_BOLD }}>
-                  {row.reports}
-                </Text>
+                <Text style={{ color: theme.text, fontSize: 20, fontWeight: "700" }}>{row.reports}</Text>
                 <Text style={{ color: theme.muted, fontSize: 12 }}>
                   {row.reports === 1 ? "report" : "reports"}
                 </Text>

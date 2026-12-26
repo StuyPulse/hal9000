@@ -1,3 +1,4 @@
+import { useLayout } from "../../components/layout";
 import { formatTeamStat, hasComparableValue, withExtraColumns } from "@wildcard/shared/src/seasons";
 import React, { useMemo, useState } from "react";
 import { Image, Pressable, View } from "react-native";
@@ -5,13 +6,13 @@ import { Text } from "../../components/AppText";
 import { useRouter } from "expo-router";
 import type { Palette, Team } from "../../core/types";
 import { ComparisonStatsGraph } from "../MetricChart";
-import { Button, Input } from "../../components/ui";
+import { Button, Input, Dropdown } from "../../components/ui";
 import { Screen, useFeatureApp } from "../common";
 import { officialMetrics } from "../stats";
 import { TEAM_COLORS, onTeamColor } from "./teamColors";
 import { type Analysis, useStatsByTeam } from "./analysis";
 import { metricGroups, metricValue, bestCompared, isOfficial, UNRANKED } from "./metrics";
-import { SourceNotice, Tabs, goTeam } from "./shared";
+import { SourceNotice, goTeam } from "./shared";
 
 const COMPARE_MAX = 4;
 
@@ -32,6 +33,7 @@ function CompareTeamPicker({
   onChange: (next: string[]) => void;
 }) {
   const [query, setQuery] = useState("");
+  const { wide } = useLayout();
   const sorted = useMemo(() => [...teams].sort((a, b) => a.number - b.number), [teams]);
   const needle = query.trim().toLowerCase();
   const shown = sorted.filter(
@@ -56,11 +58,13 @@ function CompareTeamPicker({
         onPress={() => toggle(team.id)}
         style={({ pressed }) => ({
           minHeight: 44,
-          minWidth: 64,
-          paddingHorizontal: 14,
+          width: needle ? "100%" : undefined,
+          flexGrow: 1,
+          flexBasis: needle ? "100%" : wide ? "9%" : "18%",
+          maxWidth: needle ? "100%" : wide ? "9.4%" : "18.6%",
+          paddingHorizontal: 6,
           borderRadius: 12,
-          borderWidth: 1,
-          borderColor: picked ? TEAM_COLORS[slot] : theme.line,
+          borderCurve: "continuous",
           backgroundColor: picked ? TEAM_COLORS[slot] : theme.surface,
           alignItems: "center",
           justifyContent: "center",
@@ -160,11 +164,13 @@ export function CompareView({ analysis, theme }: { analysis: Analysis; theme: Pa
       {chosen.length >= 2 && !picking ? (
         <>
           <SourceNotice theme={theme} analysis={analysis} />
-          <Tabs
+          <Dropdown
             theme={theme}
+            label="Numbers shown"
+            style={{ alignSelf: "flex-start", minWidth: 170 }}
+            options={groups.map((item) => [item.id, item.label] as const)}
             value={group}
             onChange={setGroup}
-            items={groups.map((item) => ({ id: item.id, label: item.label }))}
           />
           <View style={{ backgroundColor: theme.surface, borderRadius: 16, padding: 12, gap: 10 }}>
             <View style={{ flexDirection: "row" }}>

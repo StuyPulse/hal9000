@@ -8,7 +8,7 @@ import * as Crypto from "expo-crypto";
 import { useApp } from "../src/core/context";
 import { Screen } from "../src/components/Screen";
 import { useLayout } from "../src/components/layout";
-import { Button, DISPLAY, GroupLabel, Label, List, ListRow, Status, TeamTag } from "../src/components/ui";
+import { Button, GroupLabel, Label, List, ListRow, Status, TeamTag } from "../src/components/ui";
 import { packetSchema, assemble, parseRelaySnapshot, type RelayPacket } from "../src/core/relay-model";
 import { canReceiveQr, canUploadRelay } from "../src/core/relay-receipt";
 import { deliveryLabel, deliveryState } from "../src/core/qr-share";
@@ -181,7 +181,7 @@ export default function Scanner() {
               style={{ gap: 6 }}
             >
               <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-                <Text style={{ color: theme.text, fontSize: 30, fontFamily: DISPLAY, letterSpacing: 3 }}>
+                <Text style={{ color: theme.text, fontSize: 24, fontWeight: "800", letterSpacing: 3 }}>
                   {live.code}
                 </Text>
                 <Text style={{ color: theme.muted, fontSize: 15, fontVariant: ["tabular-nums"] }}>

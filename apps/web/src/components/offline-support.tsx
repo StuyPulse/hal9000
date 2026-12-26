@@ -8,21 +8,28 @@ import {
   onOfflineQueueChanged,
   syncQueuedScoutingEntries,
 } from "@/lib/offline-scouting-queue";
+import { listQueuedPitPhotos, onPitPhotosChanged, syncQueuedPitPhotos } from "@/lib/pit-photo-queue";
 
 export function OfflineSupport() {
   const offline = useIsOffline();
-  const [pending, setPending] = useState(0);
+  const [reports, setReports] = useState(0);
+  const [photos, setPhotos] = useState(0);
+  const pending = reports + photos;
   const pendingRef = useRef(0);
   const [syncing, setSyncing] = useState(false);
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
   const [queueKey, setQueueKey] = useState("");
   const [dismissedKey, setDismissedKey] = useState<string | null>(null);
   const refreshPending = useCallback(async () => {
-    const entries = await listQueuedScoutingEntries();
-    setPending(entries.length);
-    pendingRef.current = entries.length;
+    const [entries, pitPhotos] = await Promise.all([
+      listQueuedScoutingEntries(),
+      listQueuedPitPhotos().catch(() => []),
+    ]);
+    setReports(entries.length);
+    setPhotos(pitPhotos.length);
+    pendingRef.current = entries.length + pitPhotos.length;
     setQueueKey(
-      entries
+      [...entries, ...pitPhotos]
         .map((entry) => entry.id)
         .sort()
         .join(","),
@@ -33,8 +40,10 @@ export function OfflineSupport() {
     if (syncing || !navigator.onLine) return;
     setSyncing(true);
     try {
+      // Reports are small and matter most, so they go before photos.
       const result = await syncQueuedScoutingEntries();
-      setSyncMessage(result.failed ? result.failureMessage : null);
+      const photoResult = await syncQueuedPitPhotos();
+      setSyncMessage(result.failed ? result.failureMessage : photoResult.message);
     } finally {
       await refreshPending();
       setSyncing(false);
@@ -44,6 +53,7 @@ export function OfflineSupport() {
   useEffect(() => {
     const initialRefresh = window.setTimeout(() => void refreshPending(), 0);
     const unregister = onOfflineQueueChanged(() => void refreshPending());
+    const unregisterPhotos = onPitPhotosChanged(() => void refreshPending());
     const handleOnline = () => void sync();
     window.addEventListener("online", handleOnline);
     // Venue Wi-Fi can return without an online event, so keep trying while anything waits.
@@ -57,6 +67,7 @@ export function OfflineSupport() {
     return () => {
       window.clearTimeout(initialRefresh);
       unregister();
+      unregisterPhotos();
       window.clearInterval(retry);
       document.removeEventListener("visibilitychange", handleVisible);
       window.removeEventListener("online", handleOnline);
@@ -76,17 +87,22 @@ export function OfflineSupport() {
   }, []);
 
   const noticeKey = `${offline ? "offline" : "queued"}:${queueKey}`;
+  const waiting = [
+    reports && `${reports} report${reports === 1 ? "" : "s"}`,
+    photos && `${photos} photo${photos === 1 ? "" : "s"}`,
+  ]
+    .filter(Boolean)
+    .join(" and ");
   if ((!offline && pending === 0) || dismissedKey === noticeKey) return null;
   return (
     <aside className={`offline-banner${offline ? " is-offline" : ""}`} role="status">
       <CloudOff size={16} aria-hidden="true" />
       <span>
         {offline
-          ? "Offline. Saved reports stay on this device and upload when the connection returns. You can also share them by QR."
-          : (syncMessage ??
-            `${pending} report${pending === 1 ? "" : "s"} saved locally and waiting to upload.`)}
+          ? "Offline. Reports and photos save on this device and upload when the connection returns. Reports can also be shared by QR."
+          : (syncMessage ?? `${waiting} saved on this device and waiting to upload.`)}
       </span>
-      {pending > 0 && <a href="/scout/qr">Share by QR</a>}
+      {reports > 0 && <a href="/scout/qr">Share by QR</a>}
       {!offline && (
         <button type="button" onClick={() => void sync()} disabled={syncing}>
           {syncing ? (
@@ -101,8 +117,8 @@ export function OfflineSupport() {
       )}
       <button
         type="button"
-        aria-label="Dismiss saved-report notice"
-        title="Hide this notice; the report stays saved on this device"
+        aria-label="Hide this notice"
+        title="Hide this notice. Everything stays saved on this device."
         onClick={() => setDismissedKey(noticeKey)}
       >
         <X size={16} aria-hidden="true" />

@@ -1,17 +1,25 @@
 import { friendlyError } from "../../src/core/friendly-error";
 import React, { useEffect, useRef, useState } from "react";
-import { Alert, Pressable, ScrollView, View } from "react-native";
+import { Alert, Pressable, View } from "react-native";
 import { Text } from "../../src/components/AppText";
 import { useLayout } from "../../src/components/layout";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useApp } from "../../src/core/context";
 import { emptyMatchReport } from "../../src/core/data";
 import { Screen } from "../../src/components/Screen";
-import { Button, Choice, DISPLAY, DISPLAY_BOLD, Input, Label, TeamTag } from "../../src/components/ui";
+import { TAB_FOOTER_INSET, TabFrame } from "../../src/components/TabFrame";
+import { Button, Dropdown, Segments, Input, Label, TeamTag } from "../../src/components/ui";
 import { TeamPicker } from "../../src/features/common";
-import { compareMatches, matchLabel } from "../../src/features/stats";
+import { compareMatches, matchLabel, nextOnField, strategyMatchOrder } from "../../src/features/stats";
 
-export default function Schedule() {
+export default function ScheduleTab() {
+  return (
+    <TabFrame>
+      <Schedule />
+    </TabFrame>
+  );
+}
+function Schedule() {
   const { wide, large, compactHeight } = useLayout();
   const { bundle, theme, createDraft } = useApp(),
     router = useRouter(),
@@ -24,8 +32,7 @@ export default function Schedule() {
     [label, setLabel] = useState(""),
     [alliance, setAlliance] = useState<"red" | "blue" | null>(null),
     [busy, setBusy] = useState(false),
-    [round, setRound] = useState("all"),
-    [state, setState] = useState("all");
+    [chosenState, setChosenState] = useState<"upcoming" | "finished" | "all" | null>(null);
   const previous = useRef(new Map<string, string>()),
     observed = useRef(new Map<string, number>()),
     [now, setNow] = useState(Date.now());
@@ -50,22 +57,24 @@ export default function Schedule() {
   }, [params.match, bundle?.event.id]);
   if (!bundle)
     return (
-      <Screen>
+      <Screen title="Matches" topInset>
         <Label theme={theme}>Download an event in Settings first.</Label>
       </Screen>
     );
   const match = bundle.matches.find((m) => m.id === matchId);
   const q = search.trim().toLowerCase();
-  const matches = bundle.matches
-    .filter(
-      (m) =>
-        (round === "all" || m.match_type === round) &&
-        (state === "all" ||
-          (state === "finished" ? m.status === "played" : m.status !== "played" && m.status !== "cancelled")),
-    )
-    .filter(
-      (m) =>
-        !q ||
+  const inOrder = [...bundle.matches].sort(compareMatches);
+  const onField = nextOnField(inOrder);
+  const state = chosenState ?? (onField || !bundle.matches.length ? "upcoming" : "finished");
+  const finished = (m: (typeof inOrder)[number]) =>
+    m.status === "played" &&
+    // A match that just ended stays put for five minutes, while its reports are being finished.
+    (!observed.current.has(m.id) || now - observed.current.get(m.id)! >= 5 * 60 * 1000);
+  const upcoming = strategyMatchOrder(bundle.matches, Object.fromEntries(observed.current), now).filter(
+    (m) => !finished(m) && m.status !== "cancelled",
+  );
+  const matches = q
+    ? inOrder.filter((m) =>
         [
           matchLabel(m),
           ...bundle.teams
@@ -75,13 +84,12 @@ export default function Schedule() {
           .join(" ")
           .toLowerCase()
           .includes(q),
-    )
-    .sort((a, b) => {
-      const played = (m: typeof a) =>
-        m.status === "played" &&
-        (!observed.current.has(m.id) || now - observed.current.get(m.id)! >= 5 * 60 * 1000);
-      return Number(played(a)) - Number(played(b)) || compareMatches(a, b);
-    });
+      )
+    : state === "upcoming"
+      ? upcoming
+      : state === "finished"
+        ? inOrder.filter(finished).reverse()
+        : inOrder;
   const open = async () => {
     if (!teamId || (!manual && !match)) return;
     if (manual && (!alliance || (stage !== "Other / exception" && !label.trim()))) return;
@@ -132,8 +140,8 @@ export default function Schedule() {
   const searchBox = (
     <Input
       label="Search"
-      hideLabel={wide}
-      placeholder={wide ? "Search match or team" : "Match or team"}
+      hideLabel
+      placeholder="Search match or team"
       theme={theme}
       value={search}
       onChangeText={setSearch}
@@ -142,68 +150,66 @@ export default function Schedule() {
   return (
     <Screen
       footer={manual || (match && !compactHeight) ? footer : undefined}
-      footerInset={false}
+      footerInset={TAB_FOOTER_INSET}
+      topInset
+      title={manual ? "Manual report" : match ? matchLabel(match) : "Matches"}
+      titleAction={
+        <Button
+          title={manual ? "Cancel" : match ? "Change" : "Manual"}
+          secondary
+          theme={theme}
+          accessibilityLabel={manual || match ? "Back to all matches" : "Scout a match that is not listed"}
+          onPress={() => {
+            setManual(!manual && !match);
+            setMatchId("");
+            setTeamId("");
+          }}
+          style={{ minHeight: 44, paddingVertical: 8, borderRadius: 22 }}
+        />
+      }
       pinFooter={manual}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-        <View style={{ flex: 1 }}>
-          <Choice
-            label="Scheduled"
-            theme={theme}
-            selected={!manual}
-            onPress={() => {
-              setManual(false);
-              setTeamId("");
-            }}
-          />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Choice
-            label="Manual"
-            theme={theme}
-            selected={manual}
-            onPress={() => {
-              setManual(true);
-              setTeamId("");
-            }}
-          />
-        </View>
-        {/* Wide windows are often short, so the search shares this row and the matches start higher. */}
-        {wide && !manual && !match ? <View style={{ flex: 2 }}>{searchBox}</View> : null}
-      </View>
       {manual ? (
         <>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-            {["Qualification", "Practice", "Quarterfinal", "Semifinal", "Final", "Other / exception"].map(
-              (v) => (
-                <Choice
-                  key={v}
-                  label={v === "Other / exception" ? "Other" : v}
-                  theme={theme}
-                  selected={stage === v}
-                  onPress={() => setStage(v)}
-                />
-              ),
-            )}
-          </View>
-          <Input
-            label={stage === "Other / exception" ? "Label (optional)" : "Match number"}
-            theme={theme}
-            value={label}
-            onChangeText={setLabel}
-            placeholder="3 or 2–1"
-          />
-          <View style={{ flexDirection: "row", gap: 8 }}>
-            {(["red", "blue"] as const).map((a) => (
-              <Choice
-                key={a}
-                label={a === "red" ? "Red" : "Blue"}
+          <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 10 }}>
+            <View style={{ flex: 1, gap: 6 }}>
+              <Text style={{ color: theme.text, fontSize: 15, fontWeight: "600" }}>Round</Text>
+              <Dropdown
                 theme={theme}
-                selected={alliance === a}
-                onPress={() => setAlliance(a)}
+                label="Round"
+                style={{ minHeight: 52, borderWidth: 1, borderColor: theme.line }}
+                options={[
+                  "Qualification",
+                  "Practice",
+                  "Quarterfinal",
+                  "Semifinal",
+                  "Final",
+                  "Other / exception",
+                ].map((v) => [v, v === "Other / exception" ? "Other" : v] as const)}
+                value={stage}
+                onChange={setStage}
               />
-            ))}
+            </View>
+            <View style={{ flex: 1 }}>
+              <Input
+                label={stage === "Other / exception" ? "Label (optional)" : "Match number"}
+                theme={theme}
+                value={label}
+                onChangeText={setLabel}
+                placeholder="3 or 2–1"
+              />
+            </View>
           </View>
+          <Segments
+            theme={theme}
+            label="Alliance"
+            options={[
+              ["red", "Red alliance"],
+              ["blue", "Blue alliance"],
+            ]}
+            value={alliance ?? ""}
+            onChange={(value) => setAlliance(value === "blue" ? "blue" : "red")}
+          />
           <TeamPicker
             teams={bundle.teams}
             theme={theme}
@@ -214,26 +220,8 @@ export default function Schedule() {
         </>
       ) : match ? (
         <>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <Text
-              accessibilityRole="header"
-              style={{ color: theme.text, fontSize: 34, fontFamily: DISPLAY, flex: 1 }}
-            >
-              {matchLabel(match)}
-            </Text>
-            {/* Sideways phones have no room for a bottom bar, so the start button sits beside the title. */}
-            {compactHeight ? footer : null}
-            <Button
-              title="Change"
-              secondary
-              theme={theme}
-              onPress={() => {
-                setMatchId("");
-                setTeamId("");
-              }}
-              style={{ minHeight: 44, paddingVertical: 8 }}
-            />
-          </View>
+          {/* Sideways phones have no room for a bottom bar, so the start button sits above the robots. */}
+          {compactHeight ? footer : null}
           <View style={{ flexDirection: "row", gap: 10 }}>
             {(["red", "blue"] as const).map((a) => (
               <View key={a} style={{ flex: 1, gap: 8 }}>
@@ -283,33 +271,24 @@ export default function Schedule() {
         </>
       ) : (
         <>
-          {wide ? null : searchBox}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={{ flexGrow: 0 }}
-            contentContainerStyle={{ gap: 8 }}
-          >
-            {[
-              ["all", "All"],
-              ["qualification", "Quals"],
-              ["playoff", "Playoffs"],
-              ["practice", "Practice"],
-            ].map(([id, l]) => (
-              <Choice key={id} label={l} theme={theme} selected={round === id} onPress={() => setRound(id)} />
-            ))}
-            <View style={{ width: 1, backgroundColor: theme.line, marginHorizontal: 4 }} />
-            {[
-              ["all", "Any time"],
+          {searchBox}
+          <Segments
+            theme={theme}
+            label="Which matches"
+            options={[
               ["upcoming", "Upcoming"],
               ["finished", "Finished"],
-            ].map(([id, l]) => (
-              <Choice key={id} label={l} theme={theme} selected={state === id} onPress={() => setState(id)} />
-            ))}
-          </ScrollView>
+              ["all", "All"],
+            ]}
+            value={q ? "all" : state}
+            onChange={(value) => {
+              setSearch("");
+              setChosenState(value);
+            }}
+          />
           {matches.length === 0 ? (
             <Label theme={theme} muted>
-              No matches found.
+              {q ? "No match or team fits that search." : "No matches here yet."}
             </Label>
           ) : (
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
@@ -336,16 +315,23 @@ export default function Schedule() {
                       flexGrow: 1,
                       flexBasis: large ? "31%" : wide ? "47%" : "100%",
                       backgroundColor: pressed ? theme.panel : theme.surface,
-                      borderRadius: 16,
+                      borderRadius: 20,
+                      borderCurve: "continuous",
                       padding: 14,
                       gap: 10,
-                      opacity: played ? 0.6 : 1,
+                      opacity: played ? 0.7 : 1,
                     })}
                   >
                     <View
-                      style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}
+                      style={{
+                        flexDirection: "row",
+                        flexWrap: "wrap",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        columnGap: 10,
+                      }}
                     >
-                      <Text style={{ color: theme.text, fontSize: 24, fontFamily: DISPLAY_BOLD }}>
+                      <Text style={{ color: theme.text, fontSize: 20, fontWeight: "700" }}>
                         {matchLabel(m)}
                       </Text>
                       <Text style={{ color: theme.muted, fontSize: 14, fontVariant: ["tabular-nums"] }}>

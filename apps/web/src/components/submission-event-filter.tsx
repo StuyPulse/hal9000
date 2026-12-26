@@ -31,6 +31,7 @@ export function SubmissionEventFilter({
 
   function choose(eventId: string) {
     const params = new URLSearchParams(searchParams.toString());
+    params.delete("page");
     if (eventId === activeEventId) params.delete("event");
     else params.set("event", eventId);
     const query = params.toString();

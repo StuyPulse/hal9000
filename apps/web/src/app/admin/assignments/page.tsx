@@ -13,7 +13,7 @@ import { AccessNeeded, AdminStat } from "@/components/admin-ui";
 import { AppSelect } from "@/components/app-select";
 import { getActiveEvent } from "@/lib/active-event";
 import { createClient } from "@/lib/supabase/server";
-import { matchLabel } from "@/lib/match-label";
+import { matchLabel, splitOpenMatches } from "@/lib/match-label";
 
 const matchStatusLabel: Record<string, string> = {
   scheduled: "Upcoming",
@@ -163,10 +163,9 @@ export default async function AssignmentBoardPage({ searchParams }: PageProps) {
       ...(prescoutByTeam.get(assignment.team_id) ?? []),
       assignment.scout_user_id,
     ]);
-  // Keep the upcoming schedule together while retaining its existing order; completed matches belong after it.
-  const assignmentMatches = [...(matches ?? [])].sort(
-    (left, right) => Number(left.status === "played") - Number(right.status === "played"),
-  );
+  // Matches still to come first, then ones the event has moved past, then completed ones.
+  const matchGroups = splitOpenMatches(matches ?? [], (match) => match.status === "played");
+  const assignmentMatches = [...matchGroups.coming, ...matchGroups.skipped, ...matchGroups.done];
   const activeEvent = events?.find((event) => event.id === activeEventId);
   // Display-only coverage numbers for the header cards.
   let slotCount = 0,

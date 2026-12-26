@@ -156,6 +156,8 @@ export function PitScoutingTabs({
           </section>
           <PitPhotoUpload
             eventId={eventId}
+            organizationId={organizationId}
+            scoutUserId={scoutUserId}
             teams={teams}
             selectedTeamId={photoTeamId}
             onSelectedTeamChange={setPhotoTeamId}

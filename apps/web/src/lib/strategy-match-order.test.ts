@@ -25,6 +25,19 @@ test("practice matches come before qualifications when choosing the next match",
   assert.equal(defaultStrategyMatch(matches)?.id, "p1");
 });
 
+test("a practice match that never got a score is not next once qualifications are under way", () => {
+  const matches = [
+    match("p1", 1, "scheduled", "practice"),
+    match("q1", 1, "played"),
+    match("q2", 2, "scheduled"),
+  ];
+  assert.equal(defaultStrategyMatch(matches)?.id, "q2");
+  assert.deepEqual(
+    orderStrategyMatches(matches, (item) => item.status === "played").map((item) => item.id),
+    ["q2", "p1", "q1"],
+  );
+});
+
 test("with every match played the default falls back to the first match; empty events have none", () => {
   assert.equal(defaultStrategyMatch([match("q2", 2, "played"), match("q1", 1, "played")])?.id, "q1");
   assert.equal(defaultStrategyMatch([]), undefined);

@@ -12,7 +12,7 @@ import {
   type PhotoSelection,
 } from "../core/photo-selection";
 import { TeamPicker } from "../features/common";
-import { Button, Label } from "./ui";
+import { Button } from "./ui";
 import { useLayout } from "./layout";
 export function PhotoSubmissionQueue({ initialTeamId }: { initialTeamId?: string | null }) {
   const { viewer, bundle, theme, addPhoto } = useApp();
@@ -93,7 +93,7 @@ export function PhotoSubmissionQueue({ initialTeamId }: { initialTeamId?: string
         const photo = await stagePhotoSelection(viewer, bundle.event.id, asset.uri);
         if (valid()) setFiles((current) => [...current, photo]);
       }
-      if (valid()) setMessage("Saved on this phone. Pick the team, then upload.");
+      if (valid()) setMessage("Saved on this device. Pick the team, then upload.");
     } catch (e) {
       if (valid()) setMessage(friendlyError(e));
     } finally {
@@ -119,7 +119,7 @@ export function PhotoSubmissionQueue({ initialTeamId }: { initialTeamId?: string
       }
       if (valid()) setMessage(submitted + (submitted === 1 ? " photo" : " photos") + " queued for upload.");
     } catch (e) {
-      if (valid()) setMessage(submitted + " queued. The rest are still on this phone: " + friendlyError(e));
+      if (valid()) setMessage(submitted + " queued. The rest are still on this device: " + friendlyError(e));
     } finally {
       if (valid()) {
         actionLock.current = null;

@@ -12,7 +12,7 @@ StuyPulse scouts capture FRC observations in competition stands. Strategists use
 
 ## Stack and Operating Context
 
-React Native, Expo, TypeScript, SQLite and the existing Supabase backend. Native controls for both iOS and Android. This is the real mobile implementation; `docs/mobile-design` is the earlier interaction study.
+React Native, Expo, TypeScript, SQLite and the existing Supabase backend. Native controls for both iOS and Android. This is the real mobile implementation; `docs/mobile-design` is an earlier browser mockup.
 
 ## Confirmed Constraints
 

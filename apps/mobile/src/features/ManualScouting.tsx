@@ -18,7 +18,7 @@ import { useRouter } from "expo-router";
 import { PhotoSubmissionQueue } from "../components/PhotoSubmissionQueue";
 import { SvgXml } from "react-native-svg";
 import type { LocalSubmission, Payload } from "../core/types";
-import { Button, Card, Choice, Input, List, ListRow, Section, TeamTag } from "../components/ui";
+import { Button, Card, Choice, Input, List, ListRow, Section, TeamTag, Fold } from "../components/ui";
 import { AutoPathCanvas } from "./AutoPathCanvas";
 import { Badge, Notice, Screen, Stepper, TeamPicker, useFeatureApp } from "./common";
 import { prescoutBlocked, prescoutCoordination } from "./stats";
@@ -66,14 +66,12 @@ export function ManualScoutingScreen({ kind, entryId }: { kind: ManualKind; entr
   const [extras, setExtras] = useState<Payload>({});
   const [step, setStep] = useState<Step>("form");
   const [recordId, setRecordId] = useState<string | null>(null);
-  const [savedAt, setSavedAt] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [drawing, setDrawing] = useState(false);
   // Kept here because the canvas is rebuilt when the first line creates the draft.
   const [drawingOn, setDrawingOn] = useState(false);
   const [photoTeamId, setPhotoTeamId] = useState<string | null>(null);
-  const [photoMessage, setPhotoMessage] = useState<{ text: string; error: boolean } | null>(null);
 
   // Latest values for the debounced writer; state alone would be stale inside timers.
   const latest = useRef({ teamId, fields, extras });
@@ -102,13 +100,6 @@ export function ManualScoutingScreen({ kind, entryId }: { kind: ManualKind; entr
     setFields(split.fields);
     setExtras(split.extras);
     dirty.current = false;
-    setSavedAt(
-      new Date(record.changedAt).toLocaleTimeString([], {
-        hour: "numeric",
-        minute: "2-digit",
-        second: "2-digit",
-      }),
-    );
   }, []);
 
   useEffect(() => {
@@ -165,9 +156,6 @@ export function ManualScoutingScreen({ kind, entryId }: { kind: ManualKind; entr
         basePayload.current = next;
         dirty.current = false;
         setSaveError(null);
-        setSavedAt(
-          new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" }),
-        );
         return id;
       } catch (error) {
         creating.current = recordIdRef.current ? creating.current : null;
@@ -266,7 +254,7 @@ export function ManualScoutingScreen({ kind, entryId }: { kind: ManualKind; entr
     return (
       <Screen theme={theme}>
         <Notice theme={theme} tone="warning">
-          Edit this report on the phone that made it, or on the website.
+          Edit this report on the device that made it, or on the website.
         </Notice>
       </Screen>
     );
@@ -340,7 +328,6 @@ export function ManualScoutingScreen({ kind, entryId }: { kind: ManualKind; entr
     setTeamId(null);
     setFields({});
     setExtras({});
-    setSavedAt(null);
     setSaveError(null);
     setStep("form");
   }
@@ -774,11 +761,6 @@ export function ManualScoutingScreen({ kind, entryId }: { kind: ManualKind; entr
       {kind === "pit" ? (
         <Section theme={theme} title="Photos and coverage">
           <PhotoSubmissionQueue initialTeamId={photoTarget} />
-          {photoMessage ? (
-            <Notice theme={theme} tone={photoMessage.error ? "danger" : "success"}>
-              {photoMessage.text}
-            </Notice>
-          ) : null}
           {teamPhotos.length || syncedPhotos.length ? (
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
               {teamPhotos.map((photo) => (
@@ -815,21 +797,24 @@ export function ManualScoutingScreen({ kind, entryId }: { kind: ManualKind; entr
                 ))}
             </View>
           ) : null}
-          <Text accessibilityRole="header" style={{ color: theme.text, fontSize: 16, fontWeight: "700" }}>
-            {bundle.teams.length - missing.length} of {bundle.teams.length} teams have a pit photo
-          </Text>
           {missing.length ? (
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-              {missing.slice(0, 60).map((team) => (
-                <Choice
-                  key={team.id}
-                  theme={theme}
-                  label={team.displayNumber}
-                  selected={photoTarget === team.id}
-                  onPress={() => setPhotoTeamId(team.id)}
-                />
-              ))}
-            </View>
+            <Fold
+              theme={theme}
+              title="Teams without a photo"
+              summary={`${missing.length} of ${bundle.teams.length}`}
+            >
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                {missing.map((team) => (
+                  <Choice
+                    key={team.id}
+                    theme={theme}
+                    label={team.displayNumber}
+                    selected={photoTarget === team.id}
+                    onPress={() => setPhotoTeamId(team.id)}
+                  />
+                ))}
+              </View>
+            </Fold>
           ) : (
             <Notice theme={theme} tone="success">
               Every team has a pit photo.

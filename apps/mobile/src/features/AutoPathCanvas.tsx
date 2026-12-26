@@ -20,7 +20,7 @@ import {
   strokesToSvg,
   svgToStrokes,
   type Stroke,
-} from "./autoPath";
+} from "@wildcard/shared/src/auto-path";
 
 /**
  * Finger/stylus drawing over the 1380x674 field space. Emits the website's SVG string

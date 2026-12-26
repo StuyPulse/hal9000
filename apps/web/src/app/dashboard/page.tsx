@@ -4,7 +4,12 @@ import Link from "next/link";
 import { AppShell, PageHeader } from "@/components/app-shell";
 import { createClient } from "@/lib/supabase/server";
 import { getViewerContext } from "@/lib/viewer-context";
-import { compactMatchLabel, compareMatchesChronologically, matchLabel } from "@/lib/match-label";
+import {
+  compactMatchLabel,
+  compareMatchesChronologically,
+  matchLabel,
+  splitOpenMatches,
+} from "@/lib/match-label";
 import { TeamTag } from "@/components/team-tag";
 import { LocalDateTime } from "@/components/local-date-time";
 import { OfflineReadyLine } from "@/components/offline-readiness";
@@ -132,7 +137,7 @@ export default async function Dashboard() {
     .sort(compareMatchesChronologically);
   const played = schedule.filter(isDone);
   const onField = schedule.find((match) => match.status === "in_progress") ?? null;
-  const upcoming = schedule.filter((match) => !isDone(match));
+  const upcoming = splitOpenMatches(schedule, isDone).coming;
   const robotsInPlayed = played.reduce(
     (sum, match) => sum + (match.red_teams?.length ?? 0) + (match.blue_teams?.length ?? 0),
     0,
@@ -350,10 +355,10 @@ export default async function Dashboard() {
 
             <section
               className="card home-later"
-              aria-label={showResults ? "Latest results" : "Then on the field"}
+              aria-label={showResults ? "Latest results" : "Next on the field"}
             >
               <div className="card-head">
-                <h2>{showResults ? "Latest results" : "Then"}</h2>
+                <h2>{showResults ? "Latest results" : "Next on the field"}</h2>
                 <Link className="link" href={scheduleHref}>
                   Full schedule
                 </Link>

@@ -1,7 +1,5 @@
-// Autonomous-path drawing model. The website stores `auto_routines_drawing` as an
-// SVG *string* (not a PNG), written by apps/web/src/components/auto-path-drawer.tsx.
-// This module reproduces that exact output and can also read it back, so editing a
-// report does not discard the earlier drawing (the website does).
+// The autonomous-path drawing in pit reports, stored as an SVG string (`auto_routines_drawing`).
+// The website and the app both write it and read it back here, so a reopened drawing is never lost.
 export type Point = { x: number; y: number };
 export type Stroke = { color: string; points: Point[] };
 
@@ -18,7 +16,7 @@ export const PATH_COLORS = [
   { value: "#111827", name: "Black" },
 ] as const;
 
-/** Byte-for-byte the website's svgFor(): one gradient + one path per stroke of 2+ points. */
+/** One gradient and one path per stroke of two or more points. */
 export function strokesToSvg(strokes: Stroke[]): string {
   const drawable = strokes.filter((stroke) => stroke.points.length > 1);
   const gradients = drawable
@@ -39,7 +37,7 @@ export function strokesToSvg(strokes: Stroke[]): string {
     : "";
 }
 
-/** Parse a drawing written by the website or by strokesToSvg. Unknown input returns []. */
+/** Parses a saved drawing. Unknown input returns []. */
 export function svgToStrokes(svg: string): Stroke[] {
   if (!svg.includes("<svg") || !svg.includes("<path")) return [];
   const colors = new Map<string, string>();
@@ -68,7 +66,7 @@ export function canStartStroke(strokes: Stroke[]) {
   return strokes.length < MAX_STROKES;
 }
 
-/** Adds a point honouring the website's minimum spacing and per-stroke cap. */
+/** Adds a point honouring the minimum spacing and per-stroke cap. */
 export function appendPoint(strokes: Stroke[], point: Point): Stroke[] {
   const last = strokes[strokes.length - 1];
   const previous = last?.points[last.points.length - 1];

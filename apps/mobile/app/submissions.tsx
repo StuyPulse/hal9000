@@ -5,7 +5,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useApp } from "../src/core/context";
 import { eventEntries } from "../src/core/report-overlay";
 import { Screen } from "../src/components/Screen";
-import { Button, Choice, Label, List, ListRow, Status, TeamTag } from "../src/components/ui";
+import { Button, Dropdown, Segments, Label, List, ListRow, Status, TeamTag } from "../src/components/ui";
 import { matchLabel, manualMatchLabel } from "../src/features/stats";
 import type { NativeEntry } from "../src/core/types";
 /** Rows drawn at first; an event can hold hundreds of reports. */
@@ -20,7 +20,6 @@ export default function Submissions() {
     [scoutId, setScoutId] = useState<string | null>(null),
     [matchId, setMatchId] = useState<string | null>(params.match ?? null),
     [busy, setBusy] = useState(false),
-    [open, setOpen] = useState<"event" | "team" | "scout" | null>(null),
     [limit, setLimit] = useState(PAGE);
   useEffect(() => {
     setLimit(PAGE);
@@ -77,81 +76,73 @@ export default function Submissions() {
         return m ? matchLabel(m) : "Match";
       })()
     : null;
-  const filterChip = (key: "event" | "team" | "scout", label: string, active: boolean) => (
-    <Pressable
-      key={key}
-      accessibilityRole="button"
-      accessibilityState={{ expanded: open === key }}
-      accessibilityLabel={label}
-      onPress={() => setOpen(open === key ? null : key)}
-      style={{
-        minHeight: 44,
-        paddingHorizontal: 14,
-        borderRadius: 22,
-        borderWidth: 1,
-        borderColor: active ? theme.tint : theme.line,
-        backgroundColor: active ? theme.selection : theme.surface,
-        justifyContent: "center",
-      }}
-    >
-      <Text style={{ color: active ? theme.tint : theme.text, fontSize: 14, fontWeight: "600" }}>
-        {label} ▾
-      </Text>
-    </Pressable>
-  );
-  const options = (items: { id: string | null; label: string; selected: boolean; onPress: () => void }[]) => (
-    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-      {items.map((item) => (
-        <Choice
-          key={String(item.id)}
-          label={item.label}
-          selected={item.selected}
-          theme={theme}
-          onPress={() => {
-            item.onPress();
-            setOpen(null);
-          }}
-        />
-      ))}
-    </View>
-  );
+  const openEvent = (id: string) => {
+    if (busy) return;
+    setBusy(true);
+    void selectEvent(id)
+      .then(() => {
+        setTeamId(null);
+        setScoutId(null);
+        setMatchId(null);
+      })
+      .catch((err) => Alert.alert("Event not opened", err.message))
+      .finally(() => setBusy(false));
+  };
   return (
     <Screen>
-      <View style={{ flexDirection: "row", gap: 8 }}>
-        {(["all", "mine"] as const).map((v) => (
-          <View key={v} style={{ flex: 1 }}>
-            <Choice
-              label={v === "all" ? "Everyone" : "Just me"}
-              selected={scope === v}
-              theme={theme}
-              onPress={() => setScope(v)}
-            />
-          </View>
-        ))}
-      </View>
-      <View style={{ flexDirection: "row", gap: 8 }}>
-        {[
+      <Segments
+        theme={theme}
+        label="Report type"
+        options={[
           ["match", "Match"],
           ["pit", "Pit"],
           ["pre_scout", "Pre-scout"],
-        ].map(([v, label]) => (
-          <View key={v} style={{ flex: 1 }}>
-            <Choice
-              label={label}
-              selected={type === v}
-              theme={theme}
-              onPress={() => {
-                setType(v);
-                if (v !== "match") setMatchId(null);
-              }}
-            />
-          </View>
-        ))}
-      </View>
+        ]}
+        value={type}
+        onChange={(v) => {
+          setType(v);
+          if (v !== "match") setMatchId(null);
+        }}
+      />
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-        {events.length > 1 ? filterChip("event", bundle.event.name, false) : null}
-        {filterChip("team", teamId ? teamNumber(teamId) : "All teams", Boolean(teamId))}
-        {filterChip("scout", scoutId ? scoutName(scoutId) : "All scouts", Boolean(scoutId))}
+        {events.length > 1 ? (
+          <Dropdown
+            theme={theme}
+            label="Event"
+            options={events.map((e) => [e.id, e.name] as const)}
+            value={bundle.event.id}
+            onChange={openEvent}
+          />
+        ) : null}
+        <Dropdown
+          theme={theme}
+          label="Team"
+          options={[
+            ["", "All teams"],
+            ...bundle.teams
+              .slice()
+              .sort((x, y) => x.number - y.number)
+              .map((t) => [t.id, `${t.displayNumber}  ${t.name}`] as const),
+          ]}
+          value={teamId ?? ""}
+          onChange={(id) => setTeamId(id || null)}
+          style={{ flexGrow: 1, flexBasis: 140 }}
+        />
+        <Dropdown
+          theme={theme}
+          label="Scout"
+          options={[
+            ["", "All scouts"],
+            ["mine", "Just me"],
+            ...authors.filter((id) => id !== viewer.userId).map((id) => [id, scoutName(id)] as const),
+          ]}
+          value={scope === "mine" || scoutId === viewer.userId ? "mine" : (scoutId ?? "")}
+          onChange={(id) => {
+            setScope(id === "mine" ? "mine" : "all");
+            setScoutId(id && id !== "mine" ? id : null);
+          }}
+          style={{ flexGrow: 1, flexBasis: 140 }}
+        />
         {matchId ? (
           <Pressable
             accessibilityRole="button"
@@ -171,52 +162,6 @@ export default function Submissions() {
           </Pressable>
         ) : null}
       </View>
-      {open === "event"
-        ? options(
-            events.map((e) => ({
-              id: e.id,
-              label: e.name,
-              selected: e.id === bundle.event.id,
-              onPress: () => {
-                if (busy || e.id === bundle.event.id) return;
-                setBusy(true);
-                void selectEvent(e.id)
-                  .then(() => {
-                    setTeamId(null);
-                    setScoutId(null);
-                    setMatchId(null);
-                  })
-                  .catch((err) => Alert.alert("Event not opened", err.message))
-                  .finally(() => setBusy(false));
-              },
-            })),
-          )
-        : null}
-      {open === "team"
-        ? options([
-            { id: null, label: "All teams", selected: !teamId, onPress: () => setTeamId(null) },
-            ...bundle.teams
-              .slice()
-              .sort((x, y) => x.number - y.number)
-              .map((t) => ({
-                id: t.id,
-                label: t.displayNumber,
-                selected: teamId === t.id,
-                onPress: () => setTeamId(t.id),
-              })),
-          ])
-        : null}
-      {open === "scout"
-        ? options([
-            { id: null, label: "All scouts", selected: !scoutId, onPress: () => setScoutId(null) },
-            ...authors.map((id) => ({
-              id,
-              label: scoutName(id),
-              selected: scoutId === id,
-              onPress: () => setScoutId(id),
-            })),
-          ])
-        : null}
       {entries.length === 0 ? (
         <Label theme={theme} muted>
           No reports match.

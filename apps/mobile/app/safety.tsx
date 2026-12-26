@@ -4,7 +4,7 @@ import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import * as Crypto from "expo-crypto";
 import { Text } from "../src/components/AppText";
 import { Screen } from "../src/components/Screen";
-import { Button, Choice, Input, Label, Section } from "../src/components/ui";
+import { Button, Input, Label, Section, Dropdown } from "../src/components/ui";
 import { useApp } from "../src/core/context";
 import { scopedIdentity } from "../src/core/sync-model";
 import { apiRequest } from "../src/core/mobile-api";
@@ -172,19 +172,20 @@ export default function Safety() {
                 ? "About this event workspace"
                 : `${targetKind === "photo" ? "Photo" : "Scouting report"}: ${targetId}`}
             </Label>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-              {(["harassment", "inappropriate", "privacy", "other"] as const).map((value) => (
-                <Choice
-                  key={value}
-                  label={value[0].toUpperCase() + value.slice(1)}
-                  theme={theme}
-                  selected={reason === value}
-                  onPress={() => {
-                    if (!busy && !saved) setReason(value);
-                  }}
-                />
-              ))}
-            </View>
+            <Dropdown
+              theme={theme}
+              label="Kind of concern"
+              options={[
+                ["harassment", "Harassment"],
+                ["inappropriate", "Inappropriate content"],
+                ["privacy", "Privacy"],
+                ["other", "Other"],
+              ]}
+              value={reason}
+              onChange={(value) => {
+                if (!busy && !saved) setReason(value);
+              }}
+            />
             <Input
               label="What happened?"
               theme={theme}

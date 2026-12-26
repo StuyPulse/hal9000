@@ -178,3 +178,66 @@ export function MetricChart({
     </View>
   );
 }
+
+/** One number per match as bars, with the average marked, so a hot streak or a slump shows at a glance. */
+export function TrendBars({
+  theme,
+  label,
+  points,
+}: {
+  theme: Palette;
+  label: string;
+  points: { label: string; value: number }[];
+}) {
+  // More than a dozen bars are too thin to read on a phone; the full history is in the match timeline.
+  const shown = points.slice(-12);
+  const max = Math.max(1, ...shown.map((point) => point.value));
+  const average = shown.reduce((sum, point) => sum + point.value, 0) / shown.length;
+  const height = 84;
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${label}: ${shown.map((point) => `${point.label} ${formatStat(point.value)}`).join(", ")}`}
+      style={{ gap: 6 }}
+    >
+      <View style={{ height, flexDirection: "row", alignItems: "flex-end", gap: 5 }}>
+        {shown.map((point, index) => (
+          <View
+            key={`${index}:${point.label}`}
+            style={{
+              flex: 1,
+              maxWidth: 40,
+              height: Math.max(3, (point.value / max) * height),
+              borderRadius: 5,
+              backgroundColor: theme.accent,
+              opacity: point.value >= average ? 1 : 0.4,
+            }}
+          />
+        ))}
+        <View
+          style={{
+            position: "absolute",
+            left: 0,
+            right: 0,
+            bottom: (average / max) * height,
+            borderTopWidth: 1,
+            borderStyle: "dashed",
+            borderColor: theme.muted,
+          }}
+        />
+      </View>
+      <View style={{ flexDirection: "row", gap: 5 }}>
+        {shown.map((point, index) => (
+          <Text
+            key={`${index}:${point.label}`}
+            numberOfLines={1}
+            maxFontSizeMultiplier={1}
+            style={{ flex: 1, maxWidth: 40, textAlign: "center", color: theme.muted, fontSize: 10 }}
+          >
+            {point.label}
+          </Text>
+        ))}
+      </View>
+    </View>
+  );
+}

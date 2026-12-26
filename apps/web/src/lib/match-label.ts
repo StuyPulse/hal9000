@@ -125,3 +125,17 @@ export function compareMatchesChronologically(left: MatchLabelInput, right: Matc
   const [rightSet, rightMatch] = sequence(right);
   return leftSet - rightSet || leftMatch - rightMatch || (left.match_number ?? 0) - (right.match_number ?? 0);
 }
+
+/**
+ * Splits matches in playing order into what is still to come and what was passed over. Practice
+ * matches often never get a score, so an open match from before the last finished one is not "next".
+ */
+export function splitOpenMatches<T>(sorted: T[], isDone: (match: T) => boolean) {
+  let start = sorted.length;
+  while (start > 0 && !isDone(sorted[start - 1])) start--;
+  return {
+    coming: sorted.slice(start),
+    skipped: sorted.slice(0, start).filter((match) => !isDone(match)),
+    done: sorted.filter(isDone),
+  };
+}

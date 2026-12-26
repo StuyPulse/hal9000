@@ -1,8 +1,8 @@
 import React, { useMemo, useRef, useState } from "react";
-import { PanResponder, Platform, Pressable, View } from "react-native";
+import { PanResponder, Pressable, View } from "react-native";
 import * as Haptics from "expo-haptics";
 import { Text, TextInput } from "../AppText";
-import { DISPLAY, DISPLAY_BOLD } from "../ui";
+import {} from "../ui";
 import { useLayout } from "../layout";
 import { SLIDE_START, slideDelta } from "../../core/slide-count";
 import type { Palette } from "../../core/types";
@@ -14,7 +14,7 @@ export function SectionHeading({ text, theme }: { text: string; theme: Palette }
   return (
     <Text
       accessibilityRole="header"
-      style={{ color: theme.text, fontSize: 26, fontFamily: DISPLAY_BOLD, marginTop: 14 }}
+      style={{ color: theme.text, fontSize: 22, fontWeight: "700", marginTop: 14 }}
     >
       {text}
     </Text>
@@ -114,7 +114,7 @@ export function Counter({
         opacity: delta < 0 && value === 0 ? 0.4 : 1,
       })}
     >
-      <Text style={{ color: theme.text, fontSize: 22, fontFamily: DISPLAY_BOLD }}>
+      <Text style={{ color: theme.text, fontSize: 19, fontWeight: "700" }}>
         {delta > 0 ? "+" : "−"}
         {Math.abs(delta)}
       </Text>
@@ -144,17 +144,14 @@ export function Counter({
           flexDirection: largeText ? "column" : "row",
           alignItems: largeText ? "flex-start" : "center",
           justifyContent: "space-between",
-          borderTopWidth: 2,
-          borderBottomWidth: 5,
-          borderTopColor: "rgba(255,255,255,.28)",
-          borderBottomColor: "rgba(0,0,0,.25)",
+          borderCurve: "continuous",
           transform: [{ scale: held && preview === null ? 0.98 : 1 }],
         }}
       >
         <View style={{ gap: 2 }}>
-          <Text style={{ color: "#fff", fontSize: 28, fontFamily: DISPLAY_BOLD }}>{label}</Text>
+          <Text style={{ color: "#fff", fontSize: 24, fontWeight: "700" }}>{label}</Text>
           {preview !== null ? (
-            <Text style={{ color: "#fff", fontSize: 24, fontFamily: DISPLAY_BOLD, opacity: 0.9 }}>
+            <Text style={{ color: "#fff", fontSize: 20, fontWeight: "700", opacity: 0.9 }}>
               {preview >= 0 ? "+" : "−"}
               {Math.abs(preview)}
             </Text>
@@ -170,10 +167,9 @@ export function Counter({
             color: "#fff",
             fontSize: 68,
             lineHeight: 72,
-            fontFamily: DISPLAY,
+            fontWeight: "800",
             fontVariant: ["tabular-nums"],
             includeFontPadding: false,
-            transform: [{ translateY: Platform.OS === "ios" ? 6 : 0 }],
           }}
         >
           {shown}
@@ -200,7 +196,7 @@ export function Counter({
               backgroundColor: theme.surface,
               color: theme.text,
               fontSize: 26,
-              fontFamily: DISPLAY_BOLD,
+              fontWeight: "700",
               textAlign: "center",
             }}
           />
@@ -241,7 +237,7 @@ export function Counter({
               backgroundColor: pressed ? theme.line : theme.panel,
             })}
           >
-            <Text style={{ color: theme.text, fontSize: 22, fontFamily: DISPLAY_BOLD }}>123</Text>
+            <Text style={{ color: theme.text, fontSize: 19, fontWeight: "700" }}>123</Text>
           </Pressable>
         </View>
       )}

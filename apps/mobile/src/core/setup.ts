@@ -16,7 +16,6 @@ import {
   aliasInput,
   resultInput,
   rosterInput,
-  planAssignments,
   assertSetupIdentity,
   eventTeamNumberFromInput,
   manualLineupNumbers,
@@ -193,28 +192,6 @@ export async function editManualMatchByNumbers(
       });
     },
   );
-}
-export async function createManualMatch(viewer: Viewer, bundle: EventBundle, input: unknown) {
-  const v = matchInput.parse(input);
-  validateMatchTeams(v, bundle);
-  await setupWrite(viewer, "create-match", { eventId: bundle.event.id, ...v }, async () => {
-    const { data, error } = await requireClient()
-      .from("matches")
-      .insert({
-        id: Crypto.randomUUID(),
-        event_id: bundle.event.id,
-        tba_match_key: `manual_${Crypto.randomUUID()}`,
-        match_number: v.number,
-        match_type: v.type,
-        red_teams: v.red,
-        blue_teams: v.blue,
-        status: "scheduled",
-        scheduled_at: v.scheduledAt ?? null,
-      })
-      .select("id");
-    if (error) throw error;
-    if (!data?.length) throw Error("The server did not create this match.");
-  });
 }
 export async function assignScout(viewer: Viewer, bundle: EventBundle, input: unknown) {
   const v = assignmentInput.parse(input);
@@ -510,43 +487,6 @@ export async function setRosterMember(viewer: Viewer, rosterId: string, userId: 
     if (error) throw error;
     if (!data?.length) throw Error("Roster membership was not changed. Refresh and try again.");
   });
-}
-export async function generateNativeAssignments(viewer: Viewer, bundle: EventBundle, scoutIds: string[]) {
-  const plan = planAssignments(bundle, scoutIds).assignments;
-  await setupWrite(viewer, "generate-assignments", { eventId: bundle.event.id, plan }, async () => {
-    const c = requireClient();
-    const { data: members, error } = await c
-      .from("organization_members")
-      .select("user_id")
-      .eq("organization_id", viewer.organizationId)
-      .in("user_id", scoutIds)
-      .in("role", ["scout", "global_scout", "admin", "developer"]);
-    if (error) throw error;
-    if (members?.length !== new Set(scoutIds).size)
-      throw Error("Roster eligibility changed. Refresh and preview again.");
-    const ids = bundle.matches.map((m) => m.id);
-    const { data: existing, error: readError } = ids.length
-      ? await c
-          .from("scouting_assignments")
-          .select("match_id,team_id,assignment_type")
-          .in("match_id", ids)
-          .eq("assignment_type", "objective")
-      : { data: [], error: null };
-    if (readError) throw readError;
-    const occupied = new Set((existing ?? []).map((a: any) => `${a.match_id}:${a.team_id}`));
-    const remaining = plan.filter((a) => !occupied.has(`${a.match_id}:${a.team_id}`));
-    if (!remaining.length) return;
-    const { data, error: writeError } = await c
-      .from("scouting_assignments")
-      .upsert(
-        remaining.map((a) => ({ ...a, id: Crypto.randomUUID(), status: "pending" })),
-        { onConflict: "match_id,scout_user_id,team_id,assignment_type", ignoreDuplicates: true },
-      )
-      .select("id");
-    if (writeError) throw writeError;
-    if (!data?.length) throw Error("Assignments were not created. Refresh the preview.");
-  });
-  return plan.length;
 }
 export async function setPrescoutNative(
   viewer: Viewer,

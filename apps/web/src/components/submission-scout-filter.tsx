@@ -21,6 +21,7 @@ export function SubmissionScoutFilter({ scouts, value }: { scouts: SubmissionSco
 
   function choose(nextId = "") {
     const params = new URLSearchParams(searchParams.toString());
+    params.delete("page");
     if (nextId) params.set("scout", nextId);
     else params.delete("scout");
     const nextSearch = params.toString();

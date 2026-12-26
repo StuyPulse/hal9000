@@ -1,6 +1,6 @@
 import React from "react";
 import * as Crypto from "expo-crypto";
-import { Button, Input, Label, Row, Section } from "../../../components/ui";
+import { Button, Fold, Input, Label, Row, Section } from "../../../components/ui";
 import { getValue, putValue } from "../../../core/storage";
 import { saveRoster, serverSetupAction, deleteRoster } from "../../../core/setup";
 import { planAssignments, practiceClearPlan, rosterInput } from "../../../core/setup-model";
@@ -15,7 +15,6 @@ export function RostersPanel({ tools }: { tools: AdminToolsState }) {
     updatePractice,
     state,
     busy,
-    message,
     rosterName,
     setRosterName,
     rosterId,
@@ -100,14 +99,16 @@ export function RostersPanel({ tools }: { tools: AdminToolsState }) {
                     ? ` ${plan.unfilled} robot slots stay open because the roster has fewer scouts than robots per match.`
                     : ""}
                 </Label>
-                {plan.assignments.map((a, i) => (
-                  <Row
-                    key={`${a.match_id}:${a.team_id}`}
-                    theme={theme}
-                    title={`Match ${bundle.matches.find((m) => m.id === a.match_id)?.match_number} · ${bundle.teams.find((t) => t.id === a.team_id)?.displayNumber}`}
-                    subtitle={eligible.find((m) => m.id === a.scout_user_id)?.name}
-                  />
-                ))}
+                <Fold theme={theme} title="See every assignment" summary={String(plan.assignments.length)}>
+                  {plan.assignments.map((a) => (
+                    <Row
+                      key={`${a.match_id}:${a.team_id}`}
+                      theme={theme}
+                      title={`Match ${bundle.matches.find((m) => m.id === a.match_id)?.match_number} · ${bundle.teams.find((t) => t.id === a.team_id)?.displayNumber}`}
+                      subtitle={eligible.find((m) => m.id === a.scout_user_id)?.name}
+                    />
+                  ))}
+                </Fold>
                 <Button
                   title="Generate previewed assignments"
                   theme={theme}

@@ -112,7 +112,6 @@
 .sc-empty p {
   margin: 0;
 }
-.sc-chip-row,
 .sc-modes,
 .sc-jump {
   display: flex;
@@ -122,7 +121,6 @@
   margin: 0 -2px;
   padding: 2px;
 }
-.sc-chip-row::-webkit-scrollbar,
 .sc-modes::-webkit-scrollbar,
 .sc-jump::-webkit-scrollbar {
   display: none;
@@ -1895,6 +1893,13 @@
   .sc-sub-filter-row {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+}
+.sc-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
 }
 .sc-sub-list .sc-panel-head {
   align-items: center;

@@ -113,9 +113,11 @@ export const useApp = () => {
   return c;
 };
 const dark: Palette = {
-  bg: "#121418",
-  surface: "#1c1f25",
-  panel: "#262a31",
+  bg: "#0c0d10",
+  surface: "#191b20",
+  panel: "#25282f",
+  thumb: "#474c57",
+  accent: "#a08bff",
   text: "#f2f4f7",
   muted: "#9aa3b0",
   line: "#2e333b",
@@ -131,12 +133,14 @@ const dark: Palette = {
   dark: true,
 };
 const light: Palette = {
-  bg: "#eceef1",
+  bg: "#f2f3f6",
   surface: "#fff",
-  panel: "#e1e5ea",
+  panel: "#e4e6eb",
+  thumb: "#fff",
+  accent: "#6b4eff",
   text: "#14171c",
-  muted: "#5a6270",
-  line: "#d5dae1",
+  muted: "#5d6470",
+  line: "#e0e3e8",
   tint: "#14171c",
   onTint: "#fff",
   selection: "#e1e5ea",
@@ -169,8 +173,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     syncAgain = useRef(false),
     scopeRef = useRef<string | null>(null);
   const autosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>("active"),
-    [membershipPending, setMembershipPending] = useState(false);
+  const [membershipPending, setMembershipPending] = useState(false);
   const modeRef = useRef<WorkspaceMode>("active"),
     eventRef = useRef<string | undefined>(undefined),
     eventEpoch = useRef(0),
@@ -231,7 +234,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       ]);
       if (scopeRef.current !== s) return;
       modeRef.current = mode ?? "active";
-      setWorkspaceMode(modeRef.current);
       setRecords(localRecords.sort((a, b) => b.changedAt.localeCompare(a.changedAt)));
       setPhotos(localPhotos.map(resolvePhoto));
       setEvents(eventRows ?? (cached ? [cached.event] : []));
@@ -425,8 +427,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           const message =
             snapshot.origin === "relay"
               ? "Received copy is safe locally. The server may not authorize this account to upload another scout’s report. " +
-                (e as Error).message
-              : (e as Error).message;
+                friendlyError(e)
+              : friendlyError(e);
           await serializeLocalWrite(() => failStored(scope, snapshot.entry.id, snapshot.revision, message));
         }
       }
@@ -618,14 +620,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     eventRef.current = id;
     const mode: WorkspaceMode = event.status === "active" ? "active" : "review";
     modeRef.current = mode;
-    setWorkspaceMode(mode);
     await putValue(scope, "meta", "workspace-mode", mode);
     // A first download that fails must not leave the phone pointing at an event it isn't showing.
     const rollBack = async () => {
       if (epoch !== eventEpoch.current || scopeRef.current !== scope) return;
       eventRef.current = previous.event;
       modeRef.current = previous.mode;
-      setWorkspaceMode(previous.mode);
       await putValue(scope, "meta", "workspace-mode", previous.mode).catch(() => undefined);
     };
     try {
@@ -846,7 +846,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           ? "Saved for viewing here. A master or the scout uploads this report."
           : proof
             ? warning
-            : "Unsigned copy: it counts on this phone, but the scout's own device has to upload it.";
+            : "Unsigned copy: it counts on this device, but the scout's own device has to upload it.";
         await putValue(scope, "entry", entry.id, {
           entry,
           revision,

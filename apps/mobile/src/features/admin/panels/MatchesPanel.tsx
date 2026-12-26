@@ -1,7 +1,6 @@
 import React from "react";
-import { View } from "react-native";
 import * as Crypto from "expo-crypto";
-import { Button, Choice, Input, Row, Section } from "../../../components/ui";
+import { Button, Input, Row, Section, Segments } from "../../../components/ui";
 import {
   completeNativeMatch,
   saveManualResult,
@@ -147,17 +146,17 @@ export function MatchesPanel({ tools }: { tools: AdminToolsState }) {
             keyboardType="number-pad"
             onChangeText={setEditNumber}
           />
-          <View style={{ flexDirection: "row", gap: 8 }}>
-            {(["qualification", "playoff", "practice"] as const).map((v) => (
-              <Choice
-                key={v}
-                label={v}
-                theme={theme}
-                selected={editType === v}
-                onPress={() => setEditType(v)}
-              />
-            ))}
-          </View>
+          <Segments
+            theme={theme}
+            label="Kind of match"
+            options={[
+              ["qualification", "Qualification"],
+              ["playoff", "Playoff"],
+              ["practice", "Practice"],
+            ]}
+            value={editType}
+            onChange={setEditType}
+          />
           <Input label="Red alliance team numbers" theme={theme} value={editRed} onChangeText={setEditRed} />
           <Input
             label="Blue alliance team numbers"

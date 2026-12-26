@@ -319,9 +319,6 @@ a.event-switch:hover {
   padding-top: 8px;
   border-top: 1px solid rgb(var(--sp-border));
 }
-.desktop-signout {
-  display: none;
-}
 .mobile-nav,
 .mobile-more,
 .mobile-more-scrim {
@@ -460,14 +457,6 @@ a.event-switch:hover {
   font-weight: 500;
   color: rgb(var(--sp-textFaint));
 }
-.stat-value {
-  margin-top: 6px;
-  font-size: 2.125rem;
-  font-weight: 650;
-  letter-spacing: -0.05em;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
 .trend {
   font-family: inherit;
   font-size: 0.7812rem;
@@ -476,9 +465,6 @@ a.event-switch:hover {
 }
 .error {
   color: rgb(var(--sp-error));
-}
-.list-row {
-  border-color: rgb(var(--sp-border));
 }
 .link {
   font-size: 0.8125rem;
@@ -651,8 +637,7 @@ tbody tr:nth-child(even) td {
 }
 
 /* ---------- inputs ---------- */
-.field label,
-label.field-label {
+.field label {
   font-size: 0.7812rem;
   font-weight: 550;
   color: rgb(var(--sp-textMuted));
@@ -707,6 +692,9 @@ select:focus {
   border-radius: 14px;
   background: rgb(var(--sp-surface));
   box-shadow: var(--sp-shadow-float);
+}
+.offline-banner > svg {
+  flex-shrink: 0;
 }
 .offline-banner.is-offline {
   background: rgb(var(--sp-surface));
@@ -949,8 +937,7 @@ select:focus {
   .sc-seg > button,
   .sc-seg > a,
   .st-seg > button,
-  .sc-alliance-toggle > button,
-  .alliance-toggle button {
+  .sc-alliance-toggle > button {
     border: 1px solid ButtonText;
   }
   [aria-pressed="true"],
@@ -966,13 +953,11 @@ select:focus {
     outline: 3px solid Highlight;
   }
   .team-tag.red,
-  .sc-alliance-toggle > .red,
-  .alliance-toggle .red {
+  .sc-alliance-toggle > .red {
     border: 2px solid ButtonText;
   }
   .team-tag.blue,
-  .sc-alliance-toggle > .blue,
-  .alliance-toggle .blue {
+  .sc-alliance-toggle > .blue {
     border: 2px dashed ButtonText;
   }
 }

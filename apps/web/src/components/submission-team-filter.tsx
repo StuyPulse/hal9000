@@ -20,6 +20,7 @@ export function SubmissionTeamFilter({
 
   function choose(nextId: string) {
     const params = new URLSearchParams(searchParams.toString());
+    params.delete("page");
     if (nextId) params.set("team", nextId);
     else params.delete("team");
     const nextSearch = params.toString();

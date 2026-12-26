@@ -1,8 +1,8 @@
 import React from "react";
-import { Image, View, type ImageSourcePropType } from "react-native";
+import { Image, Pressable, View, type ImageSourcePropType } from "react-native";
 import type { StartingSpot } from "@wildcard/shared/src/seasons";
 import { Text } from "../AppText";
-import { Choice } from "../ui";
+import { Choice, Dropdown } from "../ui";
 import type { Palette } from "../../core/types";
 
 /**
@@ -20,9 +20,10 @@ export function fieldBox(
   availableWidth: number,
   windowHeight: number,
   art: { width: number; height: number },
+  tallest = 360,
 ) {
   const aspect = art.width / art.height;
-  const maxHeight = windowHeight < 500 ? Math.max(140, windowHeight * 0.48) : 360;
+  const maxHeight = windowHeight < 500 ? Math.max(140, windowHeight * 0.48) : tallest;
   const width = Math.max(1, Math.min(availableWidth, maxHeight * aspect));
   return { width, height: width / aspect };
 }
@@ -40,9 +41,12 @@ export function MirrorToggle({
   return <Choice label="Mirror field" selected={mirror} theme={theme} onPress={() => onChange(!mirror)} />;
 }
 
+/** Marker size on the field art: as large as the spacing between neighbouring spots allows on a phone. */
+const MARKER = 32;
+
 /**
- * Field art with numbered starting spots, plus the spots as a list of
- * choices. Tapping the chosen spot again clears it. Blue alliance rotates the
+ * Field art with numbered starting spots to tap. Phones also get the spots as
+ * a dropdown; wide windows list them beside the field. Tapping the chosen spot again clears it. Blue alliance rotates the
  * art; `mirror` flips it and moves each spot to its mirror position.
  */
 export function StartingSpotMap({
@@ -70,8 +74,14 @@ export function StartingSpotMap({
 }) {
   // Wide windows (tablets, landscape) put the choices beside the field, so both and the scoring below stay in view.
   const beside = availableWidth >= 700,
-    listWidth = windowHeight < 500 ? 300 : 260;
-  const field = fieldBox(beside ? availableWidth - listWidth - 12 : availableWidth, windowHeight, fieldArt);
+    listWidth = 300;
+  const field = fieldBox(
+    beside ? availableWidth - listWidth - 12 : availableWidth,
+    windowHeight,
+    fieldArt,
+    // Beside the list the map only needs its height, which keeps the scoring pads on screen.
+    beside ? 260 : undefined,
+  );
   return (
     <View
       style={
@@ -104,19 +114,27 @@ export function StartingSpotMap({
         {spots.map((spot, index) => {
           const on = value === spot.id;
           return (
-            <View
+            <Pressable
               key={spot.id}
-              pointerEvents="none"
+              accessibilityRole="button"
+              accessibilityLabel={spot.label}
+              accessibilityState={{ selected: on }}
+              onPress={() => onChange(on ? null : spot.id)}
+              hitSlop={{ left: 12, right: 12, top: 2, bottom: 2 }}
               style={{
                 position: "absolute",
-                left: ((mirror ? spot.mx : spot.x) + "%") as `${number}%`,
-                top: ((mirror ? spot.my : spot.y) + "%") as `${number}%`,
-                width: 24,
-                height: 24,
-                transform: [{ translateX: -12 }, { translateY: -12 }],
-                borderRadius: 12,
+                left: `${mirror ? spot.mx : spot.x}%`,
+                top: `${mirror ? spot.my : spot.y}%`,
+                width: MARKER,
+                height: MARKER,
+                transform: [
+                  { translateX: -MARKER / 2 },
+                  { translateY: -MARKER / 2 },
+                  { scale: on ? 1.12 : 1 },
+                ],
+                borderRadius: MARKER / 2,
                 backgroundColor: on ? fill : "#fff",
-                borderWidth: 2,
+                borderWidth: 2.5,
                 borderColor: on ? "#fff" : fill,
                 justifyContent: "center",
               }}
@@ -125,36 +143,42 @@ export function StartingSpotMap({
                 maxFontSizeMultiplier={1}
                 style={{
                   color: on ? "#fff" : "#14171c",
-                  fontSize: 12,
+                  fontSize: 15,
                   textAlign: "center",
                   fontWeight: "800",
                 }}
               >
                 {index + 1}
               </Text>
-            </View>
+            </Pressable>
           );
         })}
       </View>
-      <View
-        style={{
-          flexDirection: "row",
-          flexWrap: "wrap",
-          gap: 8,
-          ...(beside ? { flex: 1, minWidth: listWidth } : null),
-        }}
-      >
-        {spots.map((spot, index) => (
-          <View key={spot.id} style={{ width: beside && windowHeight >= 500 ? "100%" : "48%", flexGrow: 1 }}>
-            <Choice
-              label={`${index + 1}  ${spot.label}`}
-              selected={value === spot.id}
-              theme={theme}
-              onPress={() => onChange(value === spot.id ? null : spot.id)}
-            />
-          </View>
-        ))}
-      </View>
+      {beside ? (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, flex: 1, minWidth: listWidth }}>
+          {spots.map((spot, index) => (
+            <View key={spot.id} style={{ width: "48%", flexGrow: 1 }}>
+              <Choice
+                label={`${index + 1}  ${spot.label}`}
+                selected={value === spot.id}
+                theme={theme}
+                onPress={() => onChange(value === spot.id ? null : spot.id)}
+              />
+            </View>
+          ))}
+        </View>
+      ) : (
+        <Dropdown
+          theme={theme}
+          label="Starting spot"
+          options={[
+            ["", "Tap the map or pick a spot"],
+            ...spots.map((spot, index) => [spot.id, `${index + 1}  ${spot.label}`] as const),
+          ]}
+          value={value ?? ""}
+          onChange={(spot) => onChange(spot || null)}
+        />
+      )}
     </View>
   );
 }

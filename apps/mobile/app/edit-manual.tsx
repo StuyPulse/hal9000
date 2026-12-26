@@ -1,10 +1,13 @@
+import { teamOptions } from "../src/features/common";
 import { friendlyError } from "../src/core/friendly-error";
 import React, { useState } from "react";
-import { Alert, View } from "react-native";
+import { Alert } from "react-native";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useApp } from "../src/core/context";
 import { Screen } from "../src/components/Screen";
-import { Button, Choice, Input, Label, Section } from "../src/components/ui";
+import { Button, Dropdown, Input, Label, Section, Segments } from "../src/components/ui";
+
+const STAGES = ["Qualification", "Practice", "Quarterfinal", "Semifinal", "Final", "Other / exception"];
 
 export default function EditManual() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -40,32 +43,22 @@ export default function EditManual() {
       <Stack.Screen options={{ title: "Correct manual match" }} />
 
       <Section title="Robot" theme={theme}>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          {bundle.teams.map((team) => (
-            <Choice
-              key={team.id}
-              label={`${team.displayNumber} · ${team.name}`}
-              selected={teamId === team.id}
-              theme={theme}
-              onPress={() => setTeamId(team.id)}
-            />
-          ))}
-        </View>
+        <Dropdown
+          theme={theme}
+          label="Robot"
+          options={teamOptions(bundle.teams)}
+          value={teamId}
+          onChange={setTeamId}
+        />
       </Section>
       <Section title="Stage" theme={theme}>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          {["Qualification", "Practice", "Quarterfinal", "Semifinal", "Final", "Other / exception"].map(
-            (value) => (
-              <Choice
-                key={value}
-                label={value}
-                selected={stage === value}
-                theme={theme}
-                onPress={() => setStage(value)}
-              />
-            ),
-          )}
-        </View>
+        <Dropdown
+          theme={theme}
+          label="Stage"
+          options={STAGES.map((value) => [value, value] as const)}
+          value={stage}
+          onChange={setStage}
+        />
       </Section>
       <Input
         label={stage === "Other / exception" ? "Optional match label" : "Match number"}
@@ -76,17 +69,16 @@ export default function EditManual() {
         value={label}
         onChangeText={setLabel}
       />
-      <View style={{ flexDirection: "row", gap: 8 }}>
-        {(["red", "blue"] as const).map((value) => (
-          <Choice
-            key={value}
-            label={`${value === "red" ? "Red" : "Blue"} alliance`}
-            selected={alliance === value}
-            theme={theme}
-            onPress={() => setAlliance(value)}
-          />
-        ))}
-      </View>
+      <Segments
+        theme={theme}
+        label="Alliance"
+        options={[
+          ["red", "Red alliance"],
+          ["blue", "Blue alliance"],
+        ]}
+        value={alliance}
+        onChange={setAlliance}
+      />
       {!online && !viewer?.demo && <Label theme={theme}>Connect to edit this report.</Label>}
       <Button
         title={busy ? "Confirming correction…" : "Save correction"}

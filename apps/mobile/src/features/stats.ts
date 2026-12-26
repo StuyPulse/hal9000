@@ -217,8 +217,15 @@ export function compareMatches(left: MatchLabelInput, right: MatchLabelInput) {
   return leftSet - rightSet || leftMatch - rightMatch || (left.match_number ?? 0) - (right.match_number ?? 0);
 }
 
-export const labelForMatch = (match: Pick<Match, "match_number" | "match_type" | "tba_match_key">) =>
-  matchLabel(match);
+/**
+ * The match about to be played: the first open one after the last played match. Practice matches often never
+ * get a score, so the first open match in the list can be days old.
+ */
+export function nextOnField<T extends Pick<Match, "status">>(sorted: T[]): T | undefined {
+  const open = (m: T) => m.status !== "played" && m.status !== "cancelled";
+  const last = sorted.findLastIndex((m) => m.status === "played");
+  return sorted.slice(last + 1).find(open);
+}
 
 export type BreakageIssue = { issue: string; timestamp: string | null };
 /** breakage_issues, falling back to the legacy break_tag / break_timestamp pair. */
@@ -247,25 +254,37 @@ export function breakageIssues(payload: Payload): BreakageIssue[] {
   return [];
 }
 
-/** Heat colour used by the summary table: low->mid->high through red, yellow, green. */
-export function heatColor(value: number, values: number[], reverse = false): [number, number, number] | null {
+/**
+ * Shading for the summary table, the same rule as the website: teams above the median get a graded wash and the
+ * bottom quarter a warm one, so both ends stand out and the middle stays plain. `strength` runs from 0 to 1.
+ */
+export function statHeat(
+  value: number,
+  values: number[],
+  reverse = false,
+): { tone: "strong" | "weak"; strength: number } | null {
   const finite = values.filter(Number.isFinite);
   if (!Number.isFinite(value) || finite.length < 2) return null;
-  const sorted = [...finite].sort((a, b) => a - b);
-  const low = sorted[0];
-  const high = sorted[sorted.length - 1];
+  // Flip lower-is-better columns so "good" is always the high end.
+  const signed = reverse ? -value : value;
+  const sorted = finite.map((item) => (reverse ? -item : item)).sort((a, b) => a - b);
+  const at = (share: number) => {
+    const index = (sorted.length - 1) * share,
+      lower = Math.floor(index);
+    return sorted[lower] + (sorted[Math.ceil(index)] - sorted[lower]) * (index - lower);
+  };
+  const low = sorted[0],
+    high = sorted[sorted.length - 1],
+    middle = at(0.5),
+    quarter = at(0.25);
   if (low === high) return null;
-  const index = (sorted.length - 1) * 0.5;
-  const middle =
-    sorted[Math.floor(index)] +
-    (sorted[Math.ceil(index)] - sorted[Math.floor(index)]) * (index - Math.floor(index));
-  const blend = (from: [number, number, number], to: [number, number, number], amount: number) =>
-    from.map((v, i) => Math.round(v + (to[i] - v) * amount)) as [number, number, number];
-  const lowColor: [number, number, number] = reverse ? [87, 187, 138] : [255, 0, 0];
-  const highColor: [number, number, number] = reverse ? [255, 0, 0] : [87, 187, 138];
-  return value <= middle
-    ? blend(lowColor, [255, 255, 0], middle === low ? 1 : (value - low) / (middle - low))
-    : blend([255, 255, 0], highColor, high === middle ? 1 : (value - middle) / (high - middle));
+  if (signed > middle) return { tone: "strong", strength: (signed - middle) / (high - middle) };
+  if (signed <= quarter && signed < middle)
+    return {
+      tone: "weak",
+      strength: quarter === low ? 1 : 0.35 + (0.65 * (quarter - signed)) / (quarter - low),
+    };
+  return null;
 }
 
 // --- official match data (raw scores and score breakdown, no TBA key needed) -----------------
@@ -434,12 +453,6 @@ export function officialForTeam(
   };
 }
 
-/** Orders by TBA rank (ranked teams first), then team number. */
-export const byOfficialRank = (
-  a: { rank: number | null; number: number },
-  b: { rank: number | null; number: number },
-) => (a.rank ?? Number.MAX_SAFE_INTEGER) - (b.rank ?? Number.MAX_SAFE_INTEGER) || a.number - b.number;
-
 /** Record from the event's own match results, for when TBA's rankings are missing. */
 function playedRecord(matches: (ScoredMatchLike & { match_type?: string })[], teamId: string) {
   const { wins, losses, ties } = teamRecord(matches, teamId);
@@ -484,7 +497,17 @@ export function strategyMatchOrder<T extends Match>(
 ) {
   const elapsed = (match: T) =>
     match.status === "played" && (!observedAt[match.id] || now >= observedAt[match.id] + 300000);
-  return [...matches].sort((a, b) => Number(elapsed(a)) - Number(elapsed(b)) || compareMatches(a, b));
+  // Practice matches often never get a score, so an open match from before the one on the field comes after it.
+  const sorted = [...matches].sort(compareMatches);
+  const onField = nextOnField(sorted);
+  const start = onField ? sorted.indexOf(onField) : 0;
+  const group = new Map(
+    sorted.map((match, index) => [
+      match,
+      elapsed(match) ? 2 : match.status !== "played" && index < start ? 1 : 0,
+    ]),
+  );
+  return sorted.sort((a, b) => group.get(a)! - group.get(b)!);
 }
 
 /** Prescout assignments are coordination only: they never block a submission. */
@@ -558,51 +581,4 @@ export function scoutDisplayName(
   if (known) return known;
   if (viewer && viewer.userId === userId && viewer.displayName?.trim()) return viewer.displayName.trim();
   return fallback;
-}
-
-// --- schedule focus / query (pure) -------------------------------------------------------------
-
-type ScheduleTeam = { id: string; number?: number; displayNumber: string; name: string };
-type ScheduleMatch = {
-  id: string;
-  match_number: number;
-  match_type: string;
-  tba_match_key?: string | null;
-  red_teams: string[];
-  blue_teams: string[];
-};
-
-/**
- * Which matches and robot chips the Schedule shows.
- * - A focused match always shows exactly its roster.
- * - Otherwise a team query filters only teams it actually matches; a match label/number query also
- *   offers the displayed matches' rosters so "Scout this match" can always be enabled.
- */
-export function scheduleView<T extends ScheduleTeam, M extends ScheduleMatch>(
-  teams: T[],
-  matches: M[],
-  query: string,
-  focusId: string | null,
-): { matches: M[]; teams: T[] } {
-  const byId = new Map(teams.map((team) => [team.id, team]));
-  const roster = (match: ScheduleMatch) =>
-    [...match.red_teams, ...match.blue_teams]
-      .map((id) => byId.get(id))
-      .filter((team): team is T => Boolean(team));
-  if (focusId) {
-    const focused = matches.find((match) => match.id === focusId);
-    if (focused) return { matches: [focused], teams: roster(focused) };
-  }
-  const needle = query.trim().toLowerCase();
-  if (!needle) return { matches, teams };
-  const teamHit = (team: T) => `${team.displayNumber} ${team.name}`.toLowerCase().includes(needle);
-  const labelHit = (match: ScheduleMatch) =>
-    String(match.match_number).includes(needle) || matchLabel(match).toLowerCase().includes(needle);
-  const rosterHit = (match: ScheduleMatch) =>
-    roster(match).some((team) => team.displayNumber.toLowerCase().includes(needle));
-  const shown = matches.filter((match) => labelHit(match) || rosterHit(match));
-  const chips = new Map<string, T>();
-  for (const team of teams) if (teamHit(team)) chips.set(team.id, team);
-  for (const match of shown) if (labelHit(match)) for (const team of roster(match)) chips.set(team.id, team);
-  return { matches: shown, teams: teams.filter((team) => chips.has(team.id)) };
 }

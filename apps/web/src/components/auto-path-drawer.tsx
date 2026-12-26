@@ -1,22 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from "react";
-
-type Point = { x: number; y: number };
-type Stroke = { color: string; points: Point[] };
-const colors = ["#ef4444", "#2563eb", "#22c55e", "#111827"];
-const colorNames: Record<string, string> = {
-  "#ef4444": "Red",
-  "#2563eb": "Blue",
-  "#22c55e": "Green",
-  "#111827": "Black",
-};
-const width = 1380;
-const height = 674;
-const maxStrokes = 12;
-const maxPointsPerStroke = 600;
-const minPointDistance = 5;
-const startOpacity = 0.4;
+import {
+  appendPoint,
+  canStartStroke,
+  PATH_COLORS,
+  PATH_HEIGHT as height,
+  PATH_WIDTH as width,
+  START_OPACITY as startOpacity,
+  strokesToSvg,
+  svgToStrokes,
+  type Point,
+  type Stroke,
+} from "@wildcard/shared/src/auto-path";
 
 function transparentColor(hex: string, opacity: number) {
   const value = hex.slice(1);
@@ -24,26 +20,6 @@ function transparentColor(hex: string, opacity: number) {
   const green = Number.parseInt(value.slice(2, 4), 16);
   const blue = Number.parseInt(value.slice(4, 6), 16);
   return `rgb(${red} ${green} ${blue} / ${opacity})`;
-}
-
-function svgFor(strokes: Stroke[]) {
-  const drawableStrokes = strokes.filter((stroke) => stroke.points.length > 1);
-  const gradients = drawableStrokes
-    .map((stroke, index) => {
-      const start = stroke.points[0],
-        end = stroke.points.at(-1)!;
-      return `<linearGradient id="route-${index}" gradientUnits="userSpaceOnUse" x1="${start.x.toFixed(1)}" y1="${start.y.toFixed(1)}" x2="${end.x.toFixed(1)}" y2="${end.y.toFixed(1)}"><stop offset="0" stop-color="${stroke.color}" stop-opacity="${startOpacity}"/><stop offset="1" stop-color="${stroke.color}" stop-opacity="1"/></linearGradient>`;
-    })
-    .join("");
-  const paths = drawableStrokes
-    .map(
-      (stroke, index) =>
-        `<path d="M ${stroke.points.map((point) => `${point.x.toFixed(1)} ${point.y.toFixed(1)}`).join(" L ")}" fill="none" stroke="url(#route-${index})" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>`,
-    )
-    .join("");
-  return paths
-    ? `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}"><defs>${gradients}</defs>${paths}</svg>`
-    : "";
 }
 
 export function AutoPathDrawer({
@@ -58,7 +34,7 @@ export function AutoPathDrawer({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [strokes, setStrokes] = useState<Stroke[]>([]);
   const strokesRef = useRef<Stroke[]>([]);
-  const [color, setColor] = useState(colors[0]);
+  const [color, setColor] = useState<string>(PATH_COLORS[0].value);
   const [expanded, setExpanded] = useState(false);
   const drawing = useRef(false);
 
@@ -76,10 +52,24 @@ export function AutoPathDrawer({
     };
   }, [expanded]);
 
+  // A reopened draft brings its saved drawing with it, so new lines add to it instead of replacing it.
+  const sent = useRef("");
+  useEffect(() => {
+    if (value === sent.current) return;
+    sent.current = value;
+    strokesRef.current = svgToStrokes(value);
+    setStrokes(strokesRef.current);
+  }, [value]);
+
+  function save(next: Stroke[]) {
+    sent.current = strokesToSvg(next);
+    onChange(sent.current);
+  }
+
   function replaceStrokes(next: Stroke[], persist = false) {
     strokesRef.current = next;
     setStrokes(next);
-    if (persist) onChange(svgFor(next));
+    if (persist) save(next);
   }
 
   useEffect(() => {
@@ -116,7 +106,7 @@ export function AutoPathDrawer({
   function begin(event: PointerEvent<HTMLCanvasElement>) {
     // A thumb scrolling down the form must not draw. On touch, a tap opens the full-screen view to draw in.
     if (event.pointerType === "touch" && !expanded) return;
-    if (strokesRef.current.length >= maxStrokes) return;
+    if (!canStartStroke(strokesRef.current)) return;
     event.preventDefault();
     drawing.current = true;
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -128,24 +118,14 @@ export function AutoPathDrawer({
   function move(event: PointerEvent<HTMLCanvasElement>) {
     if (!drawing.current) return;
     event.preventDefault();
-    const next = point(event);
-    const current = strokesRef.current;
-    const stroke = current.at(-1);
-    const previous = stroke?.points.at(-1);
-    if (
-      !stroke ||
-      !previous ||
-      stroke.points.length >= maxPointsPerStroke ||
-      Math.hypot(next.x - previous.x, next.y - previous.y) < minPointDistance
-    )
-      return;
-    replaceStrokes([...current.slice(0, -1), { ...stroke, points: [...stroke.points, next] }]);
+    const next = appendPoint(strokesRef.current, point(event));
+    if (next !== strokesRef.current) replaceStrokes(next);
   }
   function end(event?: PointerEvent<HTMLCanvasElement>) {
     event?.preventDefault();
     if (!drawing.current) return;
     drawing.current = false;
-    onChange(svgFor(strokesRef.current));
+    save(strokesRef.current);
   }
   function undo() {
     drawing.current = false;
@@ -165,18 +145,18 @@ export function AutoPathDrawer({
     >
       <div className="auto-path-tools">
         <div className="auto-path-colors" aria-label="Drawing colors">
-          {colors.map((item) => (
+          {PATH_COLORS.map(({ value: item, name }) => (
             <button
               key={item}
               type="button"
-              aria-label={`Use ${colorNames[item]} pen`}
+              aria-label={`Use ${name} pen`}
               aria-pressed={color === item}
               className={color === item ? "active" : ""}
               style={{ "--pen": item } as CSSProperties}
               onClick={() => setColor(item)}
             >
               <span aria-hidden="true" />
-              <small>{colorNames[item]}</small>
+              <small>{name}</small>
             </button>
           ))}
         </div>

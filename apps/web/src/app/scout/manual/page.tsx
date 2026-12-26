@@ -6,10 +6,11 @@ import { AppShell, PageHeader } from "@/components/app-shell";
 import { PitPhotoUpload } from "@/components/pit-photo-upload";
 import { getActiveEvent } from "@/lib/active-event";
 import { createClient } from "@/lib/supabase/server";
+import { getViewerContext } from "@/lib/viewer-context";
 
 export default async function ManualPage() {
   const event = await getActiveEvent();
-  const supabase = await createClient();
+  const [supabase, viewer] = await Promise.all([createClient(), getViewerContext()]);
   const { data } = event
     ? await supabase.from("event_teams").select("team_id,teams(id,team_number,name)").eq("event_id", event.id)
     : { data: [] };
@@ -45,7 +46,14 @@ export default async function ManualPage() {
               </Link>
             ))}
           </nav>
-          <PitPhotoUpload eventId={event.id} teams={teams} />
+          {viewer?.organizationId && (
+            <PitPhotoUpload
+              eventId={event.id}
+              organizationId={viewer.organizationId}
+              scoutUserId={viewer.userId}
+              teams={teams}
+            />
+          )}
         </div>
       ) : (
         <section className="card sc-empty">

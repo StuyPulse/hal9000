@@ -6,16 +6,9 @@ import { Text } from "../src/components/AppText";
 import { useRouter } from "expo-router";
 import { useApp } from "../src/core/context";
 import { Screen } from "../src/components/Screen";
-import {
-  Button,
-  DISPLAY_BOLD,
-  GroupLabel,
-  Label,
-  List,
-  ListRow,
-  Status,
-  TeamTag,
-} from "../src/components/ui";
+import { Button, GroupLabel, Label, List, ListRow, Status, TeamTag } from "../src/components/ui";
+import { matchLabel } from "../src/features/stats";
+import type { LocalSubmission } from "../src/core/types";
 import { deliveryLabel, deliveryState, qrCandidates } from "../src/core/qr-share";
 
 const tones = {
@@ -53,10 +46,19 @@ export default function Outbox() {
   const waiting = bundle && viewer ? toSendCount(local, bundle.event.id, viewer.role) : 0;
   const pendingPhotos = photos.filter((p) => p.status !== "synced").length;
   const teamNumber = (id: string) => bundle?.teams.find((t) => t.id === id)?.displayNumber ?? "?";
-  const kind = (t: string) => (t === "pre_scout" ? "Pre-scout" : t === "pit" ? "Pit" : "Match");
+  const kind = (entry: LocalSubmission["entry"]) => {
+    if (entry.entry_type !== "match") return entry.entry_type === "pit" ? "Pit report" : "Pre-scout";
+    const match = bundle?.matches.find((m) => m.id === entry.match_id);
+    return match ? matchLabel(match) : "Match report";
+  };
   // A personal outbox: only this account's reports, not teammates'.
   const cloud = (bundle?.entries ?? [])
-    .filter((e) => e.scout_user_id === viewer?.userId && !local.some((r) => r.entry.id === e.id))
+    .filter(
+      (e) =>
+        e.status === "submitted" &&
+        e.scout_user_id === viewer?.userId &&
+        !local.some((r) => r.entry.id === e.id),
+    )
     .slice()
     .reverse();
   const open = (id: string) => router.push({ pathname: "/submission/[id]", params: { id } });
@@ -76,7 +78,7 @@ export default function Outbox() {
         <View style={{ gap: 2 }}>
           <Text
             accessibilityLiveRegion="polite"
-            style={{ color: pending ? theme.warning : theme.success, fontSize: 32, fontFamily: DISPLAY_BOLD }}
+            style={{ color: pending ? theme.warning : theme.success, fontSize: 28, fontWeight: "700" }}
           >
             {headline}
           </Text>
@@ -108,7 +110,7 @@ export default function Outbox() {
       </View>
       {local.length ? (
         <>
-          <GroupLabel theme={theme}>On this phone</GroupLabel>
+          <GroupLabel theme={theme}>On this device</GroupLabel>
           <List theme={theme}>
             {local.map((r) => {
               const state = r.entry.status === "draft" ? "draft" : deliveryState(r);
@@ -116,7 +118,7 @@ export default function Outbox() {
                 <ListRow
                   key={r.entry.id}
                   theme={theme}
-                  title={kind(r.entry.entry_type)}
+                  title={kind(r.entry)}
                   detail={r.status === "failed" ? r.error : (r.note ?? r.error)}
                   lead={
                     <TeamTag
@@ -166,29 +168,25 @@ export default function Outbox() {
         </>
       ) : (
         <Label theme={theme} muted>
-          No reports on this phone yet.
+          No reports made on this device yet.
         </Label>
       )}
       {cloud.length ? (
         <>
-          <GroupLabel theme={theme}>From the cloud</GroupLabel>
           <List theme={theme}>
-            {cloud.map((e) => (
-              <ListRow
-                key={e.id}
-                theme={theme}
-                title={kind(e.entry_type)}
-                lead={<TeamTag label={teamNumber(e.team_id)} size="md" theme={theme} style={{ width: 80 }} />}
-                tail={
-                  <Status
-                    label={e.status === "submitted" ? "Uploaded" : e.status}
-                    tone={e.status === "submitted" ? "ok" : "quiet"}
-                    theme={theme}
-                  />
-                }
-                onPress={() => open(e.id)}
-              />
-            ))}
+            <ListRow
+              theme={theme}
+              title="Already uploaded"
+              tail={
+                <Text style={{ color: theme.text, fontSize: 17, fontWeight: "700" }}>{cloud.length}</Text>
+              }
+              onPress={() =>
+                router.push({
+                  pathname: "/submissions",
+                  params: { scope: "mine", type: cloud[0].entry_type },
+                })
+              }
+            />
           </List>
         </>
       ) : null}

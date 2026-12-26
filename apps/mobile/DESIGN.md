@@ -2,23 +2,28 @@
 name: HAL9000 native
 description: Current native scouting interface, extracted from implementation
 colors:
-  light-bg: "#eceef1"
-  light-surface: "#ffffff"
-  light-panel: "#e1e5ea"
+  light-bg: "#f2f3f6"
+  light-surface: "#fff"
+  light-panel: "#e4e6eb"
+  light-thumb: "#fff"
+  light-accent: "#6b4eff"
   light-text: "#14171c"
-  light-muted: "#5a6270"
-  light-line: "#d5dae1"
+  light-muted: "#5d6470"
+  light-line: "#e0e3e8"
   light-tint: "#14171c"
-  light-on-tint: "#ffffff"
+  light-on-tint: "#fff"
   light-selection: "#e1e5ea"
   light-success: "#007a3d"
   light-warning: "#9a5b00"
   light-danger: "#c4122f"
   light-red: "#d5001f"
   light-blue: "#0a4bdc"
-  dark-bg: "#121418"
-  dark-surface: "#1c1f25"
-  dark-panel: "#262a31"
+  light-graphite: "#2b3038"
+  dark-bg: "#0c0d10"
+  dark-surface: "#191b20"
+  dark-panel: "#25282f"
+  dark-thumb: "#474c57"
+  dark-accent: "#a08bff"
   dark-text: "#f2f4f7"
   dark-muted: "#9aa3b0"
   dark-line: "#2e333b"
@@ -30,10 +35,7 @@ colors:
   dark-danger: "#ff7a8a"
   dark-red: "#ff5c6c"
   dark-blue: "#7aa2ff"
-  light-graphite: "#2b3038"
   dark-graphite: "#3a404a"
-  alliance-red-fill: "#d5001f"
-  alliance-blue-fill: "#0a4bdc"
 typography:
   heading:
     fontFamily: system
@@ -50,9 +52,8 @@ typography:
     fontWeight: 700
 rounded:
   input-choice: "12px"
-  button-ios: "13px"
-  card: "16px"
-  button-android: "28px"
+  button: "16px"
+  card: "20px"
 spacing:
   small: "8px"
   group: "12px"
@@ -80,55 +81,46 @@ components:
 
 ## Overview
 
-This records the React Native implementation after the Bumper redesign: team numbers are padded bumper tags (`TeamTag`), counters are alliance-coloured tiles where the whole tile adds one, and near-black ink is the action colour so red and blue only mean an alliance. Source authority is `src/core/context.tsx`, `src/components/ui.tsx`, `src/components/Screen.tsx`, native route layouts and the match-capture screen. `PRODUCT.md` records user-confirmed platform and brand constraints. No new metaphor or qualitative direction has been invented.
+This records the app as built. The source of truth is `src/core/context.tsx` (colors), `src/components/ui.tsx` (controls), `src/components/Screen.tsx` and `src/components/TabFrame.tsx` (page frame).
 
-The interface is task-oriented: native navigation, system typography, blue action tint, readable form groups and large scoring controls. The earlier browser study in `docs/mobile-design` is reference material, not the native runtime.
+A scout reads these screens at arm's length in the stands, so the next thing to do is the largest thing on the page. Everything else stays quiet.
 
 ## Colors
 
-Primary actions use the `tint`/`onTint` pair; secondary actions use `panel` with tint text. Text, backgrounds, separators, selection and status colors come from the light/dark `Palette` objects. `red` and `blue` communicate alliance membership, not generic emphasis. QR content uses an explicit white background for scanner contrast.
+- `red` and `blue` mean an alliance and nothing else.
+- `tint` (near-black, or near-white in dark mode) is the action color.
+- `accent` (violet) marks data: heat washes, bars, ranks and progress.
+- `success`, `warning` and `danger` are for status only.
 
-The palette supports system, light and dark appearance. It is a fixed app palette, not automatic iOS increased-contrast colors or Android wallpaper-derived Dynamic Color; do not claim those integrations exist.
+The app follows the phone's light or dark setting, or a choice in Settings. QR codes always sit on white so they scan.
 
 ## Typography
 
-The implementation leaves `fontFamily` unset, retaining platform system fonts. Frontmatter sizes are the source's React Native logical sizes, expressed in portable token notation; they are not a request to use fixed physical pixels.
-
-Shared section headings, labels and button text use the roles above. Inputs and row titles use 16; row subtitles use 13 with line-height 19; input labels and choices use 14. Feature titles commonly use 26. Match totals use 54, weight 800 and tabular numerals. React Native font scaling is not disabled by these shared primitives. Large accessibility sizes still require runtime layout checks.
+System fonts only (`fontFamily` is unset). Text scales with the phone's setting; titles, team tags and large totals have a cap so they do not split or collide at accessibility sizes.
 
 ## Layout
 
-The phone shell has four destinations: Today, Schedule, Outbox and More. Child tasks use Expo Router native stacks; the master scanner is modal. Screen content normally scrolls with 20 horizontal padding, 12 content gap and bottom padding derived from safe-area insets. Shared sections add 22 top spacing and 12 gap.
+Four destinations: Home, Matches, Data and More. iOS uses the system tab bar (Liquid Glass on iOS 26, at the top on iPad); Android uses a bottom bar. Other pages open in native stacks. Phones and tablets work upright and sideways, and content widens into columns at 700 and 1000 points, adjusted for text size.
 
-Match capture separates a scrolling form from a persistent bottom step selector/action. Auto and teleop use two equal-width scoring columns. Choice groups generally wrap. Comparison tables intentionally scroll horizontally rather than squeezing all values into phone-width columns. These are observed patterns, not verified tablet adaptation: iOS tablet support is disabled and app orientation is portrait.
+The match form keeps Robot broke and Submit pinned at the bottom on upright phones and tablets. On short sideways windows forms scroll as one page.
 
-## Elevation & Depth
+## Controls
 
-Shared cards and controls are flat. Depth comes from the background/surface/panel layers, selection fills and hairline dividers rather than custom drop shadows or glass effects. Navigation transitions and header materials are supplied by the native navigation library.
+- `Button`: at least 48 high. The main action is `tint`; a disabled one uses the quiet panel style.
+- `Segments`: switches between two to four views.
+- `Dropdown`: picks one of many, in the platform's own menu.
+- `Fold`: hides details that most people do not need.
+- `Choice`: an answer on a form. Its selected state is spoken as well as shown.
+- `TeamTag`: a team number, colored only when the team is on an alliance. Small tags are soft; large ones are solid.
+- `List` and `ListRow`: grouped rows with hairline dividers.
 
-## Shapes
+Cards are flat, with a 20 point corner and no shadow.
 
-Cards use rounded rectangles; inputs and choices share gentler corners. Primary/secondary buttons have a rounded iOS treatment and a more pill-shaped Android treatment. Native row dividers are hairlines. Exact reused radii are in the frontmatter.
+## Rules
 
-## Components
-
-- Buttons: minimum height 52, 14 padding, optional icon, Android ripple, press opacity 0.8 and disabled opacity 0.45. Labels and button role are exposed to assistive technology. Large-text wrapping remains a review item.
-- Choices: minimum height 52, 12 padding, one-point border; selected fill and border use `selection`/`tint`. Selected state and label are explicit.
-- Cards: surface fill, 16 padding/radius, 12 internal gap; no shared shadow.
-- Inputs: labeled native TextInput, surface fill, line border and tint selection. Minimum height 52; multiline fields start at 100 and align text at the top.
-- Rows: minimum height 68, 14 vertical padding, title/subtitle hierarchy and optional trailing content. Interactive rows expose a button role.
-- Navigation: four native tabs, native stack headers/back navigation, platform-specific Ionicons/MaterialIcons. Icons are not currently SF Symbols.
-- Scoring: large +1 tiles, separate scored/ferried totals, +10 actions, direct numeric correction and bounded undo. Saved-on-device feedback is distinct from network availability.
-- Drawing: normalized field coordinates, native Gesture Handler canvas, explicit pen selection and Undo/Clear controls. Actual gesture behavior is a separate runtime verification requirement.
-
-## Do's and Don'ts
-
-- Do reuse `Palette` roles and shared native controls rather than adding unrelated one-off colors.
-- Do preserve separate scored/ferried values and permanent report identities.
-- Do retain native navigation, safe-area spacing, font scaling and explicit local/practice/backup states.
-- Do distinguish local persistence, draft backup and confirmed cloud delivery in copy.
-- Don't substitute a WebView or the old HTML prototype for this native app.
-- Don't turn alliance red/blue into decorative button themes.
-- Don't infer camera, accessibility, large-text, Android or live-backend correctness from static screenshots or exports.
-
-No `.impeccable/design.json` preview sidecar was generated in this bounded documentation pass; the requested deliverable is factual native Markdown, not synthetic web component previews or invented tonal ramps.
+- Reuse `Palette` roles and the shared controls instead of one-off colors.
+- Keep scored and ferried separate, and never change a report's ID.
+- Say plainly where work is: saved on this device, waiting to upload, or uploaded.
+- Never show raw error text. Pass it through `friendlyError`.
+- Do not use a WebView.
+- Do not claim camera, QR or live sync works from a screenshot. Test the real thing.

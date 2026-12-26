@@ -7,7 +7,7 @@ import { useRouter } from "expo-router";
 import type { Category, Palette, PicklistRanking } from "../../core/types";
 import { DragRow } from "../DragRow";
 import { picklistQueue } from "../../core/picklist-sync";
-import { Button, Card, Choice, DISPLAY_BOLD, Input, Section } from "../../components/ui";
+import { Button, Card, Choice, Input, Section, Dropdown, TeamTag, AppIcon } from "../../components/ui";
 import { Badge, Notice, Screen, useFeatureApp } from "../common";
 import {
   META_COLORS,
@@ -37,6 +37,7 @@ export function PicklistView({ analysis, theme }: { analysis: Analysis; theme: P
   const router = useRouter();
   const stats = useStatsByTeam(analysis, "competitive");
   const { bundle } = analysis;
+  const [closed, setClosed] = useState<string[]>([]);
   const [activeTags, setActiveTags] = useState<string[]>([]);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -185,7 +186,7 @@ export function PicklistView({ analysis, theme }: { analysis: Analysis; theme: P
   function discardOffline() {
     Alert.alert(
       "Discard your offline picklist changes?",
-      "Edits on this phone that have not uploaded yet are deleted. Changes already on the shared picklist stay.",
+      "Edits on this device that have not uploaded yet are deleted. Changes already on the shared picklist stay.",
       [
         { text: "Keep them", style: "cancel" },
         {
@@ -413,7 +414,7 @@ export function PicklistView({ analysis, theme }: { analysis: Analysis; theme: P
           <Notice
             theme={theme}
             tone={pendingOffline.error ? "danger" : "warning"}
-          >{`${pendingOffline.count} picklist change${pendingOffline.count === 1 ? "" : "s"} on this phone not uploaded yet.${pendingOffline.error ? ` ${pendingOffline.error}` : ""}`}</Notice>
+          >{`${pendingOffline.count} picklist change${pendingOffline.count === 1 ? "" : "s"} on this device not uploaded yet.${pendingOffline.error ? ` ${pendingOffline.error}` : ""}`}</Notice>
           <Button
             theme={theme}
             secondary
@@ -457,36 +458,43 @@ export function PicklistView({ analysis, theme }: { analysis: Analysis; theme: P
         const members = teamsInTier(orderedTeams, rankings, tier.id);
         const shown = members.filter((team) => visible(team.id));
         const header = (
-          <View
+          <Pressable
             key={`${tier.id}-head`}
+            accessibilityRole="button"
+            accessibilityLabel={`${tier.name}, ${members.length} teams`}
+            accessibilityState={{ expanded: !closed.includes(tier.id) }}
+            onPress={() =>
+              setClosed((ids) =>
+                ids.includes(tier.id) ? ids.filter((id) => id !== tier.id) : [...ids, tier.id],
+              )
+            }
             onLayout={(event) => {
               headerHeights.current.set(tier.id, event.nativeEvent.layout.height);
             }}
-            style={{ flexDirection: "row", alignItems: "center", gap: 10, marginTop: 8 }}
+            style={{ flexDirection: "row", alignItems: "center", gap: 10, marginTop: 8, minHeight: 44 }}
           >
             <View style={{ width: 12, height: 28, borderRadius: 6, backgroundColor: tier.color }} />
-            <Text
-              accessibilityRole="header"
-              style={{ color: theme.text, fontSize: 24, fontFamily: DISPLAY_BOLD }}
-            >
+            <Text accessibilityRole="header" style={{ color: theme.text, fontSize: 20, fontWeight: "700" }}>
               {tier.name}
             </Text>
-            <Text style={{ color: theme.muted }}>
+            <Text style={{ color: theme.muted, flex: 1 }}>
               {activeTags.length ? `${shown.length} of ${members.length}` : members.length} teams
             </Text>
-          </View>
+            <View style={{ transform: [{ rotate: closed.includes(tier.id) ? "0deg" : "180deg" }] }}>
+              <AppIcon name="down" color={theme.muted} size={20} />
+            </View>
+          </Pressable>
         );
         return (
           <View key={tier.id} style={{ gap: 8, zIndex: liftTier === tier.id ? 50 : 0 }}>
             {header}
-            {shown.length ? (
+            {closed.includes(tier.id) ? null : shown.length ? (
               shown.map((team) => {
                 const overall = overallByTeam.get(team.id) ?? 0;
                 const ranking = rankings.get(team.id);
                 const value = stats.get(team.id) ?? analysis.noStats;
                 const open = expanded === team.id;
                 const teamTags = tags.filter((tag) => ranking?.tag_ids.includes(tag.id));
-                const position = tierOrders[tier.id].findIndex((item) => item.teamId === team.id);
                 const saving = busy === team.id;
                 return (
                   <DragRow
@@ -500,11 +508,11 @@ export function PicklistView({ analysis, theme }: { analysis: Analysis; theme: P
                     onDrop={(dy) => dropTeam(team.id, tier.id, dy)}
                     style={{
                       backgroundColor: ranking?.selected ? theme.selection : theme.surface,
-                      borderRadius: 14,
-                      padding: 12,
+                      borderRadius: 18,
+                      borderCurve: "continuous",
+                      paddingVertical: 6,
+                      paddingHorizontal: 12,
                       gap: 8,
-                      borderLeftWidth: 5,
-                      borderLeftColor: tier.color,
                     }}
                   >
                     {(handle) => (
@@ -517,36 +525,46 @@ export function PicklistView({ analysis, theme }: { analysis: Analysis; theme: P
                           style={{ minHeight: 48, justifyContent: "center", gap: 4 }}
                         >
                           <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                            <Text style={{ color: theme.muted, width: 28 }}>{overall}</Text>
                             <Text
-                              style={{ color: theme.text, fontSize: 17, fontWeight: "700", flex: 1 }}
-                              numberOfLines={1}
+                              maxFontSizeMultiplier={1.3}
+                              style={{
+                                color: theme.muted,
+                                fontSize: 14,
+                                fontVariant: ["tabular-nums"],
+                                minWidth: 20,
+                              }}
                             >
-                              {team.displayNumber} · {team.name}
+                              {overall}
                             </Text>
+                            <TeamTag label={team.displayNumber} theme={theme} style={{ width: 76 }} />
+                            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                              <Text
+                                style={{ color: theme.text, fontSize: 16, fontWeight: "600" }}
+                                numberOfLines={1}
+                              >
+                                {team.name}
+                              </Text>
+                              {value.matches ? (
+                                <Text style={{ color: theme.muted, fontSize: 13 }}>
+                                  {analysis.season.stats.picklist.line(value)}
+                                </Text>
+                              ) : null}
+                              {teamTags.length ? (
+                                <Text style={{ color: theme.accent, fontSize: 13, fontWeight: "600" }}>
+                                  {teamTags.map((tag) => tag.name).join(", ")}
+                                </Text>
+                              ) : null}
+                              {!open && ranking?.note ? (
+                                <Text style={{ color: theme.text, fontSize: 14 }} numberOfLines={2}>
+                                  {ranking.note}
+                                </Text>
+                              ) : null}
+                            </View>
                             {ranking?.selected ? (
                               <Badge theme={theme} inline tone="success" text="Selected" />
                             ) : null}
                             {handle}
                           </View>
-                          {value.matches ? (
-                            <Text style={{ color: theme.muted, fontSize: 13, paddingLeft: 38 }}>
-                              {analysis.season.stats.picklist.line(value)}
-                            </Text>
-                          ) : null}
-                          {teamTags.length ? (
-                            <Text style={{ color: theme.tint, fontSize: 13, paddingLeft: 38 }}>
-                              {teamTags.map((tag) => tag.name).join(" · ")}
-                            </Text>
-                          ) : null}
-                          {!open && ranking?.note ? (
-                            <Text
-                              style={{ color: theme.text, fontSize: 14, paddingLeft: 38 }}
-                              numberOfLines={2}
-                            >
-                              {ranking.note}
-                            </Text>
-                          ) : null}
                         </Pressable>
                         {open ? (
                           <View style={{ gap: 10 }}>
@@ -617,23 +635,19 @@ export function PicklistView({ analysis, theme }: { analysis: Analysis; theme: P
                                     }
                                   />
                                 </View>
-                                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-                                  {tiers.map((option) => (
-                                    <Choice
-                                      key={option.id}
-                                      theme={theme}
-                                      label={option.name}
-                                      selected={option.id === tier.id}
-                                      onPress={() =>
-                                        option.id !== tier.id &&
-                                        void write(
-                                          toPatches(planMoveToTier(team.id, tierOrders, option.id)),
-                                          `${team.displayNumber} moved to ${option.name}.`,
-                                        )
-                                      }
-                                    />
-                                  ))}
-                                </View>
+                                <Dropdown
+                                  theme={theme}
+                                  label="Tier"
+                                  style={{ backgroundColor: theme.panel }}
+                                  options={tiers.map((option) => [option.id, option.name] as const)}
+                                  value={tier.id}
+                                  onChange={(id) =>
+                                    void write(
+                                      toPatches(planMoveToTier(team.id, tierOrders, id)),
+                                      `${team.displayNumber} moved to ${tiers.find((option) => option.id === id)?.name}.`,
+                                    )
+                                  }
+                                />
                                 {tags.length ? (
                                   <>
                                     <Text style={{ color: theme.muted, fontSize: 13 }}>Tags</Text>

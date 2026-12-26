@@ -1,8 +1,8 @@
 import React from "react";
-import { ScrollView, View } from "react-native";
+import { View } from "react-native";
 import { useRouter } from "expo-router";
 import type { Palette } from "../../core/types";
-import { Choice } from "../../components/ui";
+import { Segments } from "../../components/ui";
 import { Notice, Screen, useFeatureApp } from "../common";
 import { officialFeedStatus } from "../stats";
 import type { Analysis } from "./analysis";
@@ -41,22 +41,14 @@ export function Tabs({
   onChange: (id: string) => void;
 }) {
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      style={{ flexGrow: 0, flexShrink: 0 }}
-      contentContainerStyle={{ gap: 8 }}
-    >
-      {items.map((item) => (
-        <Choice
-          key={item.id}
-          theme={theme}
-          label={item.label}
-          selected={item.id === value}
-          onPress={() => onChange(item.id)}
-        />
-      ))}
-    </ScrollView>
+    <Segments
+      theme={theme}
+      label="View"
+      scroll
+      options={items.map((item) => [item.id, item.label] as const)}
+      value={value}
+      onChange={onChange}
+    />
   );
 }
 

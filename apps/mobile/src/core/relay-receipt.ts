@@ -40,13 +40,13 @@ export function scheduleWarning(
   matches: { id: string; red_teams: string[]; blue_teams: string[] }[],
 ): string | null {
   if (!teamIds.has(entry.team_id))
-    return "This team is not in this phone's event download. The report is saved; refresh the event when connected.";
+    return "This team is not in this device's event download. The report is saved; refresh the event when connected.";
   if (!entry.match_id) return null;
   const match = matches.find((m) => m.id === entry.match_id);
   if (!match)
-    return "This match is not in this phone's schedule. The report is saved; refresh the event when connected.";
+    return "This match is not in this device's schedule. The report is saved; refresh the event when connected.";
   if (![...match.red_teams, ...match.blue_teams].includes(entry.team_id))
-    return "This team is not listed in that match on this phone. The report is saved; check it after refreshing the event.";
+    return "This team is not listed in that match on this device. The report is saved; check it after refreshing the event.";
   return null;
 }
 export const canReceiveQr = (role: string) => ["master", "admin", "developer", "strategist"].includes(role);

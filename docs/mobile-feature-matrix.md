@@ -524,3 +524,22 @@ Previously unanswered implementation choices are now resolved in source: own sub
 | Not run | Android runtime, camera/photo, two-device QR, real role workflows, dark mode, large text | pending |
 
 Known local-build note: the project path contains a space; three generated build scripts (expo-constants app config, Hermes bundle phase) are not space-safe. Cloud builds are unaffected.
+
+## 13. Redesign and offline evidence (2026-12-26)
+
+Behavior that changed, so older rows above may describe the previous screens:
+
+- Matches: the round filter is gone. Views are Upcoming, Finished and All, plus search.
+- Admin tasks, members, matches and scouts are picked from dropdowns. Rarely used sections are collapsed.
+- Picklist tiers collapse from their header. Tier changes use a dropdown.
+- Match form: the starting spots on the field map can be tapped.
+- Outbox: reports already uploaded are one collapsed line.
+- Auto path drawings use `packages/shared/src/auto-path.ts` on both the website and the app. Editing a pit report on the website now keeps its earlier drawing.
+
+| Evidence | Result | Kind |
+|---|---|---|
+| Report filled in and submitted with the network cut, then reconnected | uploaded once, by itself, about 10 s later | iPad simulator, local server |
+| Saving reports while others are marked uploaded | failed 4 to 7 of 100 times ("database is locked"); 0 of 100 after the fix in `swap-row.ts` | iPhone and iPad simulators |
+| Light and dark, upright and sideways, large text | main screens looked at | iPhone and iPad simulators, Android emulator |
+| 36 simulated phones reconnecting with 594 reports | none lost, none duplicated | local server |
+| Two real phones over QR, a real camera, an installed release build | **not run** | pending |

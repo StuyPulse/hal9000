@@ -12,7 +12,6 @@ export type StatValues = Record<string, number>;
  * team, rank, record (W-L-T), opr, matches (scouted matches), entries (reports).
  */
 export const CORE_STAT_IDS = ["team", "rank", "record", "opr", "matches", "entries"] as const;
-export type CoreStatId = (typeof CORE_STAT_IDS)[number];
 
 /** Values the pages show for one team: scout stats, official stats and the core ids. */
 export type TeamValues = Record<string, number | string | null>;
@@ -124,4 +123,7 @@ export type TeamCard = {
   warn?: boolean;
   /** The one or two numbers that decide a pick; the app shows these largest. */
   headline?: boolean;
+  /** The team stat behind this number, so the app can show where the team places at the event. */
+  stat?: string;
+  better?: "higher" | "lower";
 };
